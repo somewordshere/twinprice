@@ -24,7 +24,7 @@ Funciona en Firefox para Windows, macOS y Linux, y en **Firefox para Android**.
 - Deshacer deja la página exactamente como estaba
 - Se puede desactivar en los sitios donde no lo quieras
 - Atajo de teclado en el ordenador: Ctrl+Mayús+Y (Comando+Mayús+Y en Mac)
-- Interfaz en veintidós idiomas: English, Čeština, Deutsch, Español (España), Español (Latinoamérica), Français, Bahasa Indonesia, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Română, ไทย, Türkçe, Українська, O‘zbekcha, Tiếng Việt, 日本語, 한국어, 简体中文 y 繁體中文
+- Interfaz en quince idiomas: English, Čeština, Deutsch, Español (España), Français, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Türkçe, Українська, 日本語, 한국어 y 简体中文
 
 **Por qué Firefox pide acceso a todos los sitios web y menciona el contenido de los sitios**
 

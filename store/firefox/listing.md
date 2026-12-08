@@ -82,9 +82,10 @@ native speakers have not reviewed them. Each links to that language's privacy
 policy and guide on twinprice.com. The interface languages are listed by the
 names the Language menu shows, so that line is the same in every file.
 
-AMO's language menu has no "Latin American Spanish". Paste `es.md` into
-Spanish (Spain) and `es_419.md` into Spanish (Mexico), Spanish (Argentina) and
-Spanish (Chile). If AMO does not offer Uzbek, leave `uz.md` unused.
+Paste `es.md` into Spanish (Spain). The extension no longer ships Latin
+American Spanish, Indonesian, Romanian, Thai, Uzbek, Vietnamese or Traditional
+Chinese, so delete any AMO translations in those languages, including Spanish
+(Mexico), Spanish (Argentina) and Spanish (Chile).
 
 `scripts/check-project.js` fails if a `../listings/<locale>.md` has no
 description here, so a new language needs both files.

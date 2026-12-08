@@ -24,7 +24,7 @@
 - Скасування повертає сторінку точно такою, якою вона була
 - Його можна вимкнути на сайтах, де він вам не потрібен
 - Комбінація клавіш на комп'ютері: Ctrl+Shift+Y (Command+Shift+Y на Mac)
-- Інтерфейс двадцятьма двома мовами: English, Čeština, Deutsch, Español (España), Español (Latinoamérica), Français, Bahasa Indonesia, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Română, ไทย, Türkçe, Українська, O‘zbekcha, Tiếng Việt, 日本語, 한국어, 简体中文 і 繁體中文
+- Інтерфейс п’ятнадцятьма мовами: English, Čeština, Deutsch, Español (España), Français, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Türkçe, Українська, 日本語, 한국어 і 简体中文
 
 **Чому Firefox просить доступ до всіх вебсайтів і згадує вміст вебсайтів**
 

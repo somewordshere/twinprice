@@ -19,8 +19,7 @@
   // languages that ship translations (see shared/translations-*.js). A test keeps
   // the two in step.
   const LANGUAGES = Object.freeze([
-    "auto", "en", "cs", "de", "es", "es-419", "fr", "id", "it", "ja", "ko", "ms", "nl", "pl", "pt-BR", "ro", "th",
-    "tr", "uk", "uz", "vi", "zh-CN", "zh-TW"
+    "auto", "en", "cs", "de", "es", "fr", "it", "ja", "ko", "ms", "nl", "pl", "pt-BR", "tr", "uk", "zh-CN"
   ]);
   const CONVERTED_SHAPES = Object.freeze(["square", "rounded", "pill"]);
   const SHAPE_RADII = Object.freeze({

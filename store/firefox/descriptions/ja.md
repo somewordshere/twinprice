@@ -24,7 +24,7 @@ Windows、macOS、Linux の Firefox と、**Android 版 Firefox** で動作し�
 - 元に戻すと、ページはそのままの状態に戻ります
 - 使いたくないサイトではオフにできます
 - パソコンのキーボードショートカット: Ctrl+Shift+Y（Mac では Command+Shift+Y）
-- 22 言語のインターフェース: English、Čeština、Deutsch、Español (España)、Español (Latinoamérica)、Français、Bahasa Indonesia、Italiano、Bahasa Melayu、Nederlands、Polski、Português (Brasil)、Română、ไทย、Türkçe、Українська、O‘zbekcha、Tiếng Việt、日本語、한국어、简体中文、繁體中文
+- 15 言語のインターフェース: English、Čeština、Deutsch、Español (España)、Français、Italiano、Bahasa Melayu、Nederlands、Polski、Português (Brasil)、Türkçe、Українська、日本語、한국어、简体中文
 
 **Firefox がすべてのウェブサイトへのアクセスを求め、ウェブサイトのコンテンツを示す理由**
 

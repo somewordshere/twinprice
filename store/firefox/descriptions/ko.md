@@ -24,7 +24,7 @@ Windows, macOS, Linux용 Firefox와 **Android용 Firefox**에서 작동합니다
 - 실행 취소를 누르면 페이지가 원래 상태 그대로 돌아갑니다
 - 원하지 않는 사이트에서는 끌 수 있습니다
 - 컴퓨터 단축키: Ctrl+Shift+Y(Mac에서는 Command+Shift+Y)
-- 22개 언어 인터페이스: English, Čeština, Deutsch, Español (España), Español (Latinoamérica), Français, Bahasa Indonesia, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Română, ไทย, Türkçe, Українська, O‘zbekcha, Tiếng Việt, 日本語, 한국어, 简体中文, 繁體中文
+- 15개 언어 인터페이스: English, Čeština, Deutsch, Español (España), Français, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Türkçe, Українська, 日本語, 한국어, 简体中文
 
 **Firefox가 모든 웹사이트 접근 권한을 요청하고 웹사이트 콘텐츠를 표시하는 이유**
 

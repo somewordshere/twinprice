@@ -24,7 +24,7 @@ Works in Firefox on Windows, macOS and Linux, and in **Firefox for Android**.
 - Undo puts the page back exactly as it was
 - Switch it off on sites where you don't want it
 - Keyboard shortcut on desktop: Ctrl+Shift+Y (Command+Shift+Y on Mac)
-- Interface in twenty-two languages: English, Czech, German, Spanish (Spain), Latin American Spanish, French, Indonesian, Italian, Malay, Dutch, Polish, Brazilian Portuguese, Romanian, Thai, Turkish, Ukrainian, Uzbek, Vietnamese, Japanese, Korean, Simplified Chinese and Traditional Chinese
+- Interface in fifteen languages: English, Czech, German, Spanish, French, Italian, Malay, Dutch, Polish, Brazilian Portuguese, Turkish, Ukrainian, Japanese, Korean and Simplified Chinese
 
 **Why Firefox asks for access to all websites and lists website content**
 

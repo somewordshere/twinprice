@@ -8,9 +8,7 @@
     cs: "Čeština",
     de: "Deutsch",
     es: "Español (España)",
-    "es-419": "Español (Latinoamérica)",
     fr: "Français",
-    id: "Bahasa Indonesia",
     it: "Italiano",
     ja: "日本語",
     ko: "한국어",
@@ -18,16 +16,16 @@
     nl: "Nederlands",
     pl: "Polski",
     "pt-BR": "Português (Brasil)",
-    ro: "Română",
-    th: "ไทย",
     tr: "Türkçe",
     uk: "Українська",
-    uz: "O‘zbekcha",
-    vi: "Tiếng Việt",
-    "zh-CN": "简体中文",
-    "zh-TW": "繁體中文"
+    "zh-CN": "简体中文"
   });
   const SUPPORTED = Object.freeze(Object.keys(NATIVE_NAMES));
+  // twinprice.com is translated into a few languages the add-on itself no longer
+  // ships. Links to the website still open those pages, so someone whose browser
+  // speaks Indonesian reads the extension in English but its help in Indonesian,
+  // and Traditional Chinese readers get the Simplified Chinese interface.
+  const WEBSITE_LANGUAGES = Object.freeze([...SUPPORTED, "es-419", "id", "ro", "th", "uz", "vi", "zh-TW"]);
   const AMERICAN_SPANISH_REGIONS = new Set(
     "419 AR BO BR BZ CL CO CR CU DO EC GT HN MX NI PA PE PR PY SV US UY VE".toLowerCase().split(" ")
   );
@@ -52,29 +50,30 @@
     }
   }
 
-  // Maps any BCP 47 tag ("pt", "uk-UA", "de-CH") to a language that has
-  // translations, or null when none fits. Chinese goes by script first, then by
-  // region: zh-Hant, Taiwan, Hong Kong and Macau read Traditional characters,
-  // everything else Simplified.
-  function matchLanguage(tag) {
+  // Maps any BCP 47 tag ("pt", "uk-UA", "de-CH") to one of the given languages,
+  // or null when none fits. Chinese goes by script first, then by region: zh-Hant,
+  // Taiwan, Hong Kong and Macau read Traditional characters, everything else
+  // Simplified. Spanish from the Americas reads the Latin American pages where they
+  // exist and the Spanish (Spain) translation everywhere else.
+  function matchLanguage(tag, codes = SUPPORTED) {
     if (typeof tag !== "string" || !tag.trim()) return null;
     const normalized = tag.trim().replace(/_/g, "-").toLowerCase();
-    const exact = SUPPORTED.find((code) => code.toLowerCase() === normalized);
+    const exact = codes.find((code) => code.toLowerCase() === normalized);
     if (exact) return exact;
     const [primary, ...subtags] = normalized.split("-");
     if (primary === "pt") return "pt-BR";
     if (primary === "es") {
       const region = /^(?:[a-z]{4}-)?([a-z]{2}|\d{3})(?:-|$)/.exec(subtags.join("-"))?.[1];
-      return AMERICAN_SPANISH_REGIONS.has(region) ? "es-419" : "es";
+      return AMERICAN_SPANISH_REGIONS.has(region) && codes.includes("es-419") ? "es-419" : "es";
     }
     // "mo" is the retired tag for Romanian as written in Moldova.
-    if (primary === "mo") return "ro";
+    if (primary === "mo") return codes.includes("ro") ? "ro" : null;
     if (primary === "zh") {
       if (subtags.includes("hans")) return "zh-CN";
-      if (subtags.some((subtag) => ["hant", "tw", "hk", "mo"].includes(subtag))) return "zh-TW";
+      if (subtags.some((subtag) => ["hant", "tw", "hk", "mo"].includes(subtag)) && codes.includes("zh-TW")) return "zh-TW";
       return "zh-CN";
     }
-    return SUPPORTED.find((code) => code.toLowerCase() === primary) || null;
+    return codes.find((code) => code.toLowerCase() === primary) || null;
   }
 
   function browserLanguages() {
@@ -90,17 +89,26 @@
     return tags;
   }
 
-  function resolve(preference) {
-    const explicit = preference && preference !== "auto" ? matchLanguage(preference) : null;
+  function resolve(preference, codes = SUPPORTED) {
+    const explicit = preference && preference !== "auto" ? matchLanguage(preference, codes) : null;
     if (explicit) return explicit;
     for (const tag of browserLanguages()) {
-      const match = matchLanguage(tag);
+      const match = matchLanguage(tag, codes);
       if (match) return match;
     }
     return FALLBACK;
   }
 
+  // The twinprice.com language for a preference: the chosen interface language,
+  // or with "auto" the browser's language, including those only the website has.
+  function websiteLanguage(preference) {
+    return resolve(preference, WEBSITE_LANGUAGES);
+  }
+
+  let activePreference = "auto";
+
   function setLanguage(preference) {
+    activePreference = preference;
     activeLanguage = resolve(preference);
     pluralRules = createPluralRules(activeLanguage);
     return activeLanguage;
@@ -189,8 +197,8 @@
   }
 
   // twinprice.com keeps English at the root and every other language in its own folder.
-  function websiteUrl(language = activeLanguage, path = "") {
-    const code = matchLanguage(language) || FALLBACK;
+  function websiteUrl(language = websiteLanguage(activePreference), path = "") {
+    const code = matchLanguage(language, WEBSITE_LANGUAGES) || FALLBACK;
     return `${WEBSITE}${code === FALLBACK ? "" : `${code}/`}${path}`;
   }
 
@@ -220,10 +228,12 @@
   global.CurrencyI18n = Object.freeze({
     FALLBACK,
     SUPPORTED,
+    WEBSITE_LANGUAGES,
     NATIVE_NAMES,
     register,
     matchLanguage,
     resolve,
+    websiteLanguage,
     setLanguage,
     language: () => activeLanguage,
     dictionary: (language) => ({ ...dictionaries.get(language) }),

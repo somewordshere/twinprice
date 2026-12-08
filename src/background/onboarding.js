@@ -23,7 +23,7 @@
     // other language in its own folder. The language is all the address carries:
     // nothing else about the user or their browsing.
     function uninstallPage(languagePreference) {
-      return i18n.websiteUrl(i18n.resolve(languagePreference), "goodbye/");
+      return i18n.websiteUrl(i18n.websiteLanguage(languagePreference), "goodbye/");
     }
 
     async function setUninstallPage(languagePreference) {

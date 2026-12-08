@@ -26,6 +26,9 @@ function createContext(extraGlobals = {}) {
 const context = createContext();
 const i18n = context.CurrencyI18n;
 const languages = [...i18n.SUPPORTED];
+// Website languages the add-on does not ship, and the interface language their
+// readers see instead.
+const WEBSITE_ONLY = { "es-419": "es", id: "en", ro: "en", th: "en", uz: "en", vi: "en", "zh-TW": "zh-CN" };
 const PLURAL_SUFFIX = /_(?:zero|one|two|few|many|other)$/;
 
 function baseKeys(dictionary) {
@@ -38,9 +41,14 @@ function placeholders(text) {
 
 test("the settings schema offers exactly the languages that ship translations", () => {
   assert.deepEqual([...context.CurrencySettings.LANGUAGES], ["auto", ...languages]);
-  assert.equal(languages.length, 22, "the add-on offers twenty-two interface language options");
-  for (const language of ["uk", "ja", "ko", "zh-CN", "zh-TW", "cs", "th", "vi", "id", "ms", "ro", "uz"]) {
+  assert.equal(languages.length, 15, "the add-on offers fifteen interface language options");
+  for (const language of ["uk", "ja", "ko", "zh-CN", "cs", "ms"]) {
     assert.ok(languages.includes(language), `${language} must be one of them`);
+  }
+  // These are translated on twinprice.com only; the add-on shows them in another language.
+  for (const language of Object.keys(WEBSITE_ONLY)) {
+    assert.ok(!languages.includes(language), `${language} is a website-only language`);
+    assert.ok(i18n.WEBSITE_LANGUAGES.includes(language), `${language} still has website pages`);
   }
   for (const language of languages) {
     assert.ok(Object.keys(i18n.dictionary(language)).length > 0, `${language} has no strings`);
@@ -87,13 +95,6 @@ test("languages with several plural forms provide each of them", () => {
       for (const form of ["one", "few", "many", "other"]) {
         assert.ok(dictionary[`${key}_${form}`], `${language} needs ${key}_${form}`);
       }
-    }
-  }
-  // Romanian has three forms: one, few (2 to 19) and other (20 and up, with "de").
-  const romanian = i18n.dictionary("ro");
-  for (const key of pluralKeys) {
-    for (const form of ["one", "few", "other"]) {
-      assert.ok(romanian[`${key}_${form}`], `ro needs ${key}_${form}`);
     }
   }
 });
@@ -147,31 +148,32 @@ test("an explicit choice wins; automatic follows the browser and falls back to E
   assert.equal(i18n.matchLanguage("pt_BR"), "pt-BR");
   assert.equal(i18n.matchLanguage("UK"), "uk");
   assert.equal(i18n.matchLanguage("zh_CN"), "zh-CN");
-  // Chinese goes by script, then region: Traditional for zh-Hant, Taiwan, Hong Kong
-  // and Macau, Simplified for everything else.
-  for (const tag of ["zh", "zh-Hans", "zh-SG", "zh-CN", "zh-Hans-HK"]) {
+  // The add-on has only Simplified Chinese, so Traditional Chinese readers get it too.
+  for (const tag of ["zh", "zh-Hans", "zh-SG", "zh-CN", "zh-Hans-HK", "zh-TW", "zh_TW", "zh-HK", "zh-Hant-TW"]) {
     assert.equal(i18n.matchLanguage(tag), "zh-CN", tag);
   }
-  for (const tag of ["zh-TW", "zh_TW", "zh-HK", "zh-MO", "zh-Hant", "zh-Hant-TW"]) {
-    assert.equal(i18n.matchLanguage(tag), "zh-TW", tag);
-  }
-  assert.equal(withBrowser("zh-TW").resolve("auto"), "zh-TW");
+  assert.equal(withBrowser("zh-TW").resolve("auto"), "zh-CN");
   assert.equal(withBrowser("cs-CZ").resolve("auto"), "cs");
-  assert.equal(withBrowser("th-TH").resolve("auto"), "th");
-  assert.equal(withBrowser("vi-VN").resolve("auto"), "vi");
-  assert.equal(withBrowser("id-ID").resolve("auto"), "id");
   assert.equal(withBrowser("ms-MY").resolve("auto"), "ms");
-  assert.equal(withBrowser("ro-RO").resolve("auto"), "ro");
-  for (const tag of ["es-419", "es_MX", "es-AR", "es-Latn-CO", "es-US"]) {
-    assert.equal(withBrowser(tag).resolve("auto"), "es-419", tag);
+  // Latin American Spanish reads the Spanish (Spain) interface.
+  for (const tag of ["es-419", "es_MX", "es-AR", "es-Latn-CO", "es-US", "es-ES"]) {
+    assert.equal(withBrowser(tag).resolve("auto"), "es", tag);
   }
-  assert.equal(withBrowser("es-ES").resolve("auto"), "es");
   assert.equal(withBrowser("es-MX").resolve("es"), "es");
-  for (const tag of ["ro", "ro-MD", "ro_RO", "mo"]) assert.equal(i18n.matchLanguage(tag), "ro", tag);
-  for (const tag of ["uz", "uz-UZ", "uz-Latn-UZ"]) {
-    assert.equal(i18n.matchLanguage(tag), "uz", tag);
-    assert.equal(withBrowser(tag).resolve("auto"), "uz", tag);
+  // Languages with website pages but no interface translation fall back to English.
+  for (const tag of ["id-ID", "ro-RO", "mo", "th-TH", "vi-VN", "uz-Latn-UZ"]) {
+    assert.equal(withBrowser(tag).resolve("auto"), "en", tag);
   }
+  assert.equal(i18n.matchLanguage("ro"), null);
+  assert.equal(i18n.matchLanguage("uz"), null);
+  // Links to the website still use the reader's own language where the site has it.
+  for (const [tag, expected] of [
+    ["id-ID", "id"], ["ro-MD", "ro"], ["mo", "ro"], ["th-TH", "th"], ["vi-VN", "vi"], ["uz-Latn-UZ", "uz"],
+    ["es-AR", "es-419"], ["es-ES", "es"], ["zh-HK", "zh-TW"], ["zh-SG", "zh-CN"], ["sv", "en"]
+  ]) {
+    assert.equal(withBrowser(tag).websiteLanguage("auto"), expected, tag);
+  }
+  assert.equal(withBrowser("id-ID").websiteLanguage("de"), "de");
   assert.equal(i18n.matchLanguage("nb"), null);
   assert.equal(i18n.matchLanguage(""), null);
   assert.equal(i18n.matchLanguage(null), null);
@@ -199,15 +201,6 @@ test("messages fill placeholders and choose the right plural form per language",
   assert.equal(scoped.t("popup.converted", { count: 2 }), "Конвертовано 2 ціни.");
   assert.equal(scoped.t("popup.converted", { count: 7 }), "Конвертовано 7 цін.");
   assert.equal(scoped.t("popup.converted", { count: 21 }), "Конвертовано 21 ціну.");
-
-  // Romanian adds "de" from 20 on, including 101 to 119 but not 120.
-  scoped.setLanguage("ro");
-  assert.equal(scoped.t("popup.converted", { count: 1 }), "S-a convertit 1 preț.");
-  assert.equal(scoped.t("popup.converted", { count: 3 }), "S-au convertit 3 prețuri.");
-  assert.equal(scoped.t("popup.converted", { count: 19 }), "S-au convertit 19 prețuri.");
-  assert.equal(scoped.t("popup.converted", { count: 20 }), "S-au convertit 20 de prețuri.");
-  assert.equal(scoped.t("popup.converted", { count: 105 }), "S-au convertit 105 prețuri.");
-  assert.equal(scoped.t("popup.converted", { count: 120 }), "S-au convertit 120 de prețuri.");
 
   // Turkish has no separate singular here; both counts use the one form it supplies.
   scoped.setLanguage("tr");
@@ -264,7 +257,6 @@ test("the language menu lists every language by its own name, plus Automatic", (
   assert.equal(options.find((option) => option.value === "ja").label, "日本語");
   assert.equal(options.find((option) => option.value === "ko").label, "한국어");
   assert.equal(options.find((option) => option.value === "zh-CN").label, "简体中文");
-  assert.equal(options.find((option) => option.value === "ro").label, "Română");
 });
 
 test("each interface language also has a store listing", () => {
@@ -309,9 +301,6 @@ test("a cached rate's age is worded in every language, never in English", () => 
   scoped.setLanguage("uk");
   assert.deepEqual([2, 3, 5, 21].map((hours) => scoped.age(hours * 60 * minute)),
     ["2 години тому", "3 години тому", "5 годин тому", "21 годину тому"]);
-  scoped.setLanguage("ro");
-  assert.deepEqual([2, 5, 20, 47].map((hours) => scoped.age(hours * 60 * minute)),
-    ["acum 2 ore", "acum 5 ore", "acum 20 de ore", "acum 47 de ore"]);
 });
 
 test("background replies are shown in the page's language, with the English kept as a fallback", () => {
@@ -415,8 +404,8 @@ test("the website guide quotes the extension's own button and field names in eve
     "3985de": ["page.prompt.converting"],
     "1e28aa": ["popup.restorePrices", "popup.pageOptions", "popup.rememberSite", "popup.enable"],
     "692fc0": ["popup.autoAllSites", "popup.pageOptions"],
-    "f9a3ae": ["popup.language", "popup.pageOptions"],
-    "eb9276": ["popup.language", "popup.pageOptions"],
+    "a083fd": ["popup.language", "popup.pageOptions"],
+    "9f9351": ["popup.language", "popup.pageOptions"],
     "0a6e77": ["page.report.action"],
     "631338": ["page.report.action"],
     "05d7d0": ["page.report.action"],
@@ -429,15 +418,18 @@ test("the website guide quotes the extension's own button and field names in eve
   };
   // The right-click entry is named by the browser from src/_locales, not by translations-*.js.
   const menuQuotes = ["f70fed", "41c629"];
-  for (const language of languages) {
+  // Website-only languages quote the names their readers actually see: those of the
+  // interface language the add-on falls back to.
+  const pages = [...languages.map((language) => [language, language]), ...Object.entries(WEBSITE_ONLY)];
+  for (const [language, shown] of pages) {
     const table = JSON.parse(fs.readFileSync(path.join(root, "website/i18n", `${language}.json`), "utf8"));
-    const dictionary = i18n.dictionary(language);
+    const dictionary = i18n.dictionary(shown);
     const menu = JSON.parse(fs.readFileSync(
-      path.join(root, "src/_locales", language.replace("-", "_"), "messages.json"), "utf8"
+      path.join(root, "src/_locales", shown.replace("-", "_"), "messages.json"), "utf8"
     )).contextMenuConvertSelection.message;
     for (const unit of menuQuotes) {
       assert.ok(
-        language === "en" || table[unit].includes(menu),
+        shown === "en" && language === "en" || table[unit].includes(menu),
         `${language} ${unit} should quote the right-click entry as "${menu}"`
       );
     }
@@ -445,7 +437,7 @@ test("the website guide quotes the extension's own button and field names in eve
       assert.ok(table[unit], `website/i18n/${language}.json has no unit ${unit}`);
       for (const key of keys) {
         assert.ok(
-          table[unit].toLocaleLowerCase(language).includes(dictionary[key].toLocaleLowerCase(language)),
+          table[unit].toLocaleLowerCase(shown).includes(dictionary[key].toLocaleLowerCase(shown)),
           `${language} ${unit} should quote ${key} as "${dictionary[key]}"`
         );
       }

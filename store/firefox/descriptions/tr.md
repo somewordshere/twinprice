@@ -24,7 +24,7 @@ Windows, macOS ve Linux'ta Firefox'ta ve **Android için Firefox**'ta çalışı
 - Geri al, sayfayı tam olarak eski haline getirir
 - İstemediğin sitelerde kapatabilirsin
 - Bilgisayarda klavye kısayolu: Ctrl+Shift+Y (Mac'te Command+Shift+Y)
-- Yirmi iki dilde arayüz: English, Čeština, Deutsch, Español (España), Español (Latinoamérica), Français, Bahasa Indonesia, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Română, ไทย, Türkçe, Українська, O‘zbekcha, Tiếng Việt, 日本語, 한국어, 简体中文 ve 繁體中文
+- On beş dilde arayüz: English, Čeština, Deutsch, Español (España), Français, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Türkçe, Українська, 日本語, 한국어 ve 简体中文
 
 **Firefox neden tüm web sitelerine erişim istiyor ve web sitesi içeriğini belirtiyor**
 

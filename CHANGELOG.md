@@ -21,6 +21,13 @@ whose `package.json` declares the release version.
 
 ## Unreleased
 
+### Interface languages
+
+- The extension now ships fifteen interface languages: English, Czech, German, Spanish, French, Italian, Malay, Dutch, Polish, Brazilian Portuguese, Turkish, Ukrainian, Japanese, Korean and Simplified Chinese. Indonesian, Latin American Spanish, Romanian, Thai, Uzbek, Vietnamese and Traditional Chinese were removed from `src/_locales` and `translations-*.js`. Latin American Spanish browsers now get Spanish (Spain), Traditional Chinese browsers get Simplified Chinese, and the others get English. A saved choice of a removed language falls back to Automatic.
+- twinprice.com keeps all twenty-two languages. `CurrencyI18n.websiteLanguage()` and `WEBSITE_LANGUAGES` keep the goodbye page, the help link and the popup link in the reader's own website language. The seven website-only languages now quote the English, Spanish or Simplified Chinese button names those readers see, and every page counts fifteen languages; the website-only ones also say which language the extension shows instead.
+- Store texts: the Chrome listings and AMO descriptions for the seven languages were deleted, and the AMO interface-language line lists the fifteen that remain.
+- Tests: `tests/i18n.test.js` checks the fifteen languages, the fallbacks, the website language for links, and the quoted button names on website-only pages; the language Playwright spec and the Firefox runtime test count sixteen menu entries and use Malay instead of Uzbek. Unit 178/178, Chrome 95/95 (seven per-language tests removed with their languages), Firefox 6/6, web-ext lint 0 errors, 0 warnings, 0 notices.
+
 ### Store listings and website
 
 - Store descriptions (Chrome and Firefox, every language) now say exactly what **Report this website** sends: the site name, why it failed, the target currency, and the Twinprice version, browser and language. They count 54 detected currencies instead of 50, and mention switching Twinprice off for one site.

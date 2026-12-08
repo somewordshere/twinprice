@@ -28,9 +28,7 @@ for (const browser of browsers) {
 
   for (const directory of ["_locales", "background", "content", "icons", "onboarding", "popup", "shared"]) {
     cpSync(join(root, "src", directory), join(destination, directory), {
-      recursive: true,
-      // Chrome's native locale list omits Uzbek. The shared interface still supports it.
-      filter: (source) => browser !== "chrome" || source !== join(root, "src", "_locales", "uz")
+      recursive: true
     });
   }
   if (browser === "firefox") {

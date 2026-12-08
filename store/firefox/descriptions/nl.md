@@ -24,7 +24,7 @@ Werkt in Firefox op Windows, macOS en Linux, en in **Firefox voor Android**.
 - Ongedaan maken zet de pagina precies terug zoals hij was
 - Uit te zetten op sites waar je het niet wilt
 - Sneltoets op de computer: Ctrl+Shift+Y (Command+Shift+Y op de Mac)
-- Interface in tweeëntwintig talen: English, Čeština, Deutsch, Español (España), Español (Latinoamérica), Français, Bahasa Indonesia, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Română, ไทย, Türkçe, Українська, O‘zbekcha, Tiếng Việt, 日本語, 한국어, 简体中文 en 繁體中文
+- Interface in vijftien talen: English, Čeština, Deutsch, Español (España), Français, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Türkçe, Українська, 日本語, 한국어 en 简体中文
 
 **Waarom Firefox om toegang tot alle websites vraagt en website-inhoud vermeldt**
 

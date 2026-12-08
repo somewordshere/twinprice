@@ -24,7 +24,7 @@ Fonctionne dans Firefox sous Windows, macOS et Linux, ainsi que dans **Firefox p
 - Annuler remet la page exactement dans son état d'origine
 - Se désactive sur les sites où vous n'en voulez pas
 - Raccourci clavier sur ordinateur : Ctrl+Maj+Y (Commande+Maj+Y sur Mac)
-- Interface en vingt-deux langues : English, Čeština, Deutsch, Español (España), Español (Latinoamérica), Français, Bahasa Indonesia, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Română, ไทย, Türkçe, Українська, O‘zbekcha, Tiếng Việt, 日本語, 한국어, 简体中文 et 繁體中文
+- Interface en quinze langues : English, Čeština, Deutsch, Español (España), Français, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Türkçe, Українська, 日本語, 한국어 et 简体中文
 
 **Pourquoi Firefox demande l'accès à tous les sites et mentionne le contenu des sites web**
 

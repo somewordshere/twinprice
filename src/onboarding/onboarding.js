@@ -54,7 +54,7 @@
       code: Object.assign(document.createElement("code"), { textContent: "USD" })
     }));
     const link = helpLink.cloneNode(false);
-    link.href = I18n.websiteUrl(I18n.language(), "#faq");
+    link.href = I18n.websiteUrl(undefined, "#faq");
     link.textContent = t("onboarding.helpLink");
     helpNote.replaceChildren(...I18n.nodes("onboarding.helpNote", { link }));
     renderCurrencyOptions();

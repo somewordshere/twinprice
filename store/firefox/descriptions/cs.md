@@ -24,7 +24,7 @@ Funguje ve Firefoxu ve Windows, macOS a Linuxu a také ve **Firefoxu pro Android
 - Vrátit uvede stránku přesně do původního stavu
 - Vypněte ho na webech, kde ho nechcete
 - Klávesová zkratka na počítači: Ctrl+Shift+Y (na Macu Command+Shift+Y)
-- Rozhraní ve dvaadvaceti jazycích: English, Čeština, Deutsch, Español (España), Español (Latinoamérica), Français, Bahasa Indonesia, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Română, ไทย, Türkçe, Українська, O‘zbekcha, Tiếng Việt, 日本語, 한국어, 简体中文 a 繁體中文
+- Rozhraní v patnácti jazycích: English, Čeština, Deutsch, Español (España), Français, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Türkçe, Українська, 日本語, 한국어 a 简体中文
 
 **Proč Firefox žádá o přístup ke všem webům a uvádí obsah webových stránek**
 

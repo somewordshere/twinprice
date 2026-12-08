@@ -24,7 +24,7 @@ Berfungsi dalam Firefox pada Windows, macOS dan Linux, serta dalam **Firefox unt
 - Buat asal mengembalikan halaman tepat seperti asalnya
 - Boleh dimatikan pada laman yang anda tidak mahu
 - Pintasan papan kekunci pada komputer: Ctrl+Shift+Y (Command+Shift+Y pada Mac)
-- Antara muka dalam dua puluh dua bahasa: English, Čeština, Deutsch, Español (España), Español (Latinoamérica), Français, Bahasa Indonesia, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Română, ไทย, Türkçe, Українська, O‘zbekcha, Tiếng Việt, 日本語, 한국어, 简体中文 dan 繁體中文
+- Antara muka dalam lima belas bahasa: English, Čeština, Deutsch, Español (España), Français, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Türkçe, Українська, 日本語, 한국어 dan 简体中文
 
 **Mengapa Firefox meminta akses ke semua laman web dan menyebut kandungan laman web**
 

@@ -24,7 +24,7 @@ Funciona no Firefox para Windows, macOS e Linux, e no **Firefox para Android**.
 - Desfazer deixa a página exatamente como estava
 - Dá para desativar nos sites em que você não quiser
 - Atalho de teclado no computador: Ctrl+Shift+Y (Command+Shift+Y no Mac)
-- Interface em vinte e dois idiomas: English, Čeština, Deutsch, Español (España), Español (Latinoamérica), Français, Bahasa Indonesia, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Română, ไทย, Türkçe, Українська, O‘zbekcha, Tiếng Việt, 日本語, 한국어, 简体中文 e 繁體中文
+- Interface em quinze idiomas: English, Čeština, Deutsch, Español (España), Français, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Türkçe, Українська, 日本語, 한국어 e 简体中文
 
 **Por que o Firefox pede acesso a todos os sites e menciona o conteúdo dos sites**
 

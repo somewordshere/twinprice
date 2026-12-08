@@ -24,7 +24,7 @@ Działa w Firefoksie na Windowsie, macOS i Linuksie oraz w **Firefoksie na Andro
 - Cofnij przywraca stronę dokładnie do poprzedniego stanu
 - Możesz go wyłączyć na stronach, na których go nie chcesz
 - Skrót klawiszowy na komputerze: Ctrl+Shift+Y (Command+Shift+Y na Macu)
-- Interfejs w dwudziestu dwóch językach: English, Čeština, Deutsch, Español (España), Español (Latinoamérica), Français, Bahasa Indonesia, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Română, ไทย, Türkçe, Українська, O‘zbekcha, Tiếng Việt, 日本語, 한국어, 简体中文 i 繁體中文
+- Interfejs w piętnastu językach: English, Čeština, Deutsch, Español (España), Français, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Türkçe, Українська, 日本語, 한국어 i 简体中文
 
 **Dlaczego Firefox prosi o dostęp do wszystkich stron i wymienia zawartość stron**
 

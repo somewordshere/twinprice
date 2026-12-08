@@ -25,7 +25,7 @@ async function openShop(context) {
   return shop;
 }
 
-test("the language menu offers twenty-two languages and retranslates the popup and the page prompt", async ({
+test("the language menu offers fifteen languages and retranslates the popup and the page prompt", async ({
   context,
   extensionWorker,
   extensionId
@@ -40,18 +40,17 @@ test("the language menu offers twenty-two languages and retranslates the popup a
 
   const language = popup.getByRole("combobox", { name: "Language", exact: true });
   await expect(popup.locator("#language")).toHaveValue("auto");
-  // Automatic plus twenty-two languages, each named in its own tongue.
+  // Automatic plus fifteen languages, each named in its own tongue.
   await language.click();
-  await expect(popup.locator("#languageList [role='option']")).toHaveCount(23);
-  await expect(popup.locator("#languageList [data-value='es-419']")).toHaveText("Español (Latinoamérica)");
-  await expect(popup.locator("#languageList [data-value='uz']")).toHaveText("O‘zbekcha");
+  await expect(popup.locator("#languageList [role='option']")).toHaveCount(16);
   await expect(popup.locator("#languageList [data-value='uk']")).toHaveText("Українська");
   await expect(popup.locator("#languageList [data-value='ja']")).toHaveText("日本語");
   await expect(popup.locator("#languageList [data-value='ko']")).toHaveText("한국어");
   await expect(popup.locator("#languageList [data-value='zh-CN']")).toHaveText("简体中文");
-  await expect(popup.locator("#languageList [data-value='zh-TW']")).toHaveText("繁體中文");
-  await expect(popup.locator("#languageList [data-value='th']")).toHaveText("ไทย");
-  await expect(popup.locator("#languageList [data-value='ro']")).toHaveText("Română");
+  // Languages with website pages only are not offered.
+  for (const code of ["es-419", "id", "ro", "th", "uz", "vi", "zh-TW"]) {
+    await expect(popup.locator(`#languageList [data-value='${code}']`)).toHaveCount(0);
+  }
   await expect(popup.locator("#convertSite")).toHaveText("Convert page prices");
 
   await popup.locator("#languageList [data-value='uk']").click();
@@ -146,18 +145,11 @@ test("the welcome page follows the saved language and can change it", async ({
 });
 
 for (const { language, prompt, action, convertPage } of [
-  { language: "es-419", prompt: "los precios que ves en esta página", action: "Convertir precios", convertPage: "Convertir los precios de la página" },
   { language: "ja", prompt: "このページに表示されている価格を", action: "価格を換算", convertPage: "ページの価格を換算" },
   { language: "ko", prompt: "이 페이지에 보이는 가격을", action: "가격 환산", convertPage: "페이지 가격 환산" },
   { language: "zh-CN", prompt: "将此页面上可见的价格换算为", action: "换算价格", convertPage: "换算页面价格" },
-  { language: "zh-TW", prompt: "將此頁面上顯示的價格換算為", action: "換算價格", convertPage: "換算頁面價格" },
   { language: "cs", prompt: "Převést ceny zobrazené na této stránce", action: "Převést ceny", convertPage: "Převést ceny na stránce" },
-  { language: "th", prompt: "แปลงราคาที่แสดงในหน้านี้เป็น", action: "แปลงราคา", convertPage: "แปลงราคาบนหน้าเว็บ" },
-  { language: "vi", prompt: "Quy đổi các giá hiển thị trên trang này", action: "Quy đổi giá", convertPage: "Quy đổi giá trên trang" },
-  { language: "id", prompt: "Konversi harga yang terlihat di halaman ini", action: "Konversi harga", convertPage: "Konversi harga di halaman" },
-  { language: "ms", prompt: "Tukar harga yang kelihatan pada halaman ini", action: "Tukar harga", convertPage: "Tukar harga halaman" },
-  { language: "ro", prompt: "prețurile vizibile pe această pagină", action: "Convertește prețurile", convertPage: "Convertește prețurile din pagină" },
-  { language: "uz", prompt: "ko‘rinib turgan narxlarni", action: "Narxlarni aylantirish", convertPage: "Sahifadagi narxlarni aylantirish" }
+  { language: "ms", prompt: "Tukar harga yang kelihatan pada halaman ini", action: "Tukar harga", convertPage: "Tukar harga halaman" }
 ]) {
   test(`the popup and the page prompt speak ${language} when it is chosen`, async ({
     context,
@@ -248,7 +240,7 @@ test("the welcome page fits a phone screen in every language and links to help i
   await seedExtension(extensionWorker, { settings: { language: "en" } });
   const setup = await context.newPage();
   await setup.setViewportSize({ width: 360, height: 800 });
-  for (const language of ["en", "es", "es-419", "fr", "pt-BR", "de", "ja", "ko", "zh-CN"]) {
+  for (const language of ["en", "es", "fr", "pt-BR", "de", "ja", "ko", "zh-CN"]) {
     await extensionWorker.evaluate((code) => chrome.storage.sync.set({ language: code }), language);
     await setup.goto(`chrome-extension://${extensionId}/onboarding/onboarding.html`);
     await expect(setup.locator("#homeCurrency")).toBeEnabled();

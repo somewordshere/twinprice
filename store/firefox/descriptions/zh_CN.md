@@ -24,7 +24,7 @@
 - 撤销后，页面会完全恢复原样
 - 可以在你不想用的网站上关闭
 - 电脑上的键盘快捷键：Ctrl+Shift+Y（Mac 上为 Command+Shift+Y）
-- 界面支持 22 种语言：English、Čeština、Deutsch、Español (España)、Español (Latinoamérica)、Français、Bahasa Indonesia、Italiano、Bahasa Melayu、Nederlands、Polski、Português (Brasil)、Română、ไทย、Türkçe、Українська、O‘zbekcha、Tiếng Việt、日本語、한국어、简体中文和繁體中文
+- 界面支持 15 种语言：English、Čeština、Deutsch、Español (España)、Français、Italiano、Bahasa Melayu、Nederlands、Polski、Português (Brasil)、Türkçe、Українська、日本語、한국어和简体中文
 
 **为什么 Firefox 要求访问所有网站并列出网站内容**
 

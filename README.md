@@ -46,7 +46,7 @@ Earlier screenshots are preserved in the [legacy screenshot archive](screenshots
 - Show converted prices beside the originals or replace them, with exact undo support.
 - Customize converted-price text, background, and corner shape with a live before-and-after preview and contrast guidance.
 - Choose whether the popup follows the system theme or always uses light or dark mode.
-- Use the popup, the welcome page, and the on-page prompts in twenty-two languages (English, Czech, German, Spanish (Spain), Latin American Spanish, French, Indonesian, Italian, Malay, Dutch, Polish, Brazilian Portuguese, Romanian, Thai, Turkish, Ukrainian, Uzbek, Vietnamese, Japanese, Korean, Simplified Chinese, and Traditional Chinese), following the browser's language or chosen from **Page options**.
+- Use the popup, the welcome page, and the on-page prompts in fifteen languages (English, Czech, German, Spanish, French, Italian, Malay, Dutch, Polish, Brazilian Portuguese, Turkish, Ukrainian, Japanese, Korean, and Simplified Chinese), following the browser's language or chosen from **Page options**. Latin American Spanish browsers get Spanish, Traditional Chinese browsers get Simplified Chinese, and other languages get English. twinprice.com is also in Indonesian, Latin American Spanish, Romanian, Thai, Uzbek, Vietnamese, and Traditional Chinese, and the extension's links open those pages.
 - Keep the popup focused on the current site, currency pair, and one adaptive page-conversion action, with less-used controls in closed disclosures.
 - Scan ordinary webpages locally as they open and show the on-page conversion prompt only after a supported price is found.
 - Remember a manual source currency or `AUTO` mode for websites that should convert automatically.
@@ -234,7 +234,7 @@ src/          Shared extension runtime used by both browsers
 manifests/    Common manifest plus Chrome and Firefox overrides
 dist/         Generated unpacked browser builds (not committed)
 release/      One folder per version: release notes plus the Chrome and Firefox ZIPs
-store/        Store listing text in twenty-one locales, dashboard answers, screenshots, and promo art
+store/        Store listing text in fifteen locales, dashboard answers, screenshots, and promo art
 screenshots/  README screenshots and an old/ archive of the previous interface
 scripts/      Manifest composition, validation, icon, screenshot, video, and release utilities
 tests/        Unit, integration, fixture, Chrome Playwright, and Firefox runtime tests

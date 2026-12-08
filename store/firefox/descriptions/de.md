@@ -24,7 +24,7 @@ Funktioniert in Firefox unter Windows, macOS und Linux sowie in **Firefox für A
 - Rückgängig stellt die Seite exakt wieder her
 - Lässt sich auf Websites abschalten, auf denen du es nicht brauchst
 - Tastenkürzel am Computer: Strg+Umschalt+Y (Befehl+Umschalt+Y auf dem Mac)
-- Oberfläche in zweiundzwanzig Sprachen: English, Čeština, Deutsch, Español (España), Español (Latinoamérica), Français, Bahasa Indonesia, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Română, ไทย, Türkçe, Українська, O‘zbekcha, Tiếng Việt, 日本語, 한국어, 简体中文 und 繁體中文
+- Oberfläche in fünfzehn Sprachen: English, Čeština, Deutsch, Español (España), Français, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Türkçe, Українська, 日本語, 한국어 und 简体中文
 
 **Warum Firefox nach Zugriff auf alle Websites fragt und Website-Inhalte nennt**
 

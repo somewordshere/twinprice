@@ -104,7 +104,7 @@
     // twinprice.com in the page's language. Opened from here for the same reason
     // as the store. Answering "Not really" already counts as dismissing the ask.
     async function openHelp(languagePreference) {
-      await api.tabs.create({ url: i18n.websiteUrl(i18n.resolve(languagePreference), "#faq") });
+      await api.tabs.create({ url: i18n.websiteUrl(i18n.websiteLanguage(languagePreference), "#faq") });
       return { ok: true };
     }
 
