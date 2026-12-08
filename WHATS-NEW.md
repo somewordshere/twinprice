@@ -4,6 +4,11 @@ Changes you can see, newest first. The technical history for developers is in
 [CHANGELOG.md](CHANGELOG.md). There was no 2.2.1. Before 2.1.0, Twinprice was
 called Currency Converter Pro.
 
+## 2.8.2 · December 8, 2026
+
+- Twinprice now comes in fifteen languages: English, Czech, German, Spanish, French, Italian, Malay, Dutch, Polish, Brazilian Portuguese, Turkish, Ukrainian, Japanese, Korean and Simplified Chinese.
+- If your browser uses Indonesian, Romanian, Thai, Uzbek or Vietnamese, Twinprice now appears in English. Latin American Spanish now gets the Spanish of Spain, and Traditional Chinese gets Simplified Chinese. If you had chosen one of these languages under **Language** in Page options, Twinprice goes back to following your browser. twinprice.com is still available in all of these languages.
+
 ## 2.8.1 · December 8, 2026
 
 - In the Chrome Web Store, Twinprice is now listed as "Currency Converter: See Prices in Your Currency - Twinprice", in your language. Nothing else changes.
