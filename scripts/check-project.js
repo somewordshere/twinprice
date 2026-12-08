@@ -54,7 +54,9 @@ for (const locale of locales) {
       `${locale} ${key} must not exceed ${limit} characters (has ${message.length})`
     );
   }
-  assert.ok(localeMessages.extName.message.startsWith("Twinprice"), `${locale} name must lead with Twinprice`);
+  // Search words lead the Chrome name, and the brand closes it (test started in 2.8.1).
+  assert.ok(localeMessages.extName.message.endsWith(" - Twinprice"), `${locale} name must end with " - Twinprice"`);
+  assert.ok(localeMessages.extNameFirefox.message.includes("Twinprice"), `${locale} Firefox name must include Twinprice`);
 }
 assert.ok(
   !Object.hasOwn(baseManifest, "short_name") || baseManifest.short_name.length <= 12,

@@ -1,7 +1,7 @@
 {
   "extName": {
-    "message": "Twinprice - convertor valutar pentru fiecare preț de pe pagină",
-    "description": "Chrome Web Store name. At most 75 characters. Keep Twinprice first."
+    "message": "Convertor valutar: prețurile în moneda ta - Twinprice",
+    "description": "Chrome Web Store name. At most 75 characters. Search words first, Twinprice last."
   },
   "extNameFirefox": {
     "message": "Twinprice - convertor valutar pe orice pagină",

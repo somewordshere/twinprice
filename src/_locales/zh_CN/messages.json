@@ -1,7 +1,7 @@
 {
   "extName": {
-    "message": "Twinprice - 换算页面上每个价格的货币换算器",
-    "description": "Chrome Web Store name. At most 75 characters. Keep Twinprice first."
+    "message": "货币换算器：用你的货币查看价格 - Twinprice",
+    "description": "Chrome Web Store name. At most 75 characters. Search words first, Twinprice last."
   },
   "extNameFirefox": {
     "message": "Twinprice - 适用于所有页面的货币换算器",

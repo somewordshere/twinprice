@@ -1,7 +1,7 @@
 {
   "extName": {
-    "message": "Twinprice - Quy đổi tiền tệ cho mọi mức giá trên trang",
-    "description": "Chrome Web Store name. At most 75 characters. Keep Twinprice first."
+    "message": "Quy đổi tiền tệ: xem giá bằng tiền tệ của bạn - Twinprice",
+    "description": "Chrome Web Store name. At most 75 characters. Search words first, Twinprice last."
   },
   "extNameFirefox": {
     "message": "Twinprice - Quy đổi tiền tệ trên trang web",

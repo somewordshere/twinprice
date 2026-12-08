@@ -19,6 +19,24 @@ GitHub's automatically generated source archives contain the tagged commit's sou
 The tag annotations record this distinction. Other release tags identify source
 whose `package.json` declares the release version.
 
+## 2.8.1 - 2026-12-08
+
+### Changed
+
+- The Chrome Web Store name puts the search words first: "Currency Converter:
+  See Prices in Your Currency - Twinprice", translated in all 22 languages
+  (`extName` in `src/_locales`). It replaces "Twinprice - Currency Converter for
+  Every Price on a Page". Store impressions roughly halved after the September
+  rename to a brand-first name, so this tests whether a keyword-first name brings
+  them back. The Firefox name and the store summary are unchanged, so the effect
+  can be read on its own. The new names have not been reviewed by native
+  speakers.
+
+### Tooling
+
+- `npm run check` now requires the Chrome name to end with " - Twinprice"
+  instead of starting with "Twinprice", and the Firefox name to include it.
+
 ## 2.8.0 - 2026-12-08
 
 ### Added

@@ -1,7 +1,7 @@
 {
   "extName": {
-    "message": "Twinprice - przelicznik walut dla cen na każdej stronie",
-    "description": "Chrome Web Store name. At most 75 characters. Keep Twinprice first."
+    "message": "Przelicznik walut: ceny w Twojej walucie - Twinprice",
+    "description": "Chrome Web Store name. At most 75 characters. Search words first, Twinprice last."
   },
   "extNameFirefox": {
     "message": "Twinprice - przelicznik walut na stronach",

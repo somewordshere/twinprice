@@ -1,7 +1,7 @@
 {
   "extName": {
-    "message": "Twinprice - Конвертер валют для кожної ціни на сторінці",
-    "description": "Chrome Web Store name. At most 75 characters. Keep Twinprice first."
+    "message": "Конвертер валют: ціни у вашій валюті - Twinprice",
+    "description": "Chrome Web Store name. At most 75 characters. Search words first, Twinprice last."
   },
   "extNameFirefox": {
     "message": "Twinprice - Конвертер валют для сторінок",

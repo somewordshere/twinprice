@@ -1,7 +1,7 @@
 {
   "extName": {
-    "message": "Twinprice - Penukar Mata Wang untuk Setiap Harga pada Halaman",
-    "description": "Chrome Web Store name. At most 75 characters. Keep Twinprice first."
+    "message": "Penukar Mata Wang: Lihat Harga dalam Mata Wang Anda - Twinprice",
+    "description": "Chrome Web Store name. At most 75 characters. Search words first, Twinprice last."
   },
   "extNameFirefox": {
     "message": "Twinprice - Penukar Mata Wang pada Halaman",

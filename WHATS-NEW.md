@@ -4,6 +4,10 @@ Changes you can see, newest first. The technical history for developers is in
 [CHANGELOG.md](CHANGELOG.md). There was no 2.2.1. Before 2.1.0, Twinprice was
 called Currency Converter Pro.
 
+## 2.8.1 · December 8, 2026
+
+- In the Chrome Web Store, Twinprice is now listed as "Currency Converter: See Prices in Your Currency - Twinprice", in your language. Nothing else changes.
+
 ## 2.8.0 · December 8, 2026
 
 - After you convert a page, the on-page offer suggests **Always convert on this site**. One press and that shop converts on every visit, without asking.
