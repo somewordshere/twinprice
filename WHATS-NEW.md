@@ -4,6 +4,17 @@ Changes you can see, newest first. The technical history for developers is in
 [CHANGELOG.md](CHANGELOG.md). There was no 2.2.1. Before 2.1.0, Twinprice was
 called Currency Converter Pro.
 
+## 2.8.0 · December 8, 2026
+
+- After you convert a page, the on-page offer suggests **Always convert on this site**. One press and that shop converts on every visit, without asking.
+- Don't want Twinprice on a site? Press **Not on this site** under the offer and it stays away from that site. **Undo** brings it back right away, and **Don't offer on this site** in the popup's Page options switches it back later.
+- The welcome page now asks how Twinprice should work: ask on each site, or convert every site automatically.
+- When Twinprice asks for a rating, it first asks whether it's working well for you. If it isn't, it offers to report the website or opens the help page instead.
+- The Twinprice window shows how many prices it has converted for you and since when. The count stays on your device.
+- Prices in Chilean pesos, Colombian pesos and Peruvian soles now convert on shops in Chile, Colombia and Peru. New users in those countries get their own currency as the default.
+- Prices written as "kr. 1.299,00" now convert on Danish, Norwegian and Swedish pages. A price range such as "$99 - $149" no longer shows the second price as a negative amount.
+- The new text was translated without review by native speakers; corrections are welcome.
+
 ## 2.7.3 · November 25, 2026
 
 - Prices in eBay US search results now convert automatically. Twinprice used to say it could not tell which currency the page used, because those results show only "$" without saying which dollar.
