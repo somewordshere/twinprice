@@ -12,6 +12,7 @@
 
   function createReviewPromptService({
     api,
+    i18n = global.CurrencyI18n,
     pageAccess = global.CurrencyPageAccess
   }) {
     // Two tabs can report a success at the same moment; chaining the writes keeps
@@ -99,7 +100,15 @@
       return markRated();
     }
 
-    return Object.freeze({ recordSuccess, getState, dismiss, markRated, openStore });
+    // "Not really" on the page's ask offers help: the questions and answers on
+    // twinprice.com in the page's language. Opened from here for the same reason
+    // as the store. Answering "Not really" already counts as dismissing the ask.
+    async function openHelp(languagePreference) {
+      await api.tabs.create({ url: i18n.websiteUrl(i18n.resolve(languagePreference), "#faq") });
+      return { ok: true };
+    }
+
+    return Object.freeze({ recordSuccess, getState, dismiss, markRated, openStore, openHelp });
   }
 
   global.CurrencyReviewPrompt = Object.freeze({

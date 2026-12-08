@@ -14,7 +14,9 @@
     BRL: { symbols: ["R$"], locale: "pt-BR" },
     CAD: { symbols: ["CA$", "C$"], sharedSymbols: ["$"], locale: "en-CA" },
     CHF: { symbols: ["CHF", "SFr.", "SFr", "Fr.", "Fr"], locale: "de-CH" },
+    CLP: { symbols: ["CL$", "CLP$"], sharedSymbols: ["$"], locale: "es-CL" },
     CNY: { symbols: ["CN¥", "¥", "￥"], locale: "zh-CN" },
+    COP: { symbols: ["COL$", "COP$"], sharedSymbols: ["$"], locale: "es-CO" },
     CZK: { symbols: ["Kč"], locale: "cs-CZ" },
     DKK: { symbols: ["kr"], locale: "da-DK" },
     EGP: { symbols: ["E£", "ج.م"], locale: "ar-EG" },
@@ -40,6 +42,7 @@
     NOK: { symbols: ["kr"], locale: "nb-NO" },
     NZD: { symbols: ["NZ$"], sharedSymbols: ["$"], locale: "en-NZ" },
     OMR: { symbols: ["ر.ع.", "RO"], locale: "ar-OM" },
+    PEN: { symbols: ["S/", "S/."], locale: "es-PE" },
     PHP: { symbols: ["₱"], locale: "en-PH" },
     PKR: { symbols: ["PKR", "Rs"], locale: "en-PK" },
     PLN: { symbols: ["zł"], locale: "pl-PL" },
@@ -59,11 +62,12 @@
 
   const CURRENCY_CODES = Object.keys(CURRENCY_META).sort();
   // Markers that read as ordinary words elsewhere: "TL" is a German teaspoon in
-  // recipes, "kr" is three Nordic currencies, "R" is a letter. They only count
-  // once the page itself has been identified as using that currency.
+  // recipes, "kr" is three Nordic currencies, "R" is a letter, "S/36" is a clothing
+  // size. They only count once the page itself has been identified as using that
+  // currency.
   const CONTEXT_REQUIRED_SYMBOLS = new Set([
     "r", "fr", "fr.", "kr", "dh", "sr", "lei", "ft", "rp", "rm", "rs",
-    "ksh", "qr", "kd", "bd", "ro", "jd", "tl"
+    "ksh", "qr", "kd", "bd", "ro", "jd", "tl", "s/", "s/."
   ]);
   // Regions that use the euro but are not the locale recorded against EUR above.
   const EURO_REGIONS = [

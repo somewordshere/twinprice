@@ -128,13 +128,13 @@ test("the welcome page follows the saved language and can change it", async ({
 
   await expect(setup.locator("#homeCurrency")).toBeEnabled();
   await expect(setup.locator("#language")).toHaveValue("uk");
-  await expect(setup.locator("h1")).toHaveText("Два кроки — і готово.");
+  await expect(setup.locator("h1")).toHaveText("Три кроки — і готово.");
   await expect(setup.locator("#finish")).toHaveText("Почати покупки");
   await expect(setup.locator("#fact3Body code")).toHaveText("USD");
   await expect(setup.locator("#helpNote a")).toHaveAttribute("href", "https://twinprice.com/uk/#faq");
 
   await setup.locator("#language").selectOption("de");
-  await expect(setup.locator("h1")).toHaveText("Zwei Schritte, und du bist fertig.");
+  await expect(setup.locator("h1")).toHaveText("Drei Schritte, und du bist fertig.");
   await expect(setup.locator("#currencyNote")).toContainText("Eingestellt auf");
   await expect(setup.locator("html")).toHaveAttribute("lang", "de");
   await expect.poll(() => storedLanguage(extensionWorker)).toBe("de");
@@ -261,7 +261,7 @@ test("the welcome page fits a phone screen in every language and links to help i
       })
     }));
     expect(layout.overflow, `${language} scrolls sideways`).toBeLessThanOrEqual(0);
-    expect(layout.steps, `${language} step numbers are not round`).toEqual([true, true]);
+    expect(layout.steps, `${language} step numbers are not round`).toEqual([true, true, true]);
     const folder = language === "en" ? "" : `${language}/`;
     await expect(setup.locator("#helpNote a")).toHaveAttribute("href", `https://twinprice.com/${folder}#faq`);
   }

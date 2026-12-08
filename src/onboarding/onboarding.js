@@ -14,6 +14,9 @@
   const factThreeBody = document.getElementById("fact3Body");
   const helpNote = document.getElementById("helpNote");
   const helpLink = document.getElementById("helpLink");
+  const modeAsk = document.getElementById("modeAsk");
+  const modeAll = document.getElementById("modeAll");
+  const modeNote = document.getElementById("modeNote");
 
   let currencyNames = null;
   let currencyDetails = new Map();
@@ -31,6 +34,8 @@
     finishButton.addEventListener("click", finish);
     currencySelect.addEventListener("change", saveHomeCurrency);
     languageSelect.addEventListener("change", saveLanguage);
+    modeAsk.addEventListener("change", saveMode);
+    modeAll.addEventListener("change", saveMode);
     await loadCurrencies();
   }
 
@@ -74,6 +79,11 @@
     const language = settings?.settings?.language;
     if (language && language !== languageSelect.value) applyLanguage(language);
     languageSelect.disabled = !settings?.ok;
+    const automatic = settings?.settings?.autoConvertAllSites === true;
+    modeAll.checked = automatic;
+    modeAsk.checked = !automatic;
+    modeAsk.disabled = !settings?.ok;
+    modeAll.disabled = !settings?.ok;
 
     if (!catalog?.ok || !Array.isArray(catalog.currencies) || !catalog.currencies.length) {
       setNoteText(currencyNote, I18n.localize(catalog)?.error || t("onboarding.currenciesFailed"), "error");
@@ -133,6 +143,38 @@
     }
     selectedCurrency = toCurrency;
     setNote(currencyNote, "onboarding.currencySaved", { currency: () => describe(toCurrency) }, "ok");
+  }
+
+  // "Convert every site automatically" needs access to every website, so it asks
+  // inside the click, as the popup's own switch does. Refused, it stays on "Ask".
+  async function saveMode() {
+    const automatic = modeAll.checked;
+    if (automatic) {
+      let granted = false;
+      try {
+        granted = await api.permissions.request({ origins: ["http://*/*", "https://*/*"] });
+      } catch (_error) {
+        granted = false;
+      }
+      if (!granted) {
+        modeAsk.checked = true;
+        setNote(modeNote, "onboarding.modeNeedsAccess", {}, "error");
+        return;
+      }
+    }
+    modeAsk.disabled = true;
+    modeAll.disabled = true;
+    const result = await send({ type: messages.UPDATE_SETTINGS, payload: { autoConvertAllSites: automatic } });
+    modeAsk.disabled = false;
+    modeAll.disabled = false;
+    if (!result?.ok) {
+      const saved = result?.settings?.autoConvertAllSites === true;
+      modeAll.checked = saved;
+      modeAsk.checked = !saved;
+      setNoteText(modeNote, I18n.localize(result)?.error || t("onboarding.modeFailed"), "error");
+      return;
+    }
+    setNote(modeNote, automatic ? "onboarding.modeAllSaved" : "onboarding.modeAskSaved", {}, "ok");
   }
 
   async function activateOpenTabs() {

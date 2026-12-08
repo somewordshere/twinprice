@@ -6,6 +6,7 @@
   const pageActions = global.CurrencyPageActions;
   const onboarding = global.CurrencyOnboardingService;
   const reviewPrompt = global.CurrencyReviewPrompt;
+  const usageStats = global.CurrencyUsageStats;
   const siteReport = global.CurrencySiteReport;
 
   // The goodbye page follows the popup's language, so its address is set again on
@@ -81,12 +82,17 @@
         return settings.rememberSite(message.origin || sender?.url);
       case messages.FORGET_SITE:
         return sites.forget(message.origin || sender?.url);
+      case messages.SET_SITE_QUIET:
+        return sites.setQuiet(message.origin || sender?.url, message.quiet === true);
       case messages.ACTIVATE_OPEN_TABS:
         return onboarding.activateOpenTabs();
       case messages.SET_BADGE:
         return pageActions.setBadge(sender?.tab?.id, message.count);
       case messages.RECORD_SUCCESS:
+        usageStats.record(message.count).catch(() => {});
         return reviewPrompt.recordSuccess();
+      case messages.GET_USAGE_STATS:
+        return usageStats.getStats();
       case messages.GET_REVIEW_PROMPT:
         return reviewPrompt.getState();
       case messages.DISMISS_REVIEW_PROMPT:
@@ -95,6 +101,8 @@
         return reviewPrompt.markRated();
       case messages.OPEN_REVIEW_PAGE:
         return reviewPrompt.openStore();
+      case messages.OPEN_HELP_PAGE:
+        return reviewPrompt.openHelp(message.language);
       case messages.REPORT_SITE:
         return siteReport.report(message, sender);
       default:

@@ -37,7 +37,8 @@ automatically (with their source-currency mode), the latest successful exchange-
 data so the extension can keep working temporarily while offline, and a count of
 webpages where a conversion succeeded plus which of the rating reminders (after 5, 40
 and 100 such webpages) was last shown on a webpage, and whether it was opened or
-dismissed, used only to decide when to show that reminder.
+dismissed, used only to decide when to show that reminder. It also keeps a running
+total of prices converted, with the date counting began, shown only in the popup.
 
 #### `contextMenus`
 
@@ -97,11 +98,11 @@ The extension downloads exchange-rate data as JSON but does not download or exec
 The extension locally accesses website content because that access is necessary
 to detect prices and currencies. It does not transmit, sell, or retain website
 content or selected text. It locally retains only origins the user deliberately
-marks for automatic conversion.
+marks for automatic conversion or as **Not on this site**.
 
 Core extension settings, including the interface language, may be stored through
-Chrome Storage Sync. Recent currencies, remembered origins, the rating-reminder
-count, and exchange-rate data are cached locally. Only currency codes are sent to
+Chrome Storage Sync. Recent currencies, remembered origins, origins marked **Not on this site**, the rating-reminder
+count, the prices-converted total, and exchange-rate data are cached locally. Only currency codes are sent to
 Frankfurter.
 
 When the user presses **Report this website**, the hostname of that one website is

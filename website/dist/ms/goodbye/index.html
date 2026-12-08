@@ -24,16 +24,19 @@
   <main class="wrap guide-main" id="main">
     <article>
       <header class="guide-intro"><p class="eyebrow">TWINPRICE TELAH DIALIH KELUAR</p><h1>Sayang sekali anda pergi</h1><p>Terima kasih kerana mencuba Twinprice. Jika ada sesuatu yang tidak berfungsi, nota satu baris ialah cara terbaik untuk membaikinya bagi orang seterusnya.</p><p>Tiada apa-apa dihantar semasa anda menyahpasang. Pelayar anda hanya membuka halaman ini.</p></header>
-      <section id="what-went-wrong">
+      <section id="what-went-wrong" data-text-sent="Terima kasih, sudah direkodkan. Hanya sebab itu yang dihantar." data-text-failed="Gagal dihantar. Cuba lagi sebentar lagi.">
         <h2>Apa yang tidak kena?</h2>
-        <p>Pilih sebab yang paling hampir. Setiap pautan membuka nota pendek yang telah diisi di GitHub (akaun percuma diperlukan). Sila tinggalkan butiran peribadi atau pembayaran.</p>
-        <ul>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Prices%20not%20converted%20on%3A%20&amp;body=Shop%20address%20(for%20example%20shop.example%2Fproduct)%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">Ia tidak menukar harga di kedai yang saya gunakan</a></li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Wrong%20currency%20detected%20on%3A%20&amp;body=Shop%20address%3A%0ACurrency%20shown%20on%20the%20page%3A%0ACurrency%20Twinprice%20detected%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">Ia memilih mata wang yang salah</a></li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Twinprice%20got%20in%20the%20way%3A%20&amp;body=What%20got%20in%20the%20way%20(prompt%2C%20slow%20pages%2C%20layout%20changes)%3A%0AShop%20address%2C%20if%20it%20happened%20on%20one%20site%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">Ia mengganggu atau memperlahankan halaman</a></li>
-          <li>Saya tidak selesa dengan kebenarannya. <a href="../privacy/">Inilah tepat apa yang dibaca dan dihantar oleh Twinprice</a>: harga dibaca pada peranti anda, dan permintaan kadar pertukaran hanya membawa kod mata wang seperti EUR. Nama laman web hanya dihantar jika anda menekan <strong>Laporkan laman web ini</strong>.</li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Uninstall%20feedback%3A%20&amp;body=Why%20I%20uninstalled%20Twinprice%3A%0A">Sesuatu yang lain</a></li>
+        <p>Pilih sebab yang paling hampir. Satu tekanan hanya menghantar sebab itu, nama pelayar anda dan bahasa halaman ini ke twinprice.com. Tiada apa-apa tentang anda atau laman web yang anda lawati dihantar.</p>
+        <ul class="feedback-reasons">
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="no-prices">Ia tidak menukar harga di kedai yang saya gunakan</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="wrong-currency">Ia memilih mata wang yang salah</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="convert-every-time">Saya terpaksa menekan Tukar pada setiap halaman</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="in-the-way">Ia mengganggu atau memperlahankan halaman</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="permissions">Saya tidak selesa dengan kebenarannya</button><p class="feedback-aside"><a href="../privacy/">Inilah tepat apa yang dibaca dan dihantar oleh Twinprice</a>: harga dibaca pada peranti anda, dan permintaan kadar pertukaran hanya membawa kod mata wang seperti EUR. Nama laman web hanya dihantar jika anda menekan <strong>Laporkan laman web ini</strong>.</p></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="other">Sesuatu yang lain</button></li>
         </ul>
+        <p class="feedback-status" role="status" aria-live="polite"></p>
+        <p>Mahu beritahu lebih lanjut? <a href="https://github.com/somewordshere/twinprice/issues/new?title=Uninstall%20feedback%3A%20&amp;body=Why%20I%20uninstalled%20Twinprice%3A%0A">Tulis nota di GitHub</a> (akaun percuma diperlukan). Jangan sertakan butiran peribadi atau pembayaran.</p>
       </section>
       <section id="reinstall">
         <h2>Berubah fikiran?</h2>
@@ -44,5 +47,6 @@
   </main>
   <footer class="site-footer wrap"><a class="brand" href="../"><span>twinprice<span class="brand-period">.</span>com</span></a><span>Harga yang biasa, di mana sahaja anda membeli-belah.</span><a href="../guide/">Panduan pengguna</a><a href="../about/">Perihal</a><a href="../privacy/">Dasar privasi</a><a href="../whats-new/">Apa yang baharu</a><a href="https://github.com/somewordshere/twinprice/issues">Bantuan / Laporkan isu</a><a href="https://github.com/somewordshere/twinprice">Kod sumber</a></footer>
   <script src="../../browser-detect.js" defer></script>
+  <script src="../../goodbye.js" defer></script>
 </body>
 </html>

@@ -1072,6 +1072,12 @@ button:disabled, select:disabled, input:disabled { cursor: not-allowed; opacity:
   line-height: 1.6;
 }
 .review-link { cursor: pointer; }
+.usage-line {
+  margin: var(--sp-2) 0 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+}
 .review-dismiss {
   margin-left: auto;
   padding: 0 var(--sp-2);

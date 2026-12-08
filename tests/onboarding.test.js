@@ -34,6 +34,9 @@ test("a browser region resolves to the currency someone there thinks in", () => 
   assert.equal(forLocale("tr-TR"), "TRY");
   assert.equal(forLocale("pt-BR"), "BRL");
   assert.equal(forLocale("en-AU"), "AUD");
+  assert.equal(forLocale("es-CL"), "CLP");
+  assert.equal(forLocale("es-CO"), "COP");
+  assert.equal(forLocale("es-PE"), "PEN");
 });
 
 test("euro regions resolve to EUR even though only one of them is EUR's own locale", () => {

@@ -24,16 +24,19 @@
   <main class="wrap guide-main" id="main">
     <article>
       <header class="guide-intro"><p class="eyebrow">TWINPRICE 已移除</p><h1>很遺憾你要離開</h1><p>感謝你試用 Twinprice。如果有什麼地方不順，寫一句話告訴我們，是讓下一個人不再遇到同樣問題的最好方法。</p><p>解除安裝時沒有傳送任何資料。只是你的瀏覽器開啟了這個頁面。</p></header>
-      <section id="what-went-wrong">
+      <section id="what-went-wrong" data-text-sent="謝謝，已記錄。只傳送了這個原因。" data-text-failed="傳送失敗。請稍後再試一次。">
         <h2>哪裡出了問題？</h2>
-        <p>請選擇最接近的原因。每個連結都會在 GitHub 上開啟一則預先填好的簡短說明（需要免費帳號）。請勿包含個人或付款資訊。</p>
-        <ul>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Prices%20not%20converted%20on%3A%20&amp;body=Shop%20address%20(for%20example%20shop.example%2Fproduct)%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">它沒有換算我常用商店的價格</a></li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Wrong%20currency%20detected%20on%3A%20&amp;body=Shop%20address%3A%0ACurrency%20shown%20on%20the%20page%3A%0ACurrency%20Twinprice%20detected%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">它選錯了貨幣</a></li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Twinprice%20got%20in%20the%20way%3A%20&amp;body=What%20got%20in%20the%20way%20(prompt%2C%20slow%20pages%2C%20layout%20changes)%3A%0AShop%20address%2C%20if%20it%20happened%20on%20one%20site%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">它造成干擾或讓頁面變慢</a></li>
-          <li>我對權限感到不安。<a href="../privacy/">這裡完整說明了 Twinprice 讀取和傳送的內容</a>：價格在你的裝置上讀取，匯率請求只包含像 EUR 這樣的貨幣代碼。只有按下<strong>回報這個網站</strong>時才會傳送網站名稱。</li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Uninstall%20feedback%3A%20&amp;body=Why%20I%20uninstalled%20Twinprice%3A%0A">其他原因</a></li>
+        <p>請選擇最接近的原因。按一下只會把該原因、你的瀏覽器名稱和這個頁面的語言傳送到 twinprice.com，不會傳送任何關於你或你造訪網站的資訊。</p>
+        <ul class="feedback-reasons">
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="no-prices">它沒有換算我常用商店的價格</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="wrong-currency">它選錯了貨幣</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="convert-every-time">每個頁面都得按一次換算</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="in-the-way">它造成干擾或讓頁面變慢</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="permissions">我對權限感到不安</button><p class="feedback-aside"><a href="../privacy/">這裡完整說明了 Twinprice 讀取和傳送的內容</a>：價格在你的裝置上讀取，匯率請求只包含像 EUR 這樣的貨幣代碼。只有按下<strong>回報這個網站</strong>時才會傳送網站名稱。</p></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="other">其他原因</button></li>
         </ul>
+        <p class="feedback-status" role="status" aria-live="polite"></p>
+        <p>想告訴我們更多嗎？<a href="https://github.com/somewordshere/twinprice/issues/new?title=Uninstall%20feedback%3A%20&amp;body=Why%20I%20uninstalled%20Twinprice%3A%0A">在 GitHub 上寫一則說明</a>（需要免費帳號）。請不要填寫個人或付款資料。</p>
       </section>
       <section id="reinstall">
         <h2>改變主意了嗎？</h2>
@@ -44,5 +47,6 @@
   </main>
   <footer class="site-footer wrap"><a class="brand" href="../"><span>twinprice<span class="brand-period">.</span>com</span></a><span>熟悉的價格，無論在哪裡購物。</span><a href="../guide/">使用指南</a><a href="../about/">關於</a><a href="../privacy/">隱私權政策</a><a href="../whats-new/">最新消息</a><a href="https://github.com/somewordshere/twinprice/issues">協助 / 回報問題</a><a href="https://github.com/somewordshere/twinprice">原始碼</a></footer>
   <script src="../../browser-detect.js" defer></script>
+  <script src="../../goodbye.js" defer></script>
 </body>
 </html>

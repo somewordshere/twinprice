@@ -19,6 +19,9 @@
   let convertedForAllSites = false;
   let successRecorded = false;
   let siteReported = false;
+  // The person said "Not on this site": no offer and no automatic conversion here.
+  // The popup and the keyboard shortcut still convert on request.
+  let currentSiteQuiet = false;
   let currentRoute = readRouteKey();
   CurrencyPageConverter.onWatchedConversion(recordSuccess);
 
@@ -66,7 +69,17 @@
         changeAffectsCurrentOrigin(changes.siteSourceCurrencies);
       const preferenceChanged = changes.autoConvertSites &&
         changeAffectsCurrentOrigin(changes.autoConvertSites);
-      if (!sourceChanged && !preferenceChanged) return;
+      const quietChanged = changes.quietSites &&
+        changeAffectsCurrentOrigin(changes.quietSites);
+      if (!sourceChanged && !preferenceChanged && !quietChanged) return;
+      // "Not on this site" and its Undo only decide whether the offer shows. A full
+      // reload would also clear the notice that carries the Undo button.
+      if (quietChanged && !sourceChanged && !preferenceChanged) {
+        invalidatePendingPageCommands();
+        const generation = pageCommandGeneration;
+        await queueSettingsTask(() => applySitePreference(generation));
+        return;
+      }
       invalidatePendingPageCommands();
       const preferenceRemoved = preferenceChanged &&
         sitePreferenceWasRemovedFromCurrentOrigin(changes.autoConvertSites);
@@ -301,7 +314,11 @@
       runConversion: runSiteConversion,
       clearConversion: clearPromptConversion,
       convertSelection: convertSelectionText,
-      reportSite: reportCurrentSite
+      reportSite: reportCurrentSite,
+      canRememberSite: canRememberCurrentSite,
+      rememberSite: rememberCurrentSite,
+      quietSite: () => setCurrentSiteQuiet(true),
+      unquietSite: () => setCurrentSiteQuiet(false)
     });
     return {
       rateSettingsChanged,
@@ -330,6 +347,14 @@
 
     const status = await getSiteStatus();
     if (expectedGeneration !== pageCommandGeneration) return;
+    currentSiteQuiet = Boolean(status?.ok && status.quiet);
+    if (currentSiteQuiet) {
+      CurrencyPageConverter.stopWatching();
+      CurrencyPageConverter.stopDiscovering();
+      CurrencyPageUi.removePageConvertPrompt();
+      await updateBadge(0);
+      return;
+    }
     if (status?.remembered) {
       CurrencyPageConverter.stopDiscovering();
       CurrencyPageUi.removePageConvertPrompt();
@@ -440,13 +465,13 @@
       renderedConversionSettingsKey = null;
     }
     await updateBadge(result?.ok ? result.count : 0);
-    if (result?.ok && result.count > 0) recordSuccess();
+    if (result?.ok && result.count > 0) recordSuccess(result.count);
     return result;
   }
 
   async function convertSelectionText(text, element) {
     const result = await CurrencyPageConverter.convertSelectionText(text, element);
-    if (result?.ok) recordSuccess();
+    if (result?.ok) recordSuccess(1);
     return result;
   }
 
@@ -473,7 +498,7 @@
       });
       if (!result?.ok) return result || { ok: false, error: t("error.siteAccess") };
     }
-    if (settings?.enabled && settings.showPagePrompt && !suppressPrompt && !forgetSite) {
+    if (settings?.enabled && settings.showPagePrompt && !suppressPrompt && !forgetSite && !currentSiteQuiet) {
       CurrencyPageUi.showPageConvertPrompt();
     } else CurrencyPageUi.removePageConvertPrompt();
     return { ok: true };
@@ -513,6 +538,34 @@
 
   function getSiteStatus() {
     return ExtensionAPI.runtime.sendMessage({ type: M.GET_SITE_STATUS, origin: getCurrentOrigin() });
+  }
+
+  // The prompt offers "Always convert on this site" only where that would change
+  // something: not on a remembered site, and not while every site converts anyway.
+  async function canRememberCurrentSite() {
+    if (!settings?.enabled || settings.autoConvertAllSites) return false;
+    const status = await getSiteStatus();
+    return Boolean(status?.ok && !status.remembered);
+  }
+
+  async function rememberCurrentSite() {
+    const result = await ExtensionAPI.runtime.sendMessage({
+      type: M.REMEMBER_SITE,
+      origin: getCurrentOrigin()
+    });
+    return result?.ok ? { ok: true } : { ok: false };
+  }
+
+  // The storage change this causes reloads the page's settings, which then hides
+  // or offers the prompt; nothing else needs doing here.
+  async function setCurrentSiteQuiet(quiet) {
+    const result = await ExtensionAPI.runtime.sendMessage({
+      type: M.SET_SITE_QUIET,
+      origin: getCurrentOrigin(),
+      quiet
+    });
+    if (result?.ok) currentSiteQuiet = quiet;
+    return result?.ok ? { ok: true } : { ok: false };
   }
 
   function getCurrentOrigin() {
@@ -628,10 +681,12 @@
 
   // One page counts as one use, however often it is converted again, so the
   // rating reminder waits for pages where the extension actually helped.
-  function recordSuccess() {
+  // The count is the prices the page's first conversion found; it feeds the
+  // popup's local "prices converted" line and is never sent anywhere.
+  function recordSuccess(count) {
     if (successRecorded) return;
     successRecorded = true;
-    ExtensionAPI.runtime.sendMessage({ type: M.RECORD_SUCCESS })
+    ExtensionAPI.runtime.sendMessage({ type: M.RECORD_SUCCESS, count: Number.isInteger(count) ? count : 1 })
       .then((result) => {
         if (result?.askOnPage) window.setTimeout(askForRating, RATING_ASK_DELAY_MS);
       })
@@ -645,7 +700,12 @@
       onRate: () => ExtensionAPI.runtime.sendMessage({ type: M.OPEN_REVIEW_PAGE }),
       onDismiss: () => {
         ExtensionAPI.runtime.sendMessage({ type: M.DISMISS_REVIEW_PROMPT }).catch(() => {});
-      }
+      },
+      onReport: () => reportCurrentSite("failed"),
+      onHelp: () => ExtensionAPI.runtime.sendMessage({
+        type: M.OPEN_HELP_PAGE,
+        language: CurrencyI18n.language()
+      })
     });
   }
 })();

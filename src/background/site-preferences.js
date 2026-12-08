@@ -8,6 +8,9 @@
   }) {
     const SITE_PREFERENCES_KEY = "autoConvertSites";
     const SITE_SOURCE_CURRENCIES_KEY = "siteSourceCurrencies";
+    // Origins where the on-page Convert offer and automatic conversion stay away.
+    // A site is either remembered or quiet, never both.
+    const QUIET_SITES_KEY = "quietSites";
     const LEGACY_SITE_ACCESS_KEYS = ["siteAccessResetNotice", "siteAccessResetPending"];
     const REQUIRED_PROVIDER_ORIGIN = "https://api.frankfurter.dev";
     let mutationQueue = Promise.resolve();
@@ -32,9 +35,10 @@
       if (providerError) return { ok: false, remembered: false, ...providerError };
       await waitForMutations();
 
-      const [preferences, siteSources] = await Promise.all([
+      const [preferences, siteSources, quietSites] = await Promise.all([
         getPreferences(),
-        getSourceCurrencies()
+        getSourceCurrencies(),
+        getQuietSites()
       ]);
       const preferencePresent = preferences[site.origin] === true ||
         preferences[site.hostname] === true;
@@ -45,8 +49,52 @@
         origin: site.origin,
         pattern: site.pattern,
         remembered: preferencePresent,
+        quiet: !preferencePresent && quietSites[site.origin] === true,
         dataRemaining: preferencePresent || sourcePresent
       };
+    }
+
+    // Quieting a site also forgets it as remembered, since "never offer here" and
+    // "always convert here" cannot both hold. Un-quieting only removes the flag.
+    async function setQuiet(originValue, quiet) {
+      const unsupportedPage = unsupportedPageFailure(originValue);
+      if (unsupportedPage) return { ok: false, quiet: false, ...unsupportedPage };
+      const site = normalizeSite(originValue);
+      if (!site) return { ok: false, quiet: false, ...siteMemoryError(originValue) };
+
+      return runMutation(async () => {
+        try {
+          const quietSites = await getQuietSites();
+          if (quiet) {
+            const preferences = await getPreferences();
+            const siteSources = await getSourceCurrencies();
+            delete preferences[site.origin];
+            delete preferences[site.hostname];
+            delete siteSources[site.origin];
+            delete siteSources[site.hostname];
+            quietSites[site.origin] = true;
+            await api.storage.local.set({
+              [SITE_PREFERENCES_KEY]: preferences,
+              [SITE_SOURCE_CURRENCIES_KEY]: siteSources,
+              [QUIET_SITES_KEY]: quietSites
+            });
+          } else {
+            delete quietSites[site.origin];
+            await api.storage.local.set({ [QUIET_SITES_KEY]: quietSites });
+          }
+          return { ok: true, quiet, remembered: false, origin: site.origin };
+        } catch (error) {
+          return {
+            ok: false,
+            origin: site.origin,
+            ...failure(
+              `Could not save this choice: ${errorMessage(error)}.`,
+              "error.quietFailed",
+              { detail: errorMessage(error) }
+            )
+          };
+        }
+      });
     }
 
     async function remember(originValue, resolveSourceCurrency) {
@@ -65,14 +113,18 @@
         const sourceCurrency = await resolveSourceCurrency();
         const preferences = await getPreferences();
         const siteSources = await getSourceCurrencies();
+        const quietSites = await getQuietSites();
         preferences[site.origin] = true;
         delete preferences[site.hostname];
         siteSources[site.origin] = sourceCurrency;
         delete siteSources[site.hostname];
+        const wasQuiet = Object.hasOwn(quietSites, site.origin);
+        delete quietSites[site.origin];
 
         await api.storage.local.set({
           [SITE_PREFERENCES_KEY]: preferences,
-          [SITE_SOURCE_CURRENCIES_KEY]: siteSources
+          [SITE_SOURCE_CURRENCIES_KEY]: siteSources,
+          ...(wasQuiet ? { [QUIET_SITES_KEY]: quietSites } : {})
         });
         return { ok: true, remembered: true, origin: site.origin };
       } catch (error) {
@@ -332,7 +384,21 @@
 
         await api.storage.local.set({ [SITE_PREFERENCES_KEY]: normalizedPreferences });
         await reconcileSourceCurrencies(normalizedPreferences, codes);
+        await reconcileQuietSites(normalizedPreferences);
       });
+    }
+
+    // Keeps only normal websites that are not also remembered.
+    async function reconcileQuietSites(preferences) {
+      const quietSites = await getQuietSites();
+      const normalizedQuiet = {};
+      for (const [key, quiet] of Object.entries(quietSites)) {
+        if (quiet !== true || pageAccess.unsupportedPageMessage(key)) continue;
+        const site = normalizeSite(key);
+        if (!site || preferences[site.origin] === true) continue;
+        normalizedQuiet[site.origin] = true;
+      }
+      await api.storage.local.set({ [QUIET_SITES_KEY]: normalizedQuiet });
     }
 
     async function loadSupportedCodes() {
@@ -373,6 +439,11 @@
     async function getSourceCurrencies() {
       const stored = await api.storage.local.get(SITE_SOURCE_CURRENCIES_KEY);
       return { ...(stored[SITE_SOURCE_CURRENCIES_KEY] || {}) };
+    }
+
+    async function getQuietSites() {
+      const stored = await api.storage.local.get(QUIET_SITES_KEY);
+      return { ...(stored[QUIET_SITES_KEY] || {}) };
     }
 
     async function isRemembered(site) {
@@ -456,6 +527,7 @@
       remember,
       resolveSettingsForOrigin,
       runMutation,
+      setQuiet,
       siteMemoryError,
       updateRememberedSettingsWithinMutation,
       waitForMutations

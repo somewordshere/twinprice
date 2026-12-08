@@ -223,9 +223,10 @@ test("Firefox asks for a rating on the fifth converted page, and × ends it", { 
       FIREFOX_TIMEOUT_MS
     );
     await driver.wait(async () => (
-      (await ask.getText()).includes("Enjoying Twinprice?")
+      (await ask.getText()).includes("Is Twinprice working well for you?")
     ), FIREFOX_TIMEOUT_MS);
-    assert.match(await ask.getText(), /Rate it/);
+    assert.match(await ask.getText(), /Yes, rate it/);
+    assert.match(await ask.getText(), /Not really/);
     await ask.findElement(By.css(".ccp-toast-dismiss")).click();
     await driver.wait(async () => (
       await driver.findElements(By.css(".ccp-review-request"))
@@ -330,7 +331,7 @@ test("Firefox language menu retranslates the popup, the page, and the welcome pa
     await driver.wait(async () => (
       await driver.findElement(By.id("homeCurrency")).isEnabled()
     ), FIREFOX_TIMEOUT_MS);
-    assert.equal(await driver.findElement(By.css("h1")).getText(), "Два кроки — і готово.");
+    assert.equal(await driver.findElement(By.css("h1")).getText(), "Три кроки — і готово.");
     assert.equal(await driver.findElement(By.id("language")).getAttribute("value"), "uk");
     await driver.executeScript(`
       const menu = document.getElementById("language");
@@ -339,7 +340,7 @@ test("Firefox language menu retranslates the popup, the page, and the welcome pa
     `);
     await driver.wait(async () => (
       await driver.findElement(By.css("h1")).getText()
-    ) === "Ikki qadamda tayyor.", FIREFOX_TIMEOUT_MS);
+    ) === "Uch qadamda tayyor.", FIREFOX_TIMEOUT_MS);
     assert.match(await driver.findElement(By.id("currencyNote")).getText(), /Brauzer hududiga qarab/);
   } finally {
     if (driver) {

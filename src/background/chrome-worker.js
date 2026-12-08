@@ -16,6 +16,7 @@ importScripts(
   "page-actions.js",
   "onboarding.js",
   "review-prompt.js",
+  "usage-stats.js",
   "site-report.js",
   "main.js"
 );

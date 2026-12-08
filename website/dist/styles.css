@@ -1011,3 +1011,49 @@ h1 {
   .why-block { grid-template-columns: 1fr; margin-top: 40px; }
   .popup-shot { max-width: 340px; }
 }
+
+/* Goodbye page: one-press reasons. Full-width outline buttons, left-aligned so a
+   long reason reads like a sentence; a pressed one turns green with a tick. */
+.feedback-reasons {
+  list-style:none;
+  max-width:560px;
+  margin:18px 0 0;
+  padding:0;
+  display:grid;
+  gap:10px}
+.feedback-reasons li {
+  margin:0}
+.feedback-reason {
+  width:100%;
+  min-height:48px;
+  justify-content:flex-start;
+  text-align:left;
+  font-family:inherit;
+  cursor:pointer}
+.feedback-reason:hover {
+  transform:none}
+.feedback-reason:focus-visible {
+  outline:3px solid var(--blue);
+  outline-offset:2px}
+.feedback-reason[aria-busy="true"] {
+  cursor:wait;
+  opacity:.7}
+.feedback-reason[aria-pressed="true"] {
+  border-color:var(--green);
+  background:#e8f6ee;
+  color:var(--green);
+  cursor:default}
+.feedback-reason[aria-pressed="true"]::after {
+  content:"✓";
+  margin-left:auto}
+.feedback-aside {
+  margin:8px 2px 0;
+  color:var(--muted);
+  font-size:14px}
+.feedback-status {
+  min-height:1.5em;
+  margin:14px 0 0;
+  color:var(--green);
+  font-weight:600}
+.feedback-status[data-state="error"] {
+  color:#b3261e}

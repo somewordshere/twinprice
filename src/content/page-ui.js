@@ -19,6 +19,9 @@
   let pageReportButton = null;
   let pageReportNote = null;
   let pageReportReason = null;
+  let pageRememberRow = null;
+  let pageRememberButton = null;
+  let pageRememberNote = null;
   let selectionPopup = null;
   let pendingSelectionText = "";
   let pendingSelectionSourceCurrency = "";
@@ -29,6 +32,11 @@
   let clearConversion = null;
   let convertSelection = null;
   let reportSite = null;
+  let canRememberSite = null;
+  let rememberSite = null;
+  let quietSite = null;
+  let unquietSite = null;
+  let pageQuietButton = null;
   let listenersInstalled = false;
   let toastNode = null;
   let toastPreviousFocus = null;
@@ -114,6 +122,10 @@
     clearConversion = options.clearConversion;
     convertSelection = options.convertSelection;
     reportSite = options.reportSite;
+    canRememberSite = options.canRememberSite;
+    rememberSite = options.rememberSite;
+    quietSite = options.quietSite;
+    unquietSite = options.unquietSite;
   }
 
   function installSelectionListeners() {
@@ -202,11 +214,38 @@
     pageReportNote.setAttribute("aria-live", "polite");
     pageReportRow.append(pageReportButton, pageReportNote);
 
+    // Offered after a conversion works, so a shop that converts well can be
+    // converted on every visit without opening the popup.
+    pageRememberRow = document.createElement("div");
+    pageRememberRow.className = "ccp-page-prompt-remember";
+    pageRememberRow.hidden = true;
+    pageRememberButton = document.createElement("button");
+    pageRememberButton.type = "button";
+    pageRememberButton.className = "ccp-page-prompt-remember-action";
+    pageRememberButton.textContent = t("page.remember.action");
+    pageRememberButton.addEventListener("click", handlePageRememberAction);
+    pageRememberNote = document.createElement("span");
+    pageRememberNote.className = "ccp-page-prompt-remember-note";
+    pageRememberNote.setAttribute("role", "status");
+    pageRememberNote.setAttribute("aria-live", "polite");
+    pageRememberRow.append(pageRememberButton, pageRememberNote);
+
+    // A way to stop the offer on one site without turning it off everywhere.
+    // Shown only while the offer is untouched.
+    pageQuietButton = document.createElement("button");
+    pageQuietButton.type = "button";
+    pageQuietButton.className = "ccp-page-prompt-quiet";
+    pageQuietButton.textContent = t("page.quiet.action");
+    pageQuietButton.hidden = typeof quietSite !== "function";
+    pageQuietButton.addEventListener("click", handlePageQuietAction);
+
     pageConvertPrompt.append(
       header,
       pageConvertMessage,
       pageConvertRate,
       pageConvertButton,
+      pageQuietButton,
+      pageRememberRow,
       pageReportRow
     );
     pageConvertPrompt.addEventListener("keydown", handlePagePromptKeydown);
@@ -306,6 +345,8 @@
     pagePromptIdle = false;
     cancelPagePromptDismissal();
     hideReportOption();
+    hideRememberOption();
+    if (pageQuietButton) pageQuietButton.hidden = true;
     if (pagePromptAction === "undo") {
       pageConvertButton.disabled = true;
       pageConvertButton.textContent = t("page.prompt.restoring");
@@ -376,6 +417,7 @@
         target: settings.toCurrency
       });
       pageConvertPrompt.dataset.state = "success";
+      offerRememberOption(prompt);
     } else {
       pagePromptAction = "convert";
       pageConvertButton.disabled = false;
@@ -444,6 +486,100 @@
     pageReportButton = null;
     pageReportNote = null;
     pageReportReason = null;
+    pageRememberRow = null;
+    pageRememberButton = null;
+    pageRememberNote = null;
+    pageQuietButton = null;
+  }
+
+  // Saves "not on this site", closes the offer and says so, with Undo.
+  async function handlePageQuietAction() {
+    if (!pageQuietButton || typeof quietSite !== "function") return;
+    const button = pageQuietButton;
+    const prompt = pageConvertPrompt;
+    button.disabled = true;
+    cancelPagePromptDismissal();
+    let result;
+    try {
+      result = await quietSite();
+    } catch (_error) {
+      result = { ok: false };
+    }
+    if (pageConvertPrompt !== prompt) {
+      if (result?.ok) announceQuiet();
+      return;
+    }
+    if (!result?.ok) {
+      button.disabled = false;
+      if (pageConvertMessage) pageConvertMessage.textContent = t("page.quiet.failed");
+      pageConvertPrompt.dataset.state = "error";
+      return;
+    }
+    removePageConvertPrompt();
+    announceQuiet();
+  }
+
+  function announceQuiet() {
+    const canUndo = typeof unquietSite === "function";
+    showToast(t("page.quiet.done"), canUndo
+      ? {
+        actionLabel: t("page.quiet.undo"),
+        onAction: () => unquietSite(),
+        autoDismiss: true,
+        duration: 8000
+      }
+      : {});
+  }
+
+  // Asks content.js whether this site can still be remembered: not when it already
+  // is, when every site converts anyway, or on a page that cannot be remembered.
+  async function offerRememberOption(prompt) {
+    if (typeof canRememberSite !== "function" || typeof rememberSite !== "function") return;
+    let offer = false;
+    try {
+      offer = await canRememberSite();
+    } catch (_error) {
+      offer = false;
+    }
+    if (!offer || pageConvertPrompt !== prompt || pagePromptAction !== "undo") return;
+    if (!pageRememberRow || !pageRememberButton || !pageRememberNote) return;
+    pageRememberRow.hidden = false;
+    pageRememberButton.hidden = false;
+    pageRememberButton.disabled = false;
+    pageRememberButton.textContent = t("page.remember.action");
+    pageRememberNote.textContent = "";
+    delete pageRememberRow.dataset.state;
+  }
+
+  function hideRememberOption() {
+    if (pageRememberRow) pageRememberRow.hidden = true;
+  }
+
+  async function handlePageRememberAction() {
+    if (!pageRememberButton || !pageRememberNote || !pageRememberRow) return;
+    const button = pageRememberButton;
+    const hadFocus = document.activeElement === button;
+    button.disabled = true;
+    button.textContent = t("page.remember.saving");
+    let result;
+    try {
+      result = await rememberSite();
+    } catch (_error) {
+      result = { ok: false };
+    }
+    if (pageRememberButton !== button || !pageRememberNote || !pageRememberRow) return;
+    button.disabled = false;
+    if (result?.ok) {
+      button.hidden = true;
+      pageRememberNote.textContent = t("page.remember.done");
+      pageRememberRow.dataset.state = "success";
+      // The pressed button is gone; keep keyboard focus inside the prompt.
+      if (hadFocus) pageConvertButton?.focus({ preventScroll: true });
+      return;
+    }
+    button.textContent = t("page.remember.action");
+    pageRememberNote.textContent = t("page.remember.failed");
+    pageRememberRow.dataset.state = "error";
   }
 
   // Re-renders the offer in place after the language changes. A prompt that is
@@ -454,6 +590,7 @@
     pageConvertClose?.setAttribute("aria-label", t("page.dismiss"));
     pageConvertMessage.textContent = t("page.prompt.message", { currency: settings.toCurrency });
     pageConvertButton.textContent = t("page.prompt.convert");
+    if (pageQuietButton) pageQuietButton.textContent = t("page.quiet.action");
     if (pagePromptRate) setPageConvertPromptRate(pagePromptRate);
   }
 
@@ -812,25 +949,40 @@
     whenVisible(() => renderReviewRequest(options));
   }
 
-  function renderReviewRequest({ onRate, onDismiss }) {
+  // The ask is two-way: someone it works for can rate it in one press; someone it
+  // lets down gets the site report and the help page instead of a store link.
+  // Either answer ends the ask for good.
+  function renderReviewRequest({ onRate, onDismiss, onDecline, onReport, onHelp }) {
     removeReviewRequest();
     const ask = document.createElement("div");
     isolateControls(ask);
     ask.className = "ccp-toast ccp-review-request";
     ask.lang = global.CurrencyI18n.language();
     ask.setAttribute("role", "group");
-    ask.setAttribute("aria-label", t("page.review.message"));
+    ask.setAttribute("aria-label", t("page.review.question"));
+    const body = document.createElement("div");
+    body.className = "ccp-review-body";
     const text = document.createElement("span");
     text.className = "ccp-toast-message";
     text.setAttribute("role", "status");
     text.setAttribute("aria-live", "polite");
-    ask.appendChild(text);
+    body.appendChild(text);
+    const actions = document.createElement("div");
+    actions.className = "ccp-review-actions";
+    body.appendChild(actions);
+    ask.appendChild(body);
 
-    const rate = document.createElement("button");
-    rate.type = "button";
-    rate.className = "ccp-toast-action";
-    rate.textContent = t("page.review.rate");
-    rate.addEventListener("click", async () => {
+    const button = (label, handler) => {
+      const element = document.createElement("button");
+      element.type = "button";
+      element.className = "ccp-toast-action";
+      element.textContent = label;
+      element.addEventListener("click", handler);
+      actions.appendChild(element);
+      return element;
+    };
+
+    const rate = button(t("page.review.yes"), async () => {
       rate.disabled = true;
       try {
         const result = await onRate();
@@ -840,7 +992,50 @@
         rate.disabled = false;
       }
     });
-    ask.appendChild(rate);
+
+    button(t("page.review.no"), () => {
+      // Answered: the ask no longer leaves on its own, and it never comes back.
+      reviewRequestTimer?.stop();
+      reviewRequestTimer = null;
+      (onDecline || onDismiss)();
+      const hadFocus = ask.contains(document.activeElement);
+      actions.replaceChildren();
+      text.textContent = t("page.review.sorry");
+      if (typeof onReport === "function") {
+        const report = button(t("page.report.action"), async () => {
+          report.disabled = true;
+          report.textContent = t("page.report.sending");
+          let result;
+          try {
+            result = await onReport();
+          } catch (_error) {
+            result = null;
+          }
+          if (reviewRequestNode !== ask) return;
+          report.disabled = false;
+          report.textContent = t("page.report.action");
+          if (result?.ok) {
+            report.remove();
+            text.textContent = t("page.report.sent");
+          } else if (result?.consentWindow) {
+            text.textContent = t("page.report.confirmWindow");
+          } else {
+            text.textContent = result?.error || t("page.report.failed");
+          }
+        });
+      }
+      const help = button(t("page.review.help"), async () => {
+        help.disabled = true;
+        try {
+          const result = await onHelp?.();
+          if (result?.ok === false) throw new Error();
+          removeReviewRequest({ fade: true });
+        } catch (_error) {
+          help.disabled = false;
+        }
+      });
+      if (hadFocus) actions.firstElementChild?.focus({ preventScroll: true });
+    });
 
     const dismiss = document.createElement("button");
     dismiss.type = "button";
@@ -848,8 +1043,9 @@
     dismiss.textContent = "×";
     dismiss.setAttribute("aria-label", t("page.review.dismiss"));
     dismiss.addEventListener("click", () => {
+      const answered = reviewRequestTimer === null;
       removeReviewRequest({ fade: true });
-      onDismiss();
+      if (!answered) onDismiss();
     });
     ask.appendChild(dismiss);
 
@@ -859,7 +1055,7 @@
     placeNotices();
     settleNotice(ask);
     window.requestAnimationFrame(() => {
-      if (reviewRequestNode === ask) text.textContent = t("page.review.message");
+      if (reviewRequestNode === ask && !text.textContent) text.textContent = t("page.review.question");
     });
     // Unanswered, it leaves on its own after 15 seconds on screen; the popup keeps
     // the same offer.

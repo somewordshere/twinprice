@@ -151,6 +151,14 @@
             </div>
 
             <div class="remember-row">
+              <input id="quietSite" type="checkbox" aria-labelledby="quietSiteLabel" aria-describedby="quietSiteHelp" disabled>
+              <span>
+                <label id="quietSiteLabel" for="quietSite"><strong data-i18n="popup.quietSite">Don't offer on this site</strong></label>
+                <small id="quietSiteHelp" data-i18n="popup.quietSiteHelp">Hides the on-page Convert button here and skips automatic conversion. This popup and the keyboard shortcut still convert.</small>
+              </span>
+            </div>
+
+            <div class="remember-row">
               <input id="autoConvertAllSites" type="checkbox" aria-labelledby="autoConvertAllSitesLabel" aria-describedby="autoConvertAllSitesHelp" disabled>
               <span>
                 <label id="autoConvertAllSitesLabel" for="autoConvertAllSites"><strong data-i18n="popup.autoAllSites">Convert all websites automatically</strong></label>
@@ -270,6 +278,7 @@
           <a class="website-link" href="https://twinprice.com/" target="_blank" rel="noopener noreferrer">twinprice.com</a>
         </div>
         <p id="hint" class="hint">Select a price to convert, or press <span id="shortcut" class="shortcut"><kbd id="shortcutKey">Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Y</kbd></span>.</p>
+        <p id="usageLine" class="usage-line" hidden></p>
         <p id="reviewPrompt" class="review-prompt" hidden>
           <span data-i18n="popup.enjoying">Enjoying Twinprice?</span>
           <a id="reviewLink" class="review-link" target="_blank" rel="noopener noreferrer" data-i18n="popup.rateIt">Rate it</a>

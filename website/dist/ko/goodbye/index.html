@@ -24,16 +24,19 @@
   <main class="wrap guide-main" id="main">
     <article>
       <header class="guide-intro"><p class="eyebrow">TWINPRICE가 제거되었습니다</p><h1>떠나신다니 아쉽습니다</h1><p>Twinprice를 사용해 주셔서 감사합니다. 제대로 작동하지 않은 부분이 있었다면, 한 줄 메모가 다음 사용자를 위해 문제를 고치는 가장 좋은 방법입니다.</p><p>제거할 때 아무것도 전송되지 않았습니다. 브라우저가 이 페이지를 열었을 뿐입니다.</p></header>
-      <section id="what-went-wrong">
+      <section id="what-went-wrong" data-text-sent="감사합니다. 기록했습니다. 이 이유만 전송되었습니다." data-text-failed="전송하지 못했습니다. 잠시 후 다시 시도하세요.">
         <h2>무엇이 잘못되었나요?</h2>
-        <p>가장 가까운 이유를 선택하세요. 각 링크는 GitHub에서 미리 작성된 짧은 메모를 엽니다(무료 계정이 필요합니다). 개인정보나 결제 정보는 빼 주세요.</p>
-        <ul>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Prices%20not%20converted%20on%3A%20&amp;body=Shop%20address%20(for%20example%20shop.example%2Fproduct)%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">내가 이용하는 쇼핑몰에서 가격을 환산하지 못했어요</a></li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Wrong%20currency%20detected%20on%3A%20&amp;body=Shop%20address%3A%0ACurrency%20shown%20on%20the%20page%3A%0ACurrency%20Twinprice%20detected%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">잘못된 통화를 골랐어요</a></li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Twinprice%20got%20in%20the%20way%3A%20&amp;body=What%20got%20in%20the%20way%20(prompt%2C%20slow%20pages%2C%20layout%20changes)%3A%0AShop%20address%2C%20if%20it%20happened%20on%20one%20site%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">방해가 되거나 페이지가 느려졌어요</a></li>
-          <li>권한이 마음에 걸렸어요. <a href="../privacy/">Twinprice가 읽고 보내는 내용은 정확히 이렇습니다</a>: 가격은 사용자의 기기에서 읽히며, 환율 요청에는 EUR 같은 통화 코드만 담깁니다. 웹사이트 이름은 <strong>이 웹사이트 신고</strong>를 누를 때만 전송됩니다.</li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Uninstall%20feedback%3A%20&amp;body=Why%20I%20uninstalled%20Twinprice%3A%0A">기타</a></li>
+        <p>가장 가까운 이유를 고르세요. 한 번 누르면 그 이유, 브라우저 이름, 이 페이지의 언어만 twinprice.com으로 전송됩니다. 사용자나 방문한 사이트에 대한 정보는 전송되지 않습니다.</p>
+        <ul class="feedback-reasons">
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="no-prices">내가 이용하는 쇼핑몰에서 가격을 환산하지 못했어요</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="wrong-currency">잘못된 통화를 골랐어요</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="convert-every-time">페이지마다 환산 버튼을 눌러야 했다</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="in-the-way">방해가 되거나 페이지가 느려졌어요</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="permissions">권한이 마음에 걸렸어요</button><p class="feedback-aside"><a href="../privacy/">Twinprice가 읽고 보내는 내용은 정확히 이렇습니다</a>: 가격은 사용자의 기기에서 읽히며, 환율 요청에는 EUR 같은 통화 코드만 담깁니다. 웹사이트 이름은 <strong>이 웹사이트 신고</strong>를 누를 때만 전송됩니다.</p></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="other">기타</button></li>
         </ul>
+        <p class="feedback-status" role="status" aria-live="polite"></p>
+        <p>더 알려 주고 싶으신가요? <a href="https://github.com/somewordshere/twinprice/issues/new?title=Uninstall%20feedback%3A%20&amp;body=Why%20I%20uninstalled%20Twinprice%3A%0A">GitHub에 메모 남기기</a>(무료 계정이 필요합니다). 개인 정보나 결제 정보는 적지 마세요.</p>
       </section>
       <section id="reinstall">
         <h2>마음이 바뀌셨나요?</h2>
@@ -44,5 +47,6 @@
   </main>
   <footer class="site-footer wrap"><a class="brand" href="../"><span>twinprice<span class="brand-period">.</span>com</span></a><span>어디서 쇼핑하든, 익숙한 가격.</span><a href="../guide/">사용자 가이드</a><a href="../about/">소개</a><a href="../privacy/">개인정보 처리방침</a><a href="../whats-new/">새로운 기능</a><a href="https://github.com/somewordshere/twinprice/issues">도움말 / 문제 신고</a><a href="https://github.com/somewordshere/twinprice">소스 코드</a></footer>
   <script src="../../browser-detect.js" defer></script>
+  <script src="../../goodbye.js" defer></script>
 </body>
 </html>

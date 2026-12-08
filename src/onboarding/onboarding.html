@@ -50,6 +50,31 @@
         </div>
       </section>
 
+      <section class="card" aria-labelledby="modeHeading">
+        <div class="step-number" aria-hidden="true">3</div>
+        <div class="step-body">
+          <h2 id="modeHeading" data-i18n="onboarding.modeHeading">How should Twinprice work?</h2>
+          <p class="help" data-i18n="onboarding.modeHelp">You can change this any time in the popup's Page options.</p>
+          <fieldset class="choices" aria-labelledby="modeHeading">
+            <label class="choice">
+              <input type="radio" name="mode" value="ask" id="modeAsk" checked disabled>
+              <span>
+                <strong data-i18n="onboarding.modeAsk">Ask me on each site</strong>
+                <small data-i18n="onboarding.modeAskHelp">A Convert button appears on pages with prices. On shops you use often, Twinprice offers to convert on every visit.</small>
+              </span>
+            </label>
+            <label class="choice">
+              <input type="radio" name="mode" value="all" id="modeAll" disabled>
+              <span>
+                <strong data-i18n="onboarding.modeAll">Convert every site automatically</strong>
+                <small data-i18n="onboarding.modeAllHelp">Prices are converted as soon as they appear on any website, without asking. Price scanning stays on this device.</small>
+              </span>
+            </label>
+          </fieldset>
+          <p id="modeNote" class="note" role="status"></p>
+        </div>
+      </section>
+
       <section class="card card-quiet" aria-labelledby="accessHeading">
         <div class="step-body">
           <h2 id="accessHeading" data-i18n="onboarding.accessHeading">Why the install asked for access to every site</h2>

@@ -42,21 +42,24 @@ The extension stores:
 - A cache of exchange rates, including the rate date and fetch time
 - The origins of websites the user chooses for automatic conversion
 - A source-currency mode for an automatic-conversion website, including a manual currency or `AUTO`
+- The origins of websites where the user chose **Not on this site** (or **Don't offer on this site**), so the on-page prompt and automatic conversion stay away from them
 - A count of webpages where a conversion succeeded, which of the rating reminders
   (after 5, 40 and 100 such webpages) was last shown on a webpage, and whether the
   user opened or dismissed it, used only to decide when to show that reminder
+- A running total of prices converted and webpages helped, with the date counting
+  began, shown in the popup as "prices converted since" and used for nothing else
 
 Core extension settings use the browser's extension sync storage and may be
 synchronized by Google or Mozilla according to the user's browser settings and
 the browser provider's privacy practices. Recent currencies, remembered website
-origins, their source-currency modes, the rating-reminder count, and exchange-rate
-data are stored locally in the browser. The rating-reminder count is never
-transmitted.
+origins, their source-currency modes, the origins marked **Not on this site**, the rating-reminder count, the prices-converted total, and exchange-rate
+data are stored locally in the browser. The rating-reminder count and the
+prices-converted total are never transmitted.
 
 The extension does not store webpage contents, highlighted text, or general
 browsing history. It stores only the website origins the user deliberately marks
-for automatic conversion and any source-currency mode associated with those
-origins, until the user removes that access. Selecting `AUTO` replaces a manual
+for automatic conversion or as **Not on this site**, and any source-currency mode
+associated with automatic-conversion origins, until the user removes that choice. Selecting `AUTO` replaces a manual
 website source with that website's automatic-detection mode.
 
 ## Exchange-rate service
@@ -122,6 +125,9 @@ The developer does not:
   hostname in a website report, which the user sends deliberately by pressing
   **Report this website** and which is published as a public GitHub issue
 
+A reason pressed on the goodbye page after uninstalling (see below) is not
+personal information: it holds only the reason, a browser family and a language.
+
 ## Permissions
 
 The extension uses the following browser permissions:
@@ -165,7 +171,9 @@ conversion without deleting a saved automatic-conversion origin or its
 source-currency mode.
 
 Turning off **Convert this site automatically** deletes the remembered origin and
-its source-currency mode. Ordinary local price detection and the on-page prompt
+its source-currency mode. Choosing **Not on this site** stores that origin and
+deletes any automatic-conversion choice for it; pressing **Undo** or unticking
+**Don't offer on this site** in the popup deletes it again. Ordinary local price detection and the on-page prompt
 remain available while the global converter is enabled. Turning off **Convert all
 websites automatically** stores that preference and restores the original prices on
 pages it converted, without deleting websites the user marked individually.
@@ -174,15 +182,26 @@ automatic-conversion website stores automatic detection as that website's source
 mode.
 Cached exchange rates are refreshed regularly and remain available as an offline
 fallback until local extension data is cleared or the extension is uninstalled.
+The prices-converted total keeps counting until local extension data is cleared
+or the extension is uninstalled.
 
 ## Uninstalling
 
 When the extension is uninstalled, the browser opens the goodbye page on
-twinprice.com, a page with optional links for reporting what went wrong. It opens
+twinprice.com, a page with optional buttons for saying what went wrong. It opens
 in the extension's interface language: https://twinprice.com/goodbye/ for English,
 or the same page in that language's folder, such as https://twinprice.com/de/goodbye/.
 The language is the only thing the address reveals. It contains no identifiers, no
 other settings, and no browsing information, and nothing is sent when the page opens.
+
+Pressing one of the goodbye page's reasons sends one HTTPS request to
+https://twinprice.com/api/feedback containing only that reason, the browser family
+(such as Chrome or Firefox) and the page's language. The website adds it, with the
+date, as a comment on that reason's public issue in the extension's GitHub
+repository, so the comments count how often each reason was chosen. It contains
+nothing that identifies the person or any website. The visitor's IP address is used
+only to limit how many presses one visitor can send per minute; it is not stored,
+logged, or passed to GitHub. Nothing is sent unless a reason is pressed.
 
 ## Security
 

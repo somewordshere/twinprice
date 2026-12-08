@@ -19,6 +19,7 @@
       "background/page-actions.js",
       "background/onboarding.js",
       "background/review-prompt.js",
+      "background/usage-stats.js",
       "background/site-report.js",
       "background/main.js"
     ]

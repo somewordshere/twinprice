@@ -143,6 +143,24 @@ body {
 }
 .select:disabled { opacity: 0.6; }
 
+/* Mode choice ------------------------------------------------------------- */
+.choices { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.choice {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 11px 12px;
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  background: var(--input-bg);
+  cursor: pointer;
+}
+.choice:has(input:checked) { border-color: var(--primary-bg); box-shadow: inset 0 0 0 1px var(--primary-bg); }
+.choice:has(input:disabled) { cursor: default; opacity: 0.6; }
+.choice input { flex: 0 0 auto; margin: 3px 0 0; accent-color: var(--primary-bg); }
+.choice strong { display: block; font-size: 14px; font-weight: 600; }
+.choice small { display: block; margin-top: 2px; color: var(--text-secondary); font-size: 13px; line-height: 1.45; }
+
 /* Buttons ----------------------------------------------------------------- */
 .button {
   padding: 9px 16px;

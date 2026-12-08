@@ -159,3 +159,26 @@ test("damaged stored state falls back to a fresh, silent prompt", async () => {
     await service.recordSuccess();
   }
 });
+
+test("Get help after 'Not really' opens the help section of the website in that language", async () => {
+  const i18nContext = load(["shared/i18n.js"], { URL, Intl, Array, String, Set, Map, JSON, navigator: { language: "en-US" } });
+  const local = {};
+  const openedTabs = [];
+  const service = context.CurrencyReviewPrompt.create({
+    api: {
+      tabs: { create: async (options) => openedTabs.push(options.url) },
+      storage: { local: { get: async () => ({}), set: async (value) => Object.assign(local, value) } }
+    },
+    i18n: i18nContext.CurrencyI18n,
+    pageAccess: { isFirefoxBuild: () => false }
+  });
+  assert.equal((await service.openHelp("de")).ok, true);
+  assert.equal((await service.openHelp("en")).ok, true);
+  assert.equal((await service.openHelp("auto")).ok, true);
+  assert.deepEqual(openedTabs, [
+    "https://twinprice.com/de/#faq",
+    "https://twinprice.com/#faq",
+    "https://twinprice.com/#faq"
+  ]);
+  assert.deepEqual(local, {}, "opening help stores nothing");
+});

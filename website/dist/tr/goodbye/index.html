@@ -24,16 +24,19 @@
   <main class="wrap guide-main" id="main">
     <article>
       <header class="guide-intro"><p class="eyebrow">TWINPRICE KALDIRILDI</p><h1>Gittiğin için üzgünüz</h1><p>Twinprice'ı denediğin için teşekkürler. Bir şey çalışmadıysa, tek satırlık bir not onu bir sonraki kişi için düzeltmenin en iyi yoludur.</p><p>Kaldırırken hiçbir şey gönderilmedi. Tarayıcın yalnızca bu sayfayı açtı.</p></header>
-      <section id="what-went-wrong">
+      <section id="what-went-wrong" data-text-sent="Teşekkürler, not edildi. Yalnızca bu neden gönderildi." data-text-failed="Gönderilemedi. Birazdan tekrar dene.">
         <h2>Ne ters gitti?</h2>
-        <p>En yakın nedeni seç. Her bağlantı GitHub'da kısa, önceden doldurulmuş bir not açar (ücretsiz bir hesap gerekir; şablon İngilizcedir). Lütfen kişisel bilgilerini veya ödeme bilgilerini ekleme.</p>
-        <ul>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Prices%20not%20converted%20on%3A%20&amp;body=Shop%20address%20(for%20example%20shop.example%2Fproduct)%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">Kullandığım bir mağazada fiyatları çevirmedi</a></li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Wrong%20currency%20detected%20on%3A%20&amp;body=Shop%20address%3A%0ACurrency%20shown%20on%20the%20page%3A%0ACurrency%20Twinprice%20detected%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">Yanlış para birimini seçti</a></li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Twinprice%20got%20in%20the%20way%3A%20&amp;body=What%20got%20in%20the%20way%20(prompt%2C%20slow%20pages%2C%20layout%20changes)%3A%0AShop%20address%2C%20if%20it%20happened%20on%20one%20site%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">Ayak bağı oldu veya sayfaları yavaşlattı</a></li>
-          <li>İzinler içime sinmedi. <a href="../privacy/">Twinprice'ın tam olarak neyi okuduğu ve gönderdiği burada</a>: fiyatlar cihazında okunur ve döviz kuru istekleri yalnızca EUR gibi para birimi kodlarını içerir. Bir web sitesinin adı yalnızca <strong>Bu web sitesini bildir</strong> düğmesine basarsan gönderilir.</li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Uninstall%20feedback%3A%20&amp;body=Why%20I%20uninstalled%20Twinprice%3A%0A">Başka bir şey</a></li>
+        <p>En yakın nedeni seç. Tek bir dokunuş twinprice.com'a yalnızca bu nedeni, tarayıcının adını ve bu sayfanın dilini gönderir. Senin ya da ziyaret ettiğin siteler hakkında hiçbir şey gönderilmez.</p>
+        <ul class="feedback-reasons">
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="no-prices">Kullandığım bir mağazada fiyatları çevirmedi</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="wrong-currency">Yanlış para birimini seçti</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="convert-every-time">Her sayfada Çevir'e basmam gerekiyordu</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="in-the-way">Ayak bağı oldu veya sayfaları yavaşlattı</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="permissions">İzinler içime sinmedi</button><p class="feedback-aside"><a href="../privacy/">Twinprice'ın tam olarak neyi okuduğu ve gönderdiği burada</a>: fiyatlar cihazında okunur ve döviz kuru istekleri yalnızca EUR gibi para birimi kodlarını içerir. Bir web sitesinin adı yalnızca <strong>Bu web sitesini bildir</strong> düğmesine basarsan gönderilir.</p></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="other">Başka bir şey</button></li>
         </ul>
+        <p class="feedback-status" role="status" aria-live="polite"></p>
+        <p>Daha fazlasını anlatmak ister misin? <a href="https://github.com/somewordshere/twinprice/issues/new?title=Uninstall%20feedback%3A%20&amp;body=Why%20I%20uninstalled%20Twinprice%3A%0A">GitHub'da bir not yaz</a> (ücretsiz bir hesap gerekir). Lütfen kişisel veya ödeme bilgilerini yazma.</p>
       </section>
       <section id="reinstall">
         <h2>Fikrini mi değiştirdin?</h2>
@@ -44,5 +47,6 @@
   </main>
   <footer class="site-footer wrap"><a class="brand" href="../"><span>twinprice<span class="brand-period">.</span>com</span></a><span>Nereden alışveriş yaparsan yap, tanıdık bir fiyat.</span><a href="../guide/">Kullanım kılavuzu</a><a href="../about/">Hakkında</a><a href="../privacy/">Gizlilik politikası</a><a href="../whats-new/">Yenilikler</a><a href="https://github.com/somewordshere/twinprice/issues">Yardım / Sorun bildir</a><a href="https://github.com/somewordshere/twinprice">Kaynak kodu</a></footer>
   <script src="../../browser-detect.js" defer></script>
+  <script src="../../goodbye.js" defer></script>
 </body>
 </html>

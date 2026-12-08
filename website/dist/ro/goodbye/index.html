@@ -24,16 +24,19 @@
   <main class="wrap guide-main" id="main">
     <article>
       <header class="guide-intro"><p class="eyebrow">TWINPRICE A FOST ELIMINAT</p><h1>Ne pare rău că pleci</h1><p>Mulțumim că ai încercat Twinprice. Dacă ceva n-a funcționat, un mesaj de un rând este cel mai bun mod ca problema să fie rezolvată pentru următoarea persoană.</p><p>Nu s-a trimis nimic la dezinstalare. Browserul doar a deschis această pagină.</p></header>
-      <section id="what-went-wrong">
+      <section id="what-went-wrong" data-text-sent="Mulțumim, am notat. A fost trimis doar acest motiv." data-text-failed="Nu s-a putut trimite. Încearcă din nou peste puțin timp.">
         <h2>Ce n-a mers?</h2>
-        <p>Alege motivul cel mai apropiat. Fiecare link deschide pe GitHub un mesaj scurt, deja completat (e nevoie de un cont gratuit). Te rugăm să nu incluzi detalii personale sau de plată.</p>
-        <ul>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Prices%20not%20converted%20on%3A%20&amp;body=Shop%20address%20(for%20example%20shop.example%2Fproduct)%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">Nu a convertit prețurile într-un magazin pe care îl folosesc</a></li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Wrong%20currency%20detected%20on%3A%20&amp;body=Shop%20address%3A%0ACurrency%20shown%20on%20the%20page%3A%0ACurrency%20Twinprice%20detected%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">A ales moneda greșită</a></li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Twinprice%20got%20in%20the%20way%3A%20&amp;body=What%20got%20in%20the%20way%20(prompt%2C%20slow%20pages%2C%20layout%20changes)%3A%0AShop%20address%2C%20if%20it%20happened%20on%20one%20site%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">M-a încurcat sau a încetinit paginile</a></li>
-          <li>Nu mă simțeam în largul meu cu permisiunile. <a href="../privacy/">Iată exact ce citește și ce trimite Twinprice</a>: prețurile sunt citite pe dispozitivul tău, iar cererile de curs conțin doar coduri de monedă, cum ar fi EUR. Numele unui site se trimite doar dacă apeși <strong>Raportează acest site</strong>.</li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Uninstall%20feedback%3A%20&amp;body=Why%20I%20uninstalled%20Twinprice%3A%0A">Altceva</a></li>
+        <p>Alege motivul cel mai apropiat. O apăsare trimite la twinprice.com doar acel motiv, numele browserului tău și limba acestei pagini. Nu se trimite nimic despre tine sau despre site-urile pe care le vizitezi.</p>
+        <ul class="feedback-reasons">
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="no-prices">Nu a convertit prețurile într-un magazin pe care îl folosesc</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="wrong-currency">A ales moneda greșită</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="convert-every-time">Trebuia să apăs Convertește pe fiecare pagină</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="in-the-way">M-a încurcat sau a încetinit paginile</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="permissions">Nu mă simțeam în largul meu cu permisiunile</button><p class="feedback-aside"><a href="../privacy/">Iată exact ce citește și ce trimite Twinprice</a>: prețurile sunt citite pe dispozitivul tău, iar cererile de curs conțin doar coduri de monedă, cum ar fi EUR. Numele unui site se trimite doar dacă apeși <strong>Raportează acest site</strong>.</p></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="other">Altceva</button></li>
         </ul>
+        <p class="feedback-status" role="status" aria-live="polite"></p>
+        <p>Vrei să ne spui mai multe? <a href="https://github.com/somewordshere/twinprice/issues/new?title=Uninstall%20feedback%3A%20&amp;body=Why%20I%20uninstalled%20Twinprice%3A%0A">Scrie o notă pe GitHub</a> (e nevoie de un cont gratuit). Te rugăm să nu incluzi date personale sau de plată.</p>
       </section>
       <section id="reinstall">
         <h2>Te-ai răzgândit?</h2>
@@ -44,5 +47,6 @@
   </main>
   <footer class="site-footer wrap"><a class="brand" href="../"><span>twinprice<span class="brand-period">.</span>com</span></a><span>Un preț familiar, oriunde cumperi.</span><a href="../guide/">Ghid de utilizare</a><a href="../about/">Despre</a><a href="../privacy/">Politica de confidențialitate</a><a href="../whats-new/">Noutăți</a><a href="https://github.com/somewordshere/twinprice/issues">Ajutor / Raportează o problemă</a><a href="https://github.com/somewordshere/twinprice">Cod sursă</a></footer>
   <script src="../../browser-detect.js" defer></script>
+  <script src="../../goodbye.js" defer></script>
 </body>
 </html>

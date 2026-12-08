@@ -15,6 +15,8 @@ const { CURRENCY_META, formatCurrencyAmount } = context.CurrencyCatalog;
 for (const [currency, expectedDigits] of [
   ["JPY", 0],
   ["USD", 2],
+  ["CLP", 0],
+  ["PEN", 2],
   ["KWD", 3]
 ]) {
   test(`formats ${currency} with its standard fraction digits`, () => {

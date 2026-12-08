@@ -91,3 +91,41 @@ test("conversion controls cannot trigger the shop's delegated navigation handler
   expect(shop.url()).toBe(DEFAULT_SHOP_URL);
   expect(await shop.evaluate(() => performance.timeOrigin)).toBe(timeOrigin);
 });
+
+test("setup saves 'convert every site' only after site access is granted, and can switch back", async ({ context, extensionWorker, extensionId }) => {
+  await seedExtension(extensionWorker);
+  const setup = await context.newPage();
+  await setup.addInitScript(() => {
+    chrome.permissions.request = async request => {
+      window.requestedAccess = request;
+      return true;
+    };
+  });
+  await setup.goto(`chrome-extension://${extensionId}/onboarding/onboarding.html`);
+  await expect(setup.locator("#modeAsk")).toBeChecked();
+  await expect(setup.locator("#modeAll")).toBeEnabled();
+  await setup.locator("#modeAll").check();
+  await expect(setup.locator("#modeNote")).toHaveAttribute("data-state", "ok");
+  expect(await setup.evaluate(() => window.requestedAccess)).toEqual({ origins: ["http://*/*", "https://*/*"] });
+  const readSetting = () => extensionWorker.evaluate(async () => (await chrome.storage.sync.get("autoConvertAllSites")).autoConvertAllSites);
+  await expect.poll(readSetting).toBe(true);
+
+  await setup.reload();
+  await expect(setup.locator("#modeAll")).toBeChecked();
+  await setup.locator("#modeAsk").check();
+  await expect(setup.locator("#modeNote")).toHaveAttribute("data-state", "ok");
+  await expect.poll(readSetting).toBe(false);
+});
+
+test("setup stays on 'ask me' when site access for every site is declined", async ({ context, extensionWorker, extensionId }) => {
+  await seedExtension(extensionWorker);
+  const setup = await context.newPage();
+  await setup.addInitScript(() => { chrome.permissions.request = async () => false; });
+  await setup.goto(`chrome-extension://${extensionId}/onboarding/onboarding.html`);
+  await expect(setup.locator("#modeAll")).toBeEnabled();
+  await setup.locator("#modeAll").click();
+  await expect(setup.locator("#modeNote")).toHaveAttribute("data-state", "error");
+  await expect(setup.locator("#modeAsk")).toBeChecked();
+  const saved = await extensionWorker.evaluate(async () => (await chrome.storage.sync.get("autoConvertAllSites")).autoConvertAllSites);
+  expect(saved).not.toBe(true);
+});

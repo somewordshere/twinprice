@@ -24,16 +24,19 @@
   <main class="wrap guide-main" id="main">
     <article>
       <header class="guide-intro"><p class="eyebrow">TWINPRICE IS VERWIJDERD</p><h1>Jammer dat je weggaat</h1><p>Bedankt dat je Twinprice hebt geprobeerd. Als iets niet werkte, is een berichtje van één regel de beste manier om het voor de volgende persoon op te lossen.</p><p>Bij het verwijderen is niets verzonden. Je browser heeft alleen deze pagina geopend.</p></header>
-      <section id="what-went-wrong">
+      <section id="what-went-wrong" data-text-sent="Bedankt, genoteerd. Alleen die reden is verzonden." data-text-failed="Dat is niet gelukt. Probeer het zo opnieuw.">
         <h2>Wat ging er mis?</h2>
-        <p>Kies de reden die het dichtst in de buurt komt. Elke link opent een korte, vooraf ingevulde melding op GitHub (een gratis account is nodig; het sjabloon is in het Engels). Vermeld geen persoonlijke gegevens of betaalgegevens.</p>
-        <ul>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Prices%20not%20converted%20on%3A%20&amp;body=Shop%20address%20(for%20example%20shop.example%2Fproduct)%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">Prijzen in een winkel die ik gebruik werden niet omgerekend</a></li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Wrong%20currency%20detected%20on%3A%20&amp;body=Shop%20address%3A%0ACurrency%20shown%20on%20the%20page%3A%0ACurrency%20Twinprice%20detected%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">De verkeerde valuta werd gekozen</a></li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Twinprice%20got%20in%20the%20way%3A%20&amp;body=What%20got%20in%20the%20way%20(prompt%2C%20slow%20pages%2C%20layout%20changes)%3A%0AShop%20address%2C%20if%20it%20happened%20on%20one%20site%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">Het zat in de weg of maakte pagina's trager</a></li>
-          <li>Ik voelde me niet prettig bij de toestemmingen. <a href="../privacy/">Hier staat precies wat Twinprice leest en verstuurt</a>: prijzen worden op je apparaat gelezen en wisselkoersverzoeken bevatten alleen valutacodes zoals EUR. De naam van een website wordt alleen verstuurd als je op <strong>Deze website melden</strong> drukt.</li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Uninstall%20feedback%3A%20&amp;body=Why%20I%20uninstalled%20Twinprice%3A%0A">Iets anders</a></li>
+        <p>Kies de reden die het best past. Eén klik stuurt alleen die reden, de naam van je browser en de taal van deze pagina naar twinprice.com. Er wordt niets over jou of de websites die je bezoekt verzonden.</p>
+        <ul class="feedback-reasons">
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="no-prices">Prijzen in een winkel die ik gebruik werden niet omgerekend</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="wrong-currency">De verkeerde valuta werd gekozen</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="convert-every-time">Ik moest op elke pagina op Omrekenen drukken</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="in-the-way">Het zat in de weg of maakte pagina's trager</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="permissions">Ik voelde me niet prettig bij de toestemmingen</button><p class="feedback-aside"><a href="../privacy/">Hier staat precies wat Twinprice leest en verstuurt</a>: prijzen worden op je apparaat gelezen en wisselkoersverzoeken bevatten alleen valutacodes zoals EUR. De naam van een website wordt alleen verstuurd als je op <strong>Deze website melden</strong> drukt.</p></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="other">Iets anders</button></li>
         </ul>
+        <p class="feedback-status" role="status" aria-live="polite"></p>
+        <p>Wil je meer vertellen? <a href="https://github.com/somewordshere/twinprice/issues/new?title=Uninstall%20feedback%3A%20&amp;body=Why%20I%20uninstalled%20Twinprice%3A%0A">Schrijf een notitie op GitHub</a> (een gratis account is nodig). Laat persoonlijke of betaalgegevens weg.</p>
       </section>
       <section id="reinstall">
         <h2>Van gedachten veranderd?</h2>
@@ -44,5 +47,6 @@
   </main>
   <footer class="site-footer wrap"><a class="brand" href="../"><span>twinprice<span class="brand-period">.</span>com</span></a><span>Een vertrouwde prijs, waar je ook winkelt.</span><a href="../guide/">Handleiding</a><a href="../about/">Over</a><a href="../privacy/">Privacybeleid</a><a href="../whats-new/">Wat is er nieuw</a><a href="https://github.com/somewordshere/twinprice/issues">Hulp / Probleem melden</a><a href="https://github.com/somewordshere/twinprice">Broncode</a></footer>
   <script src="../../browser-detect.js" defer></script>
+  <script src="../../goodbye.js" defer></script>
 </body>
 </html>

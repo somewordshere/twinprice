@@ -218,7 +218,7 @@ const reviewState = (extensionWorker) => extensionWorker.evaluate(async () => (
   (await chrome.storage.local.get("reviewPrompt")).reviewPrompt || {}
 ));
 
-test("the fifth helped page asks for a rating after the result, and Rate it opens the store", async ({
+test("the fifth helped page asks how Twinprice works after the result, and 'Yes, rate it' opens the store", async ({
   context,
   extensionWorker
 }, testInfo) => {
@@ -234,7 +234,7 @@ test("the fifth helped page asks for a rating after the result, and Rate it open
   const result = shop.locator(".ccp-toast:not(.ccp-review-request)");
   const ask = shop.locator(".ccp-review-request");
   await expect(result).toContainText("Converted");
-  await expect(ask).toContainText("Enjoying Twinprice?");
+  await expect(ask).toContainText("Is Twinprice working well for you?");
   await expect(result).toBeVisible();
   // Wait out the ask's half-second fade-in before measuring.
   await expect.poll(() => ask.evaluate((node) => getComputedStyle(node).opacity)).toBe("1");
@@ -254,7 +254,7 @@ test("the fifth helped page asks for a rating after the result, and Rate it open
     globalThis.openedForTest = [];
     chrome.tabs.create = async ({ url }) => { globalThis.openedForTest.push(url); };
   });
-  await ask.getByRole("button", { name: "Rate it" }).click();
+  await ask.getByRole("button", { name: "Yes, rate it" }).click();
   await expect(ask).toHaveCount(0);
   await expect(result).toBeVisible();
   await expect.poll(() => extensionWorker.evaluate(() => globalThis.openedForTest)).toEqual([
@@ -266,7 +266,7 @@ test("the fifth helped page asks for a rating after the result, and Rate it open
   await shop.reload();
   await runPageCommand(extensionWorker, "RUN_SITE_CONVERSION", SHOP_URL);
   await shop.waitForTimeout(8000);
-  await expect(shop.getByText("Enjoying Twinprice?")).toHaveCount(0);
+  await expect(shop.getByText("Is Twinprice working well for you?")).toHaveCount(0);
 });
 
 test("× on the page's rating ask ends it, in the popup too", async ({
@@ -282,7 +282,7 @@ test("× on the page's rating ask ends it, in the popup too", async ({
   await runPageCommand(extensionWorker, "RUN_SITE_CONVERSION", SHOP_URL);
 
   const ask = shop.locator(".ccp-review-request");
-  await expect(ask).toContainText("Enjoying Twinprice?");
+  await expect(ask).toContainText("Is Twinprice working well for you?");
   await ask.locator(".ccp-toast-dismiss").click();
   await expect(ask).toHaveCount(0);
   await expect.poll(async () => (await reviewState(extensionWorker)).dismissed).toBe(true);
@@ -290,6 +290,75 @@ test("× on the page's rating ask ends it, in the popup too", async ({
   const popup = await openPopupForPage(context, extensionId, shop);
   await expect(popup.locator("#popupApp")).toHaveAttribute("aria-busy", "false");
   await expect(popup.locator("#reviewPrompt")).toBeHidden();
+});
+
+test("'Not really' on the rating ask ends it and offers the site report and help instead of the store", async ({
+  context,
+  extensionWorker
+}, testInfo) => {
+  await seedExtension(extensionWorker, { settings: { fromCurrency: "USD" } });
+  await extensionWorker.evaluate(() => chrome.storage.local.set({ reviewPrompt: { successCount: 4 } }));
+  const shop = await context.newPage();
+  await serveFixture(shop, SHOP_URL, SHOP_HTML);
+  await shop.goto(SHOP_URL);
+  await runPageCommand(extensionWorker, "RUN_SITE_CONVERSION", SHOP_URL);
+
+  const ask = shop.locator(".ccp-review-request");
+  await expect(ask).toContainText("Is Twinprice working well for you?");
+  await ask.getByRole("button", { name: "Not really" }).click();
+  await expect(ask).toContainText("Sorry about that.");
+  await expect(ask.getByRole("button", { name: "Yes, rate it" })).toHaveCount(0);
+  await expect(ask.getByRole("button", { name: "Report this website" })).toBeVisible();
+  await expect.poll(async () => (await reviewState(extensionWorker)).dismissed).toBe(true);
+  await shop.screenshot({ path: testInfo.outputPath("review-not-really.png") });
+
+  // Answered, the ask stays until the shopper is done with it.
+  await shop.waitForTimeout(16000);
+  await expect(ask).toBeVisible();
+
+  await extensionWorker.evaluate(() => {
+    globalThis.openedForTest = [];
+    chrome.tabs.create = async ({ url }) => { globalThis.openedForTest.push(url); };
+  });
+  await ask.getByRole("button", { name: "Get help" }).click();
+  await expect(ask).toHaveCount(0);
+  await expect.poll(() => extensionWorker.evaluate(() => globalThis.openedForTest))
+    .toEqual(["https://twinprice.com/#faq"]);
+  expect((await reviewState(extensionWorker)).rated).not.toBe(true);
+});
+
+test("the popup shows how many prices Twinprice has converted, counting each page once", async ({
+  context,
+  extensionWorker,
+  extensionId
+}) => {
+  await seedExtension(extensionWorker, { settings: { fromCurrency: "USD" } });
+  const shop = await context.newPage();
+  await serveFixture(shop, SHOP_URL, SHOP_HTML);
+  await shop.goto(SHOP_URL);
+
+  await runPageCommand(extensionWorker, "RUN_SITE_CONVERSION", SHOP_URL);
+  await runPageCommand(extensionWorker, "RUN_SITE_CONVERSION", SHOP_URL);
+  const stats = () => extensionWorker.evaluate(async () => (await chrome.storage.local.get("usageStats")).usageStats);
+  await expect.poll(async () => (await stats())?.prices).toBe(1);
+  expect((await stats()).pages).toBe(1);
+
+  await extensionWorker.evaluate(() => chrome.storage.local.set({
+    usageStats: { prices: 1234, pages: 40, since: "2026-11-02" }
+  }));
+  let popup = await openPopupForPage(context, extensionId, shop);
+  await expect(popup.locator("#usageLine")).toHaveText("1,234 prices converted since Nov 2, 2026");
+  await popup.close();
+
+  await extensionWorker.evaluate(() => chrome.storage.sync.set({ language: "de" }));
+  popup = await openPopupForPage(context, extensionId, shop);
+  await expect(popup.locator("#usageLine")).toHaveText("1.234 Preise umgerechnet seit 02.11.2026");
+
+  await extensionWorker.evaluate(() => chrome.storage.local.remove("usageStats"));
+  await popup.close();
+  popup = await openPopupForPage(context, extensionId, shop);
+  await expect(popup.locator("html")).toHaveAttribute("lang", "de");
+  await expect(popup.locator("#usageLine")).toBeHidden();
 });
 
 test("prices a shop loads after the first pass count as a helped page", async ({
@@ -522,7 +591,7 @@ test("a rating ask earned in a background tab appears when the tab is looked at"
   await expect(ask).toHaveCount(0);
 
   await setTabHidden(extensionWorker, SHOP_URL, false);
-  await expect(ask).toContainText("Enjoying Twinprice?");
+  await expect(ask).toContainText("Is Twinprice working well for you?");
 });
 
 test("the offer waits while it is pointed at, and a pressed offer stays with its result", async ({

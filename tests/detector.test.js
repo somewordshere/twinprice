@@ -63,7 +63,34 @@ for (const text of ["-10.00 USD", "−10.00 USD", "USD -10.00", "-$10.00", "$-10
   assert.equal(matches[0].amount, -10, text);
   assert.equal(matches[0].raw, text, "the negative sign must stay inside the converted original");
 }
-for (const text of ["CA$100.00", "AU$100.00", "HK$100.00", "R$100.00", "MX$100.00"]) {
+// A dash with a space after it, behind other text, is a range or a separator. It is
+// not a minus sign, and it stays outside the converted original.
+{
+  const read = (text, options) => JSON.parse(JSON.stringify(detector.findCurrencyMatches(text, options)
+    .map(({ raw, amount }) => [raw.trim(), amount])));
+  for (const options of [
+    { forcedCurrency: "USD" },
+    { pageDetection: { currency: "USD", confidence: "high" } }
+  ]) {
+    for (const dash of ["-", "−", "–", "—"]) {
+      assert.deepEqual(read(`$99 ${dash} $149`, options), [["$99", 99], ["$149", 149]], dash);
+      assert.deepEqual(read(`$99 ${dash} $149`, options), [["$99", 99], ["$149", 149]], dash);
+      assert.deepEqual(read(`USD 99 ${dash} USD 149`, options), [["USD 99", 99], ["USD 149", 149]], dash);
+      assert.deepEqual(read(`99 USD ${dash} 149 USD`, options), [["99 USD", 99], ["149 USD", 149]], dash);
+    }
+    assert.deepEqual(read("Shirt - $25", options), [["$25", 25]]);
+    assert.deepEqual(read("$99\n  - $149", options), [["$99", 99], ["$149", 149]]);
+    assert.deepEqual(read("$99 + $5", options), [["$99", 99], ["$5", 5]]);
+    assert.deepEqual(read("$99 -$10", options), [["$99", 99], ["-$10", -10]], "a discount beside a price");
+    assert.deepEqual(read("Discount -$10", options), [["-$10", -10]]);
+    assert.deepEqual(read("- $10", options), [["- $10", -10]]);
+    assert.deepEqual(read("  − $10", options), [["− $10", -10]]);
+  }
+  assert.deepEqual(read("€99 - €149", { forcedCurrency: "EUR" }), [["€99", 99], ["€149", 149]]);
+  assert.deepEqual(read("kr. 99 - kr. 149", { forcedCurrency: "DKK" }), [["kr. 99", 99], ["kr. 149", 149]]);
+  assert.deepEqual(read("kr 99 - kr 149", { forcedCurrency: "DKK" }), [["kr 99", 99], ["kr 149", 149]]);
+}
+for (const text of ["CA$100.00", "AU$100.00","HK$100.00", "R$100.00", "MX$100.00"]) {
   assert.equal(detector.findCurrencyMatches(text, { forcedCurrency: "USD" }).length, 0, text);
   assert.equal(detector.findCurrencyMatches(text, { forcedCurrency: "USD", allowBare: true }).length, 0, text);
 }
@@ -390,6 +417,16 @@ const DETECTION_CASES = [
     converts: { "1,064,700원": "KRW:1064700" }
   },
   {
+    // Only the domain names the krone, so the "kr." prices have to corroborate it.
+    name: "Danish shop pricing with kr. before the amount",
+    lang: "da",
+    hostname: "www.example.dk",
+    bodyText: "Før kr. 1.299,00 Nu kr. 999,00 Tilbehør kr.99",
+    currency: "DKK",
+    minConfidence: "medium",
+    converts: { "kr. 1.299,00": "DKK:1299" }
+  },
+  {
     name: "Australian shop pricing in plain $",
     lang: "en-AU",
     hostname: "www.example.com.au",
@@ -423,6 +460,115 @@ const DETECTION_CASES = [
     bodyText: "Precio $90.000",
     inert: ["$90.000"],
     converts: { "ARS 90.000": "ARS:90000", "AR$90.000": "ARS:90000" }
+  },
+  {
+    name: "Chilean shop with only its domain and plain $ prices",
+    lang: "es",
+    hostname: "www.example.cl",
+    bodyText: "Zapatillas $39.990 Polera $ 9.990 Pantalón $24.990 Agregar al carro",
+    currency: "CLP",
+    minConfidence: "medium",
+    converts: {
+      "$39.990": "CLP:39990", "$ 1.299.990": "CLP:1299990", "US$120": "USD:120", "CLP 990": "CLP:990"
+    },
+    inert: ["Samsung CLP-320"]
+  },
+  {
+    name: "Chilean Spanish on a .com names the Chilean peso",
+    lang: "es-CL",
+    hostname: "www.example.com",
+    bodyText: "Zapatillas $39.990 Polera $9.990",
+    currency: "CLP",
+    minConfidence: "medium",
+    converts: { "$39.990": "CLP:39990" }
+  },
+  {
+    name: "Colombian shop with only its domain and plain $ prices",
+    lang: "es",
+    hostname: "www.example.com.co",
+    bodyText: "Celular $ 1.299.900 Camiseta $ 49.900 Agregar al carrito",
+    currency: "COP",
+    minConfidence: "medium",
+    converts: {
+      "$ 1.299.900": "COP:1299900", "Galaxy S23 2 $ 3.999.000": "COP:3999000", "USD 120": "USD:120"
+    }
+  },
+  {
+    name: "Spanish shop on plain .co is Colombian",
+    lang: "es",
+    hostname: "www.example.co",
+    bodyText: "Celular $1.299.900 Camiseta $49.900",
+    currency: "COP",
+    minConfidence: "medium",
+    converts: { "$49.900": "COP:49900" }
+  },
+  {
+    // .co is sold as a short .com, so it must neither name the peso nor compete
+    // with the dollar the language names.
+    name: "US shop on plain .co keeps US dollars",
+    lang: "en-US",
+    hostname: "www.example.co",
+    bodyText: "Cart $59.95 $129.00 $8.50 Free shipping",
+    currency: "USD",
+    minConfidence: "medium",
+    converts: { "$129.00": "USD:129" }
+  },
+  {
+    name: "English page on plain .co leaves $ unguessed",
+    lang: "en",
+    hostname: "www.example.co",
+    bodyText: "Cart $59.95 $129.00 $8.50",
+    notCurrency: "COP",
+    inert: ["$129.00"]
+  },
+  {
+    name: "Mexican shop on plain .co keeps Mexican pesos",
+    lang: "es-MX",
+    hostname: "www.example.co",
+    bodyText: "Carrito $1,299.00 $129.00 $85.00",
+    currency: "MXN",
+    minConfidence: "medium",
+    converts: { "$1,299.00": "MXN:1299" }
+  },
+  {
+    name: "Mexican shop pricing in plain $",
+    lang: "es-MX",
+    hostname: "www.example.com.mx",
+    bodyText: "Carrito $1,299.00 $129.00 $85.00",
+    currency: "MXN",
+    minConfidence: "medium",
+    converts: { "$1,299.00": "MXN:1299", "CL$ 9.990": "CLP:9990", "COL$ 49.900": "COP:49900" }
+  },
+  {
+    name: "Spanish page with plain $ and nothing else to go on",
+    lang: "es",
+    hostname: "www.example.com",
+    bodyText: "Zapatillas $39.990 Polera $9.990 Talla S/36 S/38",
+    inert: ["$39.990", "S/36"],
+    converts: { "COP 100.000": "COP:100000", "10.000 CLP": "CLP:10000" }
+  },
+  {
+    name: "Peruvian product page with only its domain and one S/ price",
+    lang: "es",
+    hostname: "www.example.pe",
+    bodyText: "Polo de algodón S/ 49.90 Agregar a la bolsa",
+    currency: "PEN",
+    minConfidence: "medium",
+    converts: {
+      "S/ 49.90": "PEN:49.9", "S/. 1,299.00": "PEN:1299", "S/.50": "PEN:50", "PEN 50": "PEN:50"
+    },
+    inert: ["$129.00", "Gel pen 4.99"]
+  },
+  {
+    // CLP is also a printer range and an EU regulation, COP and PEN are words.
+    name: "Product words are not Chilean, Colombian or Peruvian prices",
+    lang: "de",
+    hostname: "www.example.de",
+    bodyText: "CLP 1272/2008 CLP 320 Toner CLP COP PEN PEN 12 Stück 4,99 €",
+    currency: "EUR",
+    minConfidence: "medium",
+    converts: { "Gel Pen 4,99 €": "EUR:4.99", "PEN 4,99 €": "EUR:4.99" },
+    inert: ["Samsung CLP 320", "Yamaha CLP-745", "CLP 1272/2008", "Beverly Hills Cop 2", "PEN 1,299"]
   },
   {
     name: "US shop pricing in plain $",
@@ -582,6 +728,39 @@ for (const testCase of DETECTION_CASES) {
   assert.equal(read("A$497.00"), "", "A$ is not a New Zealand dollar");
 }
 
+// The same for Chile, Colombia and Peru, on a page that says nothing.
+{
+  const read = (text, forcedCurrency) => detector.findCurrencyMatches(text, { forcedCurrency })
+    .map((match) => `${match.currency}:${match.amount}`)
+    .join();
+  for (const currency of ["CLP", "COP"]) {
+    for (const [text, amount] of [
+      ["$10.000", 10000],
+      ["$ 100.000", 100000],
+      ["$1.299.990", 1299990],
+      [`${currency} 100.000`, 100000],
+      [`100.000 ${currency}`, 100000],
+      [`${currency}$ 10.000`, 10000],
+      ["$10.000,50", 10000.5],
+      ["15 $ 10.000", 10000],
+      ["10.000 $", 10000]
+    ]) assert.equal(read(text, currency), `${currency}:${amount}`, `${currency}: ${text}`);
+    for (const text of ["US$ 50", "MX$ 50", "AR$ 90.000", currency === "CLP" ? "COL$ 5.000" : "CL$ 5.000"]) {
+      assert.equal(read(text, currency), "", `${currency}: ${text}`);
+    }
+  }
+  for (const [text, amount] of [
+    ["S/ 50.00", 50],
+    ["S/50", 50],
+    ["S/. 50.00", 50],
+    ["S/.50", 50],
+    ["S/ 1,299.90", 1299.9],
+    ["PEN 50", 50],
+    ["Pack x 2 S/ 50.00", 50]
+  ]) assert.equal(read(text, "PEN"), `PEN:${amount}`, text);
+  for (const text of ["XS/50", "S/M", "$ 50.00"]) assert.equal(read(text, "PEN"), "", text);
+}
+
 // A price already in the target currency is dropped from conversion, but a selection can
 // still ask for it, so the UI can say "already in EUR" instead of staying silent.
 {
@@ -626,6 +805,82 @@ for (const testCase of DETECTION_CASES) {
   assert.deepEqual(read("2원리"), [], "원리 is a word, not won");
   assert.deepEqual(read("5 Rpm"), [], "a Latin symbol still may not run on into a word");
   assert.deepEqual(read("5원3"), [], "a digit may not follow the currency");
+}
+
+// Danish shops write "kr. 99", with the abbreviation's dot before the amount. The same
+// dot can end a sentence, and then the next number is not a price.
+for (const currency of ["DKK", "NOK", "SEK"]) {
+  for (const [mode, options] of [
+    ["known", { pageDetection: { currency, confidence: "high" } }],
+    ["forced", { forcedCurrency: currency }]
+  ]) {
+    const read = (text) => JSON.parse(JSON.stringify(detector.findCurrencyMatches(text, options)
+      .map(({ raw, amount, currency: found }) => [raw.trim(), amount, found])));
+    const expectPrices = (text, prices) => assert.deepEqual(
+      read(text),
+      prices.map(([raw, amount]) => [raw, amount, currency]),
+      `${mode} ${currency}: ${text}`
+    );
+
+    for (const [text, amount] of [
+      ["kr. 1.299,00", 1299],
+      ["kr.1.299,00", 1299],
+      ["kr. 1.299", 1299],
+      ["kr. 99", 99],
+      ["kr.99", 99],
+      ["kr. 99", 99],
+      ["Kr. 99,50", 99.5],
+      ["kr. 99,-", 99],
+      ["-kr. 99", -99],
+      ["kr 1.299,00", 1299],
+      ["kr 99", 99]
+    ]) expectPrices(text, [[text, amount]]);
+
+    // A dot after the symbol that follows an amount stays outside the price.
+    expectPrices("1.299,00 kr.", [["1.299,00 kr", 1299]]);
+    expectPrices("1.299 kr.", [["1.299 kr", 1299]]);
+    expectPrices("1.299,00 kr. 999,00 kr.", [["1.299,00 kr", 1299], ["999,00 kr", 999]]);
+    expectPrices("Før kr. 1.299,00 Nu kr. 999,00", [["kr. 1.299,00", 1299], ["kr. 999,00", 999]]);
+    expectPrices("Fra kr. 99 inkl. moms", [["kr. 99", 99]]);
+
+    expectPrices("Fragt 29 kr. 3 stk på lager", [["29 kr", 29]]);
+    expectPrices("Fragt 29,- kr. 3 stk på lager", [["29,- kr", 29]]);
+    expectPrices("149 kr.5", [["149 kr", 149]]);
+    for (const text of [
+      "Fragt 99-149 kr. 3 stk på lager",
+      "Fragt 99-149,- kr. 3 stk på lager",
+      "Omsætning 2 mio. kr. 3 ejere",
+      "Alle priser er i kr. 2 stk på lager",
+      "Spar mange kr. 30 dages returret",
+      "kr. 3. december",
+      "skr. 99"
+    ]) expectPrices(text, []);
+  }
+}
+for (const pageDetection of [
+  { currency: null, confidence: "low" },
+  { currency: "EUR", confidence: "high" },
+  { currency: "DKK", confidence: "low" }
+]) {
+  assert.equal(
+    detector.findCurrencyMatches("kr. 99", { pageDetection }).length,
+    0,
+    "kr. names no currency by itself"
+  );
+}
+
+// "<b>29</b> kr. 3 stk": the text node alone reads as "kr. 3".
+{
+  const kroner = { fromCurrency: "DKK", toCurrency: "USD" };
+  const read = (previousText, text) => {
+    const parent = element("", `${previousText}${text}`);
+    parent.childNodes = [{ nodeValue: text, previousSibling: { textContent: previousText } }];
+    return detector.findMatchesForContext(text, parent, kroner).map((match) => match.amount).join();
+  };
+  assert.equal(read("29", " kr. 3 stk"), "", "the amount before it owns the kr.");
+  assert.equal(read("1.299,00", " kr. 3 stk"), "");
+  assert.equal(read("Nu", " kr. 99"), "99", "a label before it is not an amount");
+  assert.equal(read("kr. 149", " kr. 99"), "99", "nor is a price with its own kr.");
 }
 
 console.log("detector tests passed");

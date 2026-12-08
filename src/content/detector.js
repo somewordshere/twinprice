@@ -26,6 +26,13 @@
     "g"
   );
   const WORD_LIKE_CURRENCY_CODES = new Set(["AMD", "MAD", "TRY"]);
+  // Codes that are also product words: gel pens, "Beverly Hills Cop 2", Samsung
+  // CLP-320 printers and the EU's "CLP 1272/2008" chemical labelling rules.
+  const PRODUCT_WORD_CURRENCY_CODES = new Set(["CLP", "COP", "PEN"]);
+  const GROUPED_AMOUNT_PATTERN = /[0-9]{1,3}(?:[.,][0-9]{3})+/;
+  // Second-level domains of .co that belong to Colombia. Plain .co is also sold as a
+  // short ".com" to shops anywhere.
+  const COLOMBIAN_SECOND_LEVEL_DOMAINS = new Set(["com", "net", "org", "edu", "gov", "nom", "mil"]);
   const SITE_CURRENCIES = Object.freeze({
     "alquilerargentina.com": "ARS",
     "ebay.com": "USD"
@@ -40,9 +47,33 @@
   // of those scripts may therefore be followed by letters, never by digits.
   const SUFFIX_MARKER_END =
     "(?!\\p{N})(?:(?<=[\\p{sc=Han}\\p{sc=Hangul}\\p{sc=Hiragana}\\p{sc=Katakana}])|(?!\\p{L}))";
+  // Currencies written before the amount with a space: in "Galaxy S23 $ 3.999.000" or
+  // "Pack x 2 S/ 50.00" the symbol belongs to the number after it.
+  const LEADING_SYMBOL_CURRENCIES = new Set(["CLP", "COP", "PEN"]);
+  const LEADING_SYMBOL_END = "(?![\\s\\u00a0\\u202f]*\\p{N})";
   // Words that begin with a currency character after a number: 3원칙 is "three
   // principles" and 2원리 "two principles", not prices in won.
   const MARKER_WORD_GUARDS = Object.freeze({ "원": "(?![칙리])" });
+  // Danish, and some Norwegian and Swedish, shops abbreviate kroner before the
+  // amount: "kr. 99". The dot may also end a sentence, so it only counts when what
+  // stands before it does not already make "kr." the end of an amount ("99-149 kr.
+  // 3 stk") or of a phrase ("2 mio. kr.", "priser i kr."). A dot that does not count
+  // rules the marker out: read as a decimal point, it made "kr.99" 0.99.
+  const KR_PHRASE_WORDS =
+    "i|mio|mia|mill|mrd|million|millioner|miljon|miljoner|milliard|milliarder|miljard|miljarder|" +
+    "tusind|tusinde|tusen|hundrede|hundre|hundra|danske|norske|svenske|svenska|mange|flere|många|flera";
+  // Peruvian shops write both "S/ 50" and "S/. 50". The dot must not leave "S/" in
+  // front of it, or "S/.50" becomes 0.50.
+  const PREFIX_MARKER_ENDINGS = Object.freeze({
+    "S/": "(?!\\.)",
+    "kr": "(?:\\.(?![A-Za-z])" +
+      `(?<!(?:\\p{N}[.,]?[\\-–—−]?|(?<!\\p{L})(?:${KR_PHRASE_WORDS})\\.?)\\s*kr\\.)|(?!\\.))`
+  });
+  // A sign in front of a marker. One set off by a space after other text separates:
+  // "$99 - $149" is a range and "Shirt - $25" a label, neither is negative. "-$10",
+  // and "- $10" with nothing before it, are.
+  const PREFIX_SIGN = "((?:[+\\-−](?:(?!\\s)|(?<!\\S\\s*[+\\-−])))?)";
+  const BARE_AMOUNT_PATTERN =new RegExp(`^\\s*${NUMBER_CAPTURE}\\s*$`, "u");
   const NON_PRICE_CONTEXT_PATTERN =
     /\b(?:available|availability|delivery|items?|left|quantity|rating|reviews?|stock|stück|stueck|verfügbar|lieferung|anzahl|оцінок|наявност[іи]|товар(?:ів|а)?|залишилось)\b/iu;
   let pageCurrencyDetection = null;
@@ -87,6 +118,7 @@
     }).filter((match) =>
       (keepTarget || match.currency !== settings.toCurrency) &&
       (selection || !isLikelyLinkedTitle(text, element, match)) &&
+      !closesPreviousAmount(text, element, match) &&
       (
         match.strength !== "code" ||
         !WORD_LIKE_CURRENCY_CODES.has(match.currency) ||
@@ -97,6 +129,14 @@
         )
       )
     );
+  }
+
+  // In "<b>29</b> kr. 3 stk" the "kr." belongs to the 29 in the element before it,
+  // which the text node alone cannot show.
+  function closesPreviousAmount(text, element, match) {
+    if (!/^kr\./i.test(match.raw.trimStart()) || text.slice(0, match.index).trim()) return false;
+    const node = [...(element?.childNodes || [])].find((child) => child.nodeValue === text);
+    return BARE_AMOUNT_PATTERN.test(node?.previousSibling?.textContent || "");
   }
 
   function isLikelyLinkedTitle(text, element, match) {
@@ -129,7 +169,10 @@
 
     for (const currency of CURRENCY_CODES) {
       if (!upperText.includes(currency)) continue;
-      matches.push(...findMatchesWithMarkers(text, [currency], currency, "code"));
+      const found = findMatchesWithMarkers(text, [currency], currency, "code");
+      matches.push(...(PRODUCT_WORD_CURRENCY_CODES.has(currency)
+        ? found.filter((match) => isCodedPrice(match, pageDetection))
+        : found));
     }
 
     for (const group of SYMBOL_GROUPS) {
@@ -165,6 +208,16 @@
     }
 
     return merged;
+  }
+
+  // Whether a code that is also a product word is written as a price here: in capitals,
+  // not joined like a model number, and either on a page that names the currency or
+  // with an amount in the thousands ("COP 100.000"). Pens are sold at such amounts in
+  // rupees and rupiah, so "PEN 1,299" needs the page.
+  function isCodedPrice({ raw, currency }, pageDetection) {
+    if (!raw.includes(currency) || /[A-Z][+\-−]/.test(raw)) return false;
+    return pageDetection.currency === currency ||
+      (currency !== "PEN" && GROUPED_AMOUNT_PATTERN.test(raw));
   }
 
   function findMarkedMatchesForCurrency(text, currency) {
@@ -203,8 +256,12 @@
       return [];
     }
 
+    const prefixPattern = prefixMarkerPattern(markers, currency);
+    const suffixEnd = strength === "symbol" && LEADING_SYMBOL_CURRENCIES.has(currency)
+      ? `${SUFFIX_MARKER_END}${LEADING_SYMBOL_END}`
+      : SUFFIX_MARKER_END;
     const regex = new RegExp(
-      `(?:(?<![\\p{N}.,，．\\u066b\\u066c+\\-−])([+\\-−]?)\\s*(?:${markerPattern})[\\s\\u00a0\\u202f]*${NUMBER_CAPTURE}(?![\\p{L}\\p{N}.,，．\\u066b\\u066c+\\-−])|(?<![\\p{L}\\p{N}.,，．\\u066b\\u066c+\\-−])${NUMBER_CAPTURE}[\\s\\u00a0\\u202f]*(?:${EAST_ASIAN_UNIT_CAPTURE}[\\s\\u00a0\\u202f]*)?(?:${markerPattern})${SUFFIX_MARKER_END})`,
+      `(?:(?<![\\p{N}.,，．\\u066b\\u066c+\\-−])${PREFIX_SIGN}\\s*(?:${prefixPattern})[\\s\\u00a0\\u202f]*${NUMBER_CAPTURE}(?![\\p{L}\\p{N}.,，．\\u066b\\u066c+\\-−])|(?<![\\p{L}\\p{N}.,，．\\u066b\\u066c+\\-−])${NUMBER_CAPTURE}[\\s\\u00a0\\u202f]*(?:${EAST_ASIAN_UNIT_CAPTURE}[\\s\\u00a0\\u202f]*)?(?:${markerPattern})${suffixEnd})`,
       "giu"
     );
     const results = [];
@@ -242,6 +299,14 @@
     const pattern = `${prefixes.length ? `(?<!${[...new Set(prefixes)].join("|")})` : ""}${buildMarkerPattern(marker)}${MARKER_WORD_GUARDS[marker] || ""}`;
     PRICE_MARKER_PATTERNS.set(key, pattern);
     return pattern;
+  }
+
+  // Markers as written before an amount, where some take an ending of their own.
+  function prefixMarkerPattern(markers, currency) {
+    return [...new Set(markers)]
+      .map((marker) => priceMarkerPattern(marker, currency) + (PREFIX_MARKER_ENDINGS[marker] || ""))
+      .sort((a, b) => b.length - a.length)
+      .join("|");
   }
 
   function findBareMatches(text, currency) {
@@ -372,7 +437,9 @@
       // text-transform), are words, even right after a price ("$899.00 AMD Radeon").
       // Like a context-required symbol, such a code only corroborates a currency
       // the metadata, domain or language already named.
-      if (WORD_LIKE_CURRENCY_CODES.has(visibleCode[1]) && !scores[visibleCode[1]]) continue;
+      const isWord = WORD_LIKE_CURRENCY_CODES.has(visibleCode[1]) ||
+        PRODUCT_WORD_CURRENCY_CODES.has(visibleCode[1]);
+      if (isWord && !scores[visibleCode[1]]) continue;
       codeCounts[visibleCode[1]] = (codeCounts[visibleCode[1]] || 0) + 1;
     }
     for (const [currency, count] of Object.entries(codeCounts)) {
@@ -491,7 +558,7 @@
       .sort((a, b) => b.length - a.length)
       .join("|");
     const pattern = new RegExp(
-      `(?:${markerPattern})[\\s\\u00a0\\u202f]*[0-9０-９]|[0-9０-９][\\s\\u00a0\\u202f]*(?:${markerPattern})`,
+      `(?:${prefixMarkerPattern(group.markers, currency)})[\\s\\u00a0\\u202f]*[0-9０-９]|[0-9０-９][\\s\\u00a0\\u202f]*(?:${markerPattern})`,
       "giu"
     );
     SHARED_MARKER_PATTERNS.set(key, pattern);
@@ -531,7 +598,7 @@
       tw: "TWD", pk: "PKR", bd: "BDT", lk: "LKR", ng: "NGN", ke: "KES",
       eg: "EGP", ma: "MAD", qa: "QAR", kw: "KWD", bh: "BHD", om: "OMR",
       jo: "JOD", ge: "GEL", am: "AMD", az: "AZN", kz: "KZT", ae: "AED",
-      sa: "SAR", ar: "ARS"
+      sa: "SAR", ar: "ARS", cl: "CLP", co: "COP", pe: "PEN"
     };
     // Croatia has used the euro since 2023 and Bulgaria since 2026-01-01.
     const euroDomains = new Set([
@@ -539,7 +606,14 @@
       "sk", "si", "ee", "lv", "lt", "lu", "cy", "mt", "hr", "bg"
     ]);
     const addDomainSignal = (host, points, signal) => {
-      const tld = host.toLowerCase().split(".").pop();
+      const [tld, secondLevel] = host.toLowerCase().split(".").reverse();
+      // Plain .co needs a page in Spanish that names no other country, so that a US
+      // shop on .co with a bare "$" is not read as Colombian.
+      if (
+        tld === "co" &&
+        !COLOMBIAN_SECOND_LEVEL_DOMAINS.has(secondLevel) &&
+        !/^es(?:-419|-co)?$/.test(language)
+      ) return;
       const currency = euroDomains.has(tld) ? "EUR" : domainMap[tld];
       if (currency) add(currency, points, signal);
     };
@@ -707,6 +781,7 @@
     getPageCurrencyDetection,
     findMatchesForContext,
     findCurrencyMatches,
+    closesPreviousAmount,
     hasCurrencyMarker,
     isLikelyPriceElement,
     describeDetectedCurrencies

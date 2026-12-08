@@ -23,6 +23,7 @@ const appearanceAnnouncementNode = document.getElementById("appearanceAnnounceme
 const resetAppearanceButton = document.getElementById("resetAppearance");
 const showPagePromptInput = document.getElementById("showPagePrompt");
 const rememberSiteInput = document.getElementById("rememberSite");
+const quietSiteInput = document.getElementById("quietSite");
 const rememberSiteHelpNode = document.getElementById("rememberSiteHelp");
 const autoConvertAllSitesInput = document.getElementById("autoConvertAllSites");
 const convertSiteButton = document.getElementById("convertSite");
@@ -61,6 +62,8 @@ const rateSparkFillNode = document.getElementById("rateSparkFill");
 const rateSparkPointNode = document.getElementById("rateSparkPoint");
 const rateSparkTitleNode = document.getElementById("rateSparkTitle");
 const reviewPromptNode = document.getElementById("reviewPrompt");
+const usageLineNode = document.getElementById("usageLine");
+let usageStats = null;
 const reviewLinkNode = document.getElementById("reviewLink");
 const dismissReviewButton = document.getElementById("dismissReview");
 const M = CurrencyMessages;
@@ -166,6 +169,8 @@ async function initialize() {
   siteStatus = statusResult;
   rememberSiteInput.checked = Boolean(statusResult?.remembered);
   rememberSiteInput.disabled = true;
+  quietSiteInput.checked = Boolean(statusResult?.quiet);
+  quietSiteInput.disabled = true;
   rememberSiteInput.title = statusResult?.ok
     ? ""
     : I18n.localize(statusResult)?.error || t("popup.cannotRemember");
@@ -223,6 +228,7 @@ async function initialize() {
   showPagePromptInput.addEventListener("change", () => saveSettings());
   swapButton.addEventListener("click", swapCurrencies);
   rememberSiteInput.addEventListener("change", handleRememberSiteChange);
+  quietSiteInput.addEventListener("change", handleQuietSiteChange);
   autoConvertAllSitesInput.addEventListener("change", handleAutoConvertAllSitesChange);
   convertSiteButton.addEventListener("click", convertWholeSite);
   clearPageButton.addEventListener("click", clearCurrentPage);
@@ -244,6 +250,36 @@ async function initialize() {
   renderShortcutHint();
 
   showReviewPromptIfDue().catch(() => {});
+  showUsageLine().catch(() => {});
+}
+
+// What Twinprice has done so far, counted on this device only: the prices each
+// page's first conversion found. Hidden until there is something to show.
+async function showUsageLine() {
+  const result = await ExtensionAPI.runtime.sendMessage({ type: M.GET_USAGE_STATS });
+  usageStats = result?.ok && result.prices > 0 && result.since ? result : null;
+  renderUsageLine();
+}
+
+function renderUsageLine() {
+  if (!usageLineNode) return;
+  if (!usageStats) {
+    usageLineNode.hidden = true;
+    return;
+  }
+  let date = usageStats.since;
+  try {
+    date = new Intl.DateTimeFormat(I18n.language(), { dateStyle: "medium", timeZone: "UTC" })
+      .format(new Date(`${usageStats.since}T00:00:00Z`));
+  } catch (_error) {
+    // Keep the ISO date.
+  }
+  usageLineNode.textContent = t("popup.usage", {
+    count: usageStats.prices,
+    number: I18n.formatNumber(usageStats.prices),
+    date
+  });
+  usageLineNode.hidden = false;
 }
 
 // A quiet footer line, shown only once the extension has helped on a few pages.
@@ -294,6 +330,7 @@ function applyLanguage(preference) {
   }
   syncSelectMenus();
   renderShortcutHint();
+  renderUsageLine();
   if (!popupReady) return;
   populateCurrencyLists();
   renderRecentPairs();
@@ -994,6 +1031,7 @@ function setPopupInteractivity(enabled) {
   }
 
   rememberSiteInput.disabled = !interactive || !siteStatus?.ok;
+  quietSiteInput.disabled = !interactive || !siteStatus?.ok;
   if (!interactive) {
     clearPageButton.disabled = true;
     clearSiteButton.disabled = true;
@@ -1162,6 +1200,9 @@ async function handleRememberSiteChange() {
       }
       siteStatus.remembered = true;
       siteStatus.cleanupRequired = false;
+      // Remembering a site also ends "Don't offer on this site" for it.
+      siteStatus.quiet = false;
+      quietSiteInput.checked = false;
       clearSiteButton.hidden = true;
       updateSecondaryActions();
       setStatus(t("popup.autoOn", { host: safeUrl(origin)?.hostname || t("popup.thisSite") }), "success");
@@ -1200,6 +1241,44 @@ async function handleRememberSiteChange() {
     rememberSiteInput.checked = Boolean(siteStatus?.remembered);
     setStatus(error.message, "error");
   } finally {
+    rememberSiteInput.disabled = !popupReady || popupLocked || !siteStatus?.ok;
+    updateSiteState();
+    updateSecondaryActions();
+  }
+}
+
+// "Don't offer on this site". Turning it on also turns off "Convert this site
+// automatically", which the background does in the same step.
+async function handleQuietSiteChange() {
+  const origin = getActiveOrigin();
+  const quiet = quietSiteInput.checked;
+  if (!origin || !siteStatus?.ok) {
+    quietSiteInput.checked = false;
+    setStatus(t("popup.cannotRemember"), "error");
+    return;
+  }
+  quietSiteInput.disabled = true;
+  rememberSiteInput.disabled = true;
+  try {
+    const result = I18n.localize(await ExtensionAPI.runtime.sendMessage({
+      type: M.SET_SITE_QUIET,
+      origin,
+      quiet
+    }));
+    if (!result?.ok) throw new Error(result?.error || t("error.quietFailed", { detail: "" }));
+    siteStatus.quiet = quiet;
+    if (quiet) {
+      siteStatus.remembered = false;
+      siteStatus.cleanupRequired = false;
+      rememberSiteInput.checked = false;
+    }
+    const host = safeUrl(origin)?.hostname || t("popup.thisSite");
+    setStatus(t(quiet ? "popup.quietOn" : "popup.quietOff", { host }), "success");
+  } catch (error) {
+    quietSiteInput.checked = Boolean(siteStatus?.quiet);
+    setStatus(error.message, "error");
+  } finally {
+    quietSiteInput.disabled = !popupReady || popupLocked || !siteStatus?.ok;
     rememberSiteInput.disabled = !popupReady || popupLocked || !siteStatus?.ok;
     updateSiteState();
     updateSecondaryActions();
@@ -1606,7 +1685,12 @@ function updateRememberSiteHelp() {
 
 function updateSiteState() {
   const hostname = activeTab?.url ? safeUrl(activeTab.url)?.hostname : "";
-  const automatic = siteStatus?.remembered || (autoConvertAllSitesInput.checked && siteStatus?.ok);
+  const automatic = siteStatus?.remembered ||
+    (autoConvertAllSitesInput.checked && siteStatus?.ok && !siteStatus?.quiet);
+  if (siteStatus?.quiet) {
+    siteStateNode.textContent = t("popup.siteQuiet", { host: hostname || t("popup.currentSite") });
+    return;
+  }
   siteStateNode.textContent = automatic
     ? t(enabledInput.checked ? "popup.siteAutoOn" : "popup.siteAutoPaused", {
       host: hostname || t("popup.currentSite")

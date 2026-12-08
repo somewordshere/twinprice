@@ -246,6 +246,7 @@ const runtimeFiles = [
   "src/background/catalog-snapshot.js",
   "src/background/onboarding.js",
   "src/background/review-prompt.js",
+  "src/background/usage-stats.js",
   "src/background/site-report.js",
   "src/popup/report.html",
   "src/popup/report.js",

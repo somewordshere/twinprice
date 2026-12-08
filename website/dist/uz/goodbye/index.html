@@ -24,16 +24,19 @@
   <main class="wrap guide-main" id="main">
     <article>
       <header class="guide-intro"><p class="eyebrow">TWINPRICE OLIB TASHLANDI</p><h1>Twinprice’ni sinab ko‘rganingiz uchun rahmat</h1><p>Biror narsa ishlamagan bo‘lsa, qisqa xabaringiz muammoni keyingi foydalanuvchilar uchun tuzatishga yordam beradi.</p><p>Kengaytma olib tashlanganda hech qanday ma’lumot yuborilmadi. Brauzer faqat shu sahifani ochdi.</p></header>
-      <section id="what-went-wrong">
+      <section id="what-went-wrong" data-text-sent="Rahmat, qayd etildi. Faqat shu sabab yuborildi." data-text-failed="Yuborib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring.">
         <h2>Nima ishlamadi?</h2>
-        <p>Eng mos sababni tanlang. Har bir havola GitHub’da oldindan to‘ldirilgan qisqa xabarni ochadi. Buning uchun bepul hisob kerak. Shaxsiy yoki to‘lov ma’lumotlarini kiritmang.</p>
-        <ul>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Prices%20not%20converted%20on%3A%20&amp;body=Shop%20address%20(for%20example%20shop.example%2Fproduct)%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">Men ishlatadigan do‘kondagi narxlarni aylantirmadi</a></li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Wrong%20currency%20detected%20on%3A%20&amp;body=Shop%20address%3A%0ACurrency%20shown%20on%20the%20page%3A%0ACurrency%20Twinprice%20detected%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">Noto‘g‘ri valyutani tanladi</a></li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Twinprice%20got%20in%20the%20way%3A%20&amp;body=What%20got%20in%20the%20way%20(prompt%2C%20slow%20pages%2C%20layout%20changes)%3A%0AShop%20address%2C%20if%20it%20happened%20on%20one%20site%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">Ishimga xalaqit berdi yoki sahifalarni sekinlashtirdi</a></li>
-          <li>So‘ralgan ruxsatlar menga ma’qul kelmadi. <a href="../privacy/">Twinprice nimalarni o‘qishi va yuborishini ko‘ring</a>. Narxlar qurilmangizda o‘qiladi. Kurs so‘rovlarida faqat EUR kabi valyuta kodlari bo‘ladi. Sayt nomi faqat <strong>Bu sayt haqida xabar berish</strong> tugmasini bosganingizda yuboriladi.</li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Uninstall%20feedback%3A%20&amp;body=Why%20I%20uninstalled%20Twinprice%3A%0A">Boshqa sabab</a></li>
+        <p>Eng yaqin sababni tanlang. Bir bosish twinprice.com saytiga faqat shu sababni, brauzeringiz nomini va bu sahifa tilini yuboradi. Siz yoki siz kiradigan saytlar haqida hech narsa yuborilmaydi.</p>
+        <ul class="feedback-reasons">
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="no-prices">Men ishlatadigan do‘kondagi narxlarni aylantirmadi</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="wrong-currency">Noto‘g‘ri valyutani tanladi</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="convert-every-time">Har bir sahifada Aylantirish tugmasini bosishga majbur bo‘ldim</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="in-the-way">Ishimga xalaqit berdi yoki sahifalarni sekinlashtirdi</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="permissions">So‘ralgan ruxsatlar menga ma’qul kelmadi</button><p class="feedback-aside"><a href="../privacy/">Twinprice nimalarni o‘qishi va yuborishini ko‘ring</a>. Narxlar qurilmangizda o‘qiladi. Kurs so‘rovlarida faqat EUR kabi valyuta kodlari bo‘ladi. Sayt nomi faqat <strong>Bu sayt haqida xabar berish</strong> tugmasini bosganingizda yuboriladi.</p></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="other">Boshqa sabab</button></li>
         </ul>
+        <p class="feedback-status" role="status" aria-live="polite"></p>
+        <p>Ko‘proq aytmoqchimisiz? <a href="https://github.com/somewordshere/twinprice/issues/new?title=Uninstall%20feedback%3A%20&amp;body=Why%20I%20uninstalled%20Twinprice%3A%0A">GitHub’da qayd yozing</a> (bepul hisob kerak). Shaxsiy yoki to‘lov ma’lumotlarini yozmang.</p>
       </section>
       <section id="reinstall">
         <h2>Fikringiz o‘zgardimi?</h2>
@@ -44,5 +47,6 @@
   </main>
   <footer class="site-footer wrap"><a class="brand" href="../"><span>twinprice<span class="brand-period">.</span>com</span></a><span>Qayerda xarid qilmang, narx o‘z valyutangizda.</span><a href="../guide/">Foydalanish qo‘llanmasi</a><a href="../about/">Haqida</a><a href="../privacy/">Maxfiylik siyosati</a><a href="../whats-new/">Yangiliklar</a><a href="https://github.com/somewordshere/twinprice/issues">Yordam va muammo haqida xabar berish</a><a href="https://github.com/somewordshere/twinprice">Dastur kodi</a></footer>
   <script src="../../browser-detect.js" defer></script>
+  <script src="../../goodbye.js" defer></script>
 </body>
 </html>

@@ -544,6 +544,7 @@ test("site status reflects an automatic-conversion preference without permission
     origin,
     pattern: `${origin}/*`,
     remembered: true,
+    quiet: false,
     dataRemaining: true
   });
 });
@@ -958,6 +959,98 @@ test("forgetting a site deletes only its saved preference and source mode", asyn
   assert.deepEqual(background.localStore.siteSourceCurrencies, { [otherOrigin]: "EUR" });
 });
 
+test("'Not on this site' stores the origin, forgets automatic conversion for it, and Undo removes it", async () => {
+  const origin = "https://shop.example";
+  const otherOrigin = "https://other.example";
+  const background = createBackground({
+    local: {
+      autoConvertSites: { [origin]: true, [otherOrigin]: true },
+      siteSourceCurrencies: { [origin]: "USD", [otherOrigin]: "EUR" },
+      quietSites: { "https://quiet.example": true }
+    }
+  });
+  const sites = background.context.CurrencySitePreferences;
+
+  const quiet = await sites.setQuiet(`${origin}/product?id=7`, true);
+  assert.equal(quiet.ok, true);
+  assert.equal(quiet.quiet, true);
+  assert.deepEqual(background.localStore.quietSites, { "https://quiet.example": true, [origin]: true });
+  assert.deepEqual(background.localStore.autoConvertSites, { [otherOrigin]: true });
+  assert.deepEqual(background.localStore.siteSourceCurrencies, { [otherOrigin]: "EUR" });
+
+  const status = await sites.getStatus(`${origin}/basket`);
+  assert.equal(status.ok, true);
+  assert.equal(status.quiet, true);
+  assert.equal(status.remembered, false);
+
+  const undone = await sites.setQuiet(origin, false);
+  assert.equal(undone.ok, true);
+  assert.deepEqual(background.localStore.quietSites, { "https://quiet.example": true });
+  assert.equal((await sites.getStatus(origin)).quiet, false);
+  // Undo does not bring automatic conversion back; that was a separate choice.
+  assert.deepEqual(background.localStore.autoConvertSites, { [otherOrigin]: true });
+});
+
+test("remembering a quiet site ends 'Not on this site' for it", async () => {
+  const origin = "https://shop.example";
+  const background = createBackground({
+    sync: { ...DEFAULT_SYNC_SETTINGS, fromCurrency: "USD" },
+    local: {
+      autoConvertSites: {},
+      siteSourceCurrencies: {},
+      quietSites: { [origin]: true, "https://other.example": true }
+    }
+  });
+  stubCatalog(background.context);
+
+  const result = await background.context.CurrencySettingsService.rememberSite(`${origin}/product`);
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(background.localStore.autoConvertSites, { [origin]: true });
+  assert.deepEqual(background.localStore.quietSites, { "https://other.example": true });
+  const status = await background.context.CurrencySitePreferences.getStatus(origin);
+  assert.equal(status.remembered, true);
+  assert.equal(status.quiet, false);
+});
+
+test("'Not on this site' is refused for pages that are not normal websites", async () => {
+  const background = createBackground({ local: { quietSites: {} } });
+  const sites = background.context.CurrencySitePreferences;
+
+  const result = await sites.setQuiet("file:///C:/shop.html", true);
+
+  assert.equal(result.ok, false);
+  assert.ok(result.errorKey);
+  assert.deepEqual(background.localStore.quietSites, {});
+});
+
+test("concurrent 'Not on this site' choices keep both sites", async () => {
+  const background = createBackground({ local: { quietSites: {} } });
+  const sites = background.context.CurrencySitePreferences;
+
+  await Promise.all([
+    sites.setQuiet("https://one.example/a", true),
+    sites.setQuiet("https://two.example/b", true)
+  ]);
+
+  assert.deepEqual(background.localStore.quietSites, {
+    "https://one.example": true,
+    "https://two.example": true
+  });
+});
+
+test("the router saves 'Not on this site' for the sender's page when no origin is given", async () => {
+  const background = createBackground({ local: { quietSites: {} } });
+
+  const result = await background.context.CurrencyBackground.handleMessage(
+    { type: "SET_SITE_QUIET", quiet: true },
+    { url: "https://shop.example/product/9" }
+  );
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(background.localStore.quietSites, { "https://shop.example": true });
+});
+
 test("forget failure reports saved data that remains", async () => {
   const origin = "https://shop.example";
   const background = createBackground({
@@ -992,6 +1085,12 @@ test("reconciliation removes only stale site registrations and reset flags", asy
         "https://api.frankfurter.dev": "EUR",
         "https://unused.example": "PLN"
       },
+      quietSites: {
+        [origin]: true,
+        "https://quiet.example": true,
+        "not a URL": true,
+        "https://off.example": false
+      },
       siteAccessResetNotice: true,
       siteAccessResetPending: true,
       unrelated: "keep"
@@ -1008,6 +1107,8 @@ test("reconciliation removes only stale site registrations and reset flags", asy
   assert.deepEqual(background.registeredScripts, [{ id: "unrelated_script" }]);
   assert.deepEqual(background.localStore.autoConvertSites, { [origin]: true });
   assert.deepEqual(background.localStore.siteSourceCurrencies, { [origin]: "USD" });
+  // A remembered site cannot also be quiet; invalid entries are dropped.
+  assert.deepEqual(background.localStore.quietSites, { "https://quiet.example": true });
   assert.equal(background.localStore.siteAccessResetNotice, undefined);
   assert.equal(background.localStore.siteAccessResetPending, undefined);
   assert.equal(background.localStore.unrelated, "keep");

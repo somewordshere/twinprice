@@ -64,6 +64,12 @@ One-time setup before the first deploy that includes it:
 
 Without the token the endpoint answers 503 and the extension shows "The report could not be sent".
 
+### Goodbye-page reasons
+
+`worker.js` also answers `POST /api/feedback`, which the reason buttons on `goodbye/` call (`dist/goodbye.js`). It accepts requests only from the page itself (`Origin: https://twinprice.com`), with no CORS answer. The body is a reason from a fixed list (`no-prices`, `wrong-currency`, `in-the-way`, `convert-every-time`, `permissions`, `other`), a browser family and the page language; anything else is dropped or refused. Each reason has one open issue, titled `Uninstall feedback: <reason text>` with the `uninstall-feedback` label, and every press adds a comment with the browser, language and date, so the comment count is the tally. It shares `REPORT_LIMITER` and `GITHUB_TOKEN` with website reports. Tests: `tests/goodbye-feedback-worker.test.js`.
+
+Before deploying it for the first time, create the `uninstall-feedback` label in the repository's issues. Without the token the page shows "That didn't go through".
+
 The website source and assets are tracked in GitHub. Extension source and release archives must remain outside the deployed dist/ directory.
 
 ## Search information

@@ -21,6 +21,105 @@ whose `package.json` declares the release version.
 
 ## Unreleased
 
+### Added
+
+- After the on-page prompt converts a page, it offers "Always convert on this
+  site". One press saves the site the same way as the popup's "Convert this site
+  automatically", so later visits convert without asking. The offer is not shown
+  on a site that is already saved or while "Convert all websites automatically"
+  is on. New strings in all 22 languages (`page.remember.*`, not reviewed by
+  native speakers). Chrome tests: `tests/e2e/remember-site.spec.js` (2 tests).
+- "Not on this site": the untouched on-page prompt has a small button that stops
+  the offer on that one site, without turning the prompt off everywhere. A notice
+  confirms it with Undo. The site is also skipped by "Convert all websites
+  automatically"; the popup and the keyboard shortcut still convert there. The
+  popup's Page options gain "Don't offer on this site" to undo it later, and the
+  footer says "not offered". Choosing it forgets "Convert this site
+  automatically" for that site, and remembering the site ends it. Stored locally
+  as `quietSites` (origins only); the privacy policy and the Chrome privacy
+  answers say so. New message `SET_SITE_QUIET`; strings `page.quiet.*`,
+  `popup.quiet*`, `popup.siteQuiet` and `error.quietFailed` in all 22 languages.
+  Unit tests: 5 new in `tests/service-worker.test.js`, plus the reconciliation and
+  site-status tests extended. Chrome tests: 3 new in
+  `tests/e2e/remember-site.spec.js`.
+- Website: the goodbye page that opens after uninstalling asks "What went wrong?"
+  with one-press reasons instead of links that needed a GitHub account, and adds
+  "I had to press Convert on every page". A press sends only the reason, the
+  browser family and the page language to the new `POST /api/feedback`, which
+  adds a comment to that reason's issue (label `uninstall-feedback`), so comments
+  are the tally. Only twinprice.com itself may post; it shares the report rate
+  limit and token. A GitHub link stays for anyone who wants to write more. Privacy
+  policy (Uninstalling, Data sharing) and `website/README.md` updated; all 21
+  website translations updated (the permissions reason reuses its existing
+  translation, split in two). Tests: `tests/goodbye-feedback-worker.test.js`
+  (8 tests); the website-quote test now checks the split unit `05d7d0`.
+- The welcome page has a third step, "How should Twinprice work?", with "Ask me on
+  each site" (the default) and "Convert every site automatically". The automatic
+  choice asks for access to every website inside the click, as the popup's switch
+  does; if access is refused it stays on "Ask me" and says why. The heading now
+  says three steps in every language. Strings `onboarding.mode*` in all 22
+  languages. Chrome tests: 2 new in `tests/e2e/setup-regressions.spec.js`; the
+  welcome-page heading and phone-layout checks (Chrome and Firefox) now expect
+  three steps.
+- The rating ask on web pages now asks "Is Twinprice working well for you?" with
+  "Yes, rate it" (opens the store, as "Rate it" did) and "Not really". "Not
+  really" ends the ask for good and offers "Report this website" and "Get help",
+  which opens the questions and answers on twinprice.com in the page's language.
+  The popup's own rating line is unchanged and still shows to everyone. New
+  message `OPEN_HELP_PAGE`; strings `page.review.question/yes/no/sorry/help`
+  replace `page.review.message` and `page.review.rate` in all 22 languages.
+  Unit test: 1 new in `tests/review-prompt.test.js`. Chrome tests: 1 new, and the
+  existing rating-ask tests (Chrome and Firefox) expect the new wording.
+- The popup footer shows how many prices Twinprice has converted and since when
+  ("1,234 prices converted since Nov 2, 2026"), counted only on this device: each
+  page counts once, with the prices its first conversion found. The line is
+  hidden until the first conversion. New background service `usage-stats.js`
+  (storage key `usageStats`, message `GET_USAGE_STATS`; `RECORD_SUCCESS` now
+  carries the count); plural strings `popup.usage_*` in all 22 languages. Privacy
+  policy and the Chrome privacy answers list the local total. Unit tests: 5 in
+  the new `tests/usage-stats.test.js`. Chrome tests: 1 new.
+- Chilean peso (CLP), Colombian peso (COP) and Peruvian sol (PEN) prices are
+  detected. "$ 10.000" and "S/ 50.00" ("S/. 50.00") convert when one of them is
+  the chosen source currency, and in AUTO mode when the shop's data, its country
+  domain (.cl, .com.co, .pe) or its language region (es-CL, es-CO, es-PE) names
+  the currency. A "$" on a page that gives no clue still converts nothing.
+  CL$, CLP$, COL$ and COP$ are read on any page. New users in these three
+  countries get their own currency as the default target. 54 currencies are
+  now detected; before, 51 were.
+- A plain .co domain names Colombia only on a page in Spanish that names no other
+  country, because shops anywhere use .co as a short .com.
+- The codes CLP, COP and PEN are also product words ("Samsung CLP-320", "CLP
+  1272/2008", "Cop 2", "gel pen"). In AUTO mode they count in capitals, on a page
+  that names the currency; CLP and COP also count beside an amount with grouped
+  thousands ("COP 100.000").
+- With CLP, COP or PEN, a number in front of the symbol is not taken for the
+  price: "Galaxy S23 2 $ 3.999.000" is 3,999,000.
+
+### Fixed
+
+- Prices written with "kr." before the amount ("kr. 1.299,00", "kr.1.299,00",
+  "kr. 99") convert on pages in Danish kroner, Norwegian kroner or Swedish
+  kronor, and when one of these is the chosen source currency. "kr.99" was read
+  as 0.99. Such prices also count when the page's currency is worked out. A
+  "kr." that ends an amount, or a phrase such as "2 mio. kr.", does not take
+  the number after it, also when the amount sits in the element before it.
+- The second price of a range such as "$99 - $149" no longer converts as a
+  negative amount. A dash or plus sign followed by a space, behind other text,
+  separates ("Shirt - $25" is 25, "Discount - $10" is 10). "-$10", "$99 -$10"
+  and a price that starts with "- $10" stay negative.
+
+### Tests
+
+- Detector unit tests cover Chilean, Colombian and Peruvian shop pages and chosen
+  currencies, .co pages from other countries, Mexican shops, and product words
+  that look like the three codes. Chrome tests cover all three shops in AUTO mode
+  and with the currency chosen.
+- Detector unit tests cover price ranges with each kind of dash, separators and
+  real negative amounts.
+- Detector unit tests cover "kr." before the amount, sentence-ending "kr." and
+  a Danish shop page in DKK, NOK and SEK, both detected and chosen. A Chrome
+  test covers "kr." prices on a page.
+
 ### Store
 
 - Firefox Add-ons descriptions for every interface language, not only English:

@@ -559,7 +559,7 @@
     ) return;
     if (CurrencyDetector.findCurrencyMatches(nodeText, {
       pageDetection: CurrencyDetector.getPageCurrencyDetection()
-    }).length) return;
+    }).some((match) => !CurrencyDetector.closesPreviousAmount(nodeText, node.parentElement, match))) return;
 
     let element = node.parentElement;
     for (let level = 0; element && level < 3; level += 1, element = element.parentElement) {

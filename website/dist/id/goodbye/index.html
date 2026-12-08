@@ -24,16 +24,19 @@
   <main class="wrap guide-main" id="main">
     <article>
       <header class="guide-intro"><p class="eyebrow">TWINPRICE TELAH DIHAPUS</p><h1>Sayang sekali Anda pergi</h1><p>Terima kasih telah mencoba Twinprice. Jika ada yang tidak berfungsi, catatan satu baris adalah cara terbaik agar masalahnya diperbaiki untuk orang berikutnya.</p><p>Tidak ada yang dikirim saat Anda mencopot pemasangan. Browser Anda hanya membuka halaman ini.</p></header>
-      <section id="what-went-wrong">
+      <section id="what-went-wrong" data-text-sent="Terima kasih, sudah dicatat. Hanya alasan itu yang dikirim." data-text-failed="Gagal terkirim. Coba lagi sebentar lagi.">
         <h2>Apa yang salah?</h2>
-        <p>Pilih alasan yang paling mendekati. Setiap tautan membuka catatan singkat yang sudah terisi di GitHub (perlu akun gratis). Mohon jangan sertakan detail pribadi atau pembayaran.</p>
-        <ul>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Prices%20not%20converted%20on%3A%20&amp;body=Shop%20address%20(for%20example%20shop.example%2Fproduct)%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">Tidak mengonversi harga di toko yang saya gunakan</a></li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Wrong%20currency%20detected%20on%3A%20&amp;body=Shop%20address%3A%0ACurrency%20shown%20on%20the%20page%3A%0ACurrency%20Twinprice%20detected%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">Memilih mata uang yang salah</a></li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Twinprice%20got%20in%20the%20way%3A%20&amp;body=What%20got%20in%20the%20way%20(prompt%2C%20slow%20pages%2C%20layout%20changes)%3A%0AShop%20address%2C%20if%20it%20happened%20on%20one%20site%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">Mengganggu atau memperlambat halaman</a></li>
-          <li>Saya tidak nyaman dengan izinnya. <a href="../privacy/">Inilah persis apa yang dibaca dan dikirim Twinprice</a>: harga dibaca di perangkat Anda, dan permintaan kurs hanya berisi kode mata uang seperti EUR. Nama situs hanya dikirim jika Anda menekan <strong>Laporkan situs ini</strong>.</li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Uninstall%20feedback%3A%20&amp;body=Why%20I%20uninstalled%20Twinprice%3A%0A">Alasan lain</a></li>
+        <p>Pilih alasan yang paling mendekati. Satu tekan hanya mengirim alasan itu, nama browser Anda, dan bahasa halaman ini ke twinprice.com. Tidak ada data tentang Anda atau situs yang Anda kunjungi yang dikirim.</p>
+        <ul class="feedback-reasons">
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="no-prices">Tidak mengonversi harga di toko yang saya gunakan</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="wrong-currency">Memilih mata uang yang salah</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="convert-every-time">Saya harus menekan Konversi di setiap halaman</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="in-the-way">Mengganggu atau memperlambat halaman</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="permissions">Saya tidak nyaman dengan izinnya</button><p class="feedback-aside"><a href="../privacy/">Inilah persis apa yang dibaca dan dikirim Twinprice</a>: harga dibaca di perangkat Anda, dan permintaan kurs hanya berisi kode mata uang seperti EUR. Nama situs hanya dikirim jika Anda menekan <strong>Laporkan situs ini</strong>.</p></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="other">Alasan lain</button></li>
         </ul>
+        <p class="feedback-status" role="status" aria-live="polite"></p>
+        <p>Ingin bercerita lebih banyak? <a href="https://github.com/somewordshere/twinprice/issues/new?title=Uninstall%20feedback%3A%20&amp;body=Why%20I%20uninstalled%20Twinprice%3A%0A">Tulis catatan di GitHub</a> (perlu akun gratis). Jangan sertakan data pribadi atau pembayaran.</p>
       </section>
       <section id="reinstall">
         <h2>Berubah pikiran?</h2>
@@ -44,5 +47,6 @@
   </main>
   <footer class="site-footer wrap"><a class="brand" href="../"><span>twinprice<span class="brand-period">.</span>com</span></a><span>Harga yang akrab, di mana pun Anda belanja.</span><a href="../guide/">Panduan pengguna</a><a href="../about/">Tentang</a><a href="../privacy/">Kebijakan privasi</a><a href="../whats-new/">Yang baru</a><a href="https://github.com/somewordshere/twinprice/issues">Bantuan / Laporkan masalah</a><a href="https://github.com/somewordshere/twinprice">Kode sumber</a></footer>
   <script src="../../browser-detect.js" defer></script>
+  <script src="../../goodbye.js" defer></script>
 </body>
 </html>

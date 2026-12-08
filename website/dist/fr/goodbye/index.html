@@ -24,16 +24,19 @@
   <main class="wrap guide-main" id="main">
     <article>
       <header class="guide-intro"><p class="eyebrow">TWINPRICE A ÉTÉ SUPPRIMÉ</p><h1>Dommage de vous voir partir</h1><p>Merci d'avoir essayé Twinprice. Si quelque chose n'a pas fonctionné, un mot d'une ligne est le meilleur moyen de le faire corriger pour la personne suivante.</p><p>Rien n'a été envoyé lors de la désinstallation. Votre navigateur a simplement ouvert cette page.</p></header>
-      <section id="what-went-wrong">
+      <section id="what-went-wrong" data-text-sent="Merci, c'est noté. Seule cette raison a été envoyée." data-text-failed="L'envoi n'a pas abouti. Réessayez dans un instant.">
         <h2>Qu'est-ce qui n'allait pas ?</h2>
-        <p>Choisissez la raison la plus proche. Chaque lien ouvre un court message prérempli sur GitHub (un compte gratuit est nécessaire ; le modèle est en anglais). Merci de ne pas y indiquer d'informations personnelles ou de paiement.</p>
-        <ul>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Prices%20not%20converted%20on%3A%20&amp;body=Shop%20address%20(for%20example%20shop.example%2Fproduct)%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">Les prix n'étaient pas convertis sur une boutique que j'utilise</a></li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Wrong%20currency%20detected%20on%3A%20&amp;body=Shop%20address%3A%0ACurrency%20shown%20on%20the%20page%3A%0ACurrency%20Twinprice%20detected%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">La mauvaise devise était choisie</a></li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Twinprice%20got%20in%20the%20way%3A%20&amp;body=What%20got%20in%20the%20way%20(prompt%2C%20slow%20pages%2C%20layout%20changes)%3A%0AShop%20address%2C%20if%20it%20happened%20on%20one%20site%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">L'extension gênait ou ralentissait les pages</a></li>
-          <li>Les autorisations ne me rassuraient pas. <a href="../privacy/">Voici exactement ce que Twinprice lit et envoie</a> : les prix sont lus sur votre appareil, et les requêtes de taux de change ne contiennent que des codes de devise comme EUR. Le nom d'un site n'est envoyé que si vous cliquez sur <strong>Signaler ce site</strong>.</li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Uninstall%20feedback%3A%20&amp;body=Why%20I%20uninstalled%20Twinprice%3A%0A">Autre chose</a></li>
+        <p>Choisissez la raison la plus proche. Un clic envoie seulement cette raison, le nom de votre navigateur et la langue de cette page à twinprice.com. Rien sur vous ni sur les sites que vous visitez n'est envoyé.</p>
+        <ul class="feedback-reasons">
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="no-prices">Les prix n'étaient pas convertis sur une boutique que j'utilise</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="wrong-currency">La mauvaise devise était choisie</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="convert-every-time">Je devais cliquer sur Convertir sur chaque page</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="in-the-way">L'extension gênait ou ralentissait les pages</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="permissions">Les autorisations ne me rassuraient pas</button><p class="feedback-aside"><a href="../privacy/">Voici exactement ce que Twinprice lit et envoie</a> : les prix sont lus sur votre appareil, et les requêtes de taux de change ne contiennent que des codes de devise comme EUR. Le nom d'un site n'est envoyé que si vous cliquez sur <strong>Signaler ce site</strong>.</p></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="other">Autre chose</button></li>
         </ul>
+        <p class="feedback-status" role="status" aria-live="polite"></p>
+        <p>Vous voulez en dire plus ? <a href="https://github.com/somewordshere/twinprice/issues/new?title=Uninstall%20feedback%3A%20&amp;body=Why%20I%20uninstalled%20Twinprice%3A%0A">Écrivez une note sur GitHub</a> (un compte gratuit est nécessaire). N'indiquez aucune donnée personnelle ou de paiement.</p>
       </section>
       <section id="reinstall">
         <h2>Vous avez changé d'avis ?</h2>
@@ -44,5 +47,6 @@
   </main>
   <footer class="site-footer wrap"><a class="brand" href="../"><span>twinprice<span class="brand-period">.</span>com</span></a><span>Un prix familier, où que vous achetiez.</span><a href="../guide/">Guide d'utilisation</a><a href="../about/">À propos</a><a href="../privacy/">Politique de confidentialité</a><a href="../whats-new/">Nouveautés</a><a href="https://github.com/somewordshere/twinprice/issues">Aide / Signaler un problème</a><a href="https://github.com/somewordshere/twinprice">Code source</a></footer>
   <script src="../../browser-detect.js" defer></script>
+  <script src="../../goodbye.js" defer></script>
 </body>
 </html>

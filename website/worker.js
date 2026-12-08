@@ -1,7 +1,9 @@
 // twinprice.com is mostly static files from dist/. This Worker runs first only for
 // /api/* (see run_worker_first in wrangler.jsonc) and hands everything else back
-// to the assets. Its one job: take a "Report this website" press from the
-// extension and turn it into a GitHub issue, one issue per website.
+// to the assets. Its two jobs: take a "Report this website" press from the
+// extension and turn it into a GitHub issue, one issue per website; and take a
+// reason pressed on the goodbye page (/api/feedback) and add it to that reason's
+// issue, one issue per reason.
 
 const REASONS = Object.freeze({
   'no-prices': 'No prices were found',
@@ -34,10 +36,27 @@ const DNS_RESOLVER = 'https://cloudflare-dns.com/dns-query';
 // Reports for a website that already has an open issue are still added to it.
 const NEW_ISSUES_PER_HOUR = 20;
 
+// The goodbye page's reasons. Each has one issue, so a closed set of titles is
+// all the repository can ever receive from this endpoint.
+const FEEDBACK_REASONS = Object.freeze({
+  'no-prices': 'It didn’t convert prices on a shop I use',
+  'wrong-currency': 'It picked the wrong currency',
+  'in-the-way': 'It got in the way or slowed pages down',
+  'convert-every-time': 'I had to press Convert on every page',
+  'permissions': 'I wasn’t comfortable with the permissions',
+  'other': 'Something else'
+});
+const FEEDBACK_BROWSERS = new Set(['chrome', 'firefox', 'edge', 'opera', 'brave', 'vivaldi', 'other']);
+const FEEDBACK_LABEL = 'uninstall-feedback';
+// Only the goodbye page itself may send a reason. A same-origin POST carries its
+// Origin header, so no CORS answer is needed or given.
+const FEEDBACK_ORIGINS = new Set(['https://twinprice.com', 'https://www.twinprice.com']);
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/api/report') return handleReport(request, env);
+    if (url.pathname === '/api/feedback') return handleFeedback(request, env);
     if (url.pathname.startsWith('/api/')) return json({ ok: false, error: 'not-found' }, 404);
     return env.ASSETS.fetch(request);
   }
@@ -88,6 +107,95 @@ export async function handleReport(request, env, fetchImpl = fetch) {
   }
   if (outcome === 'busy') return json({ ok: false, error: 'rate-limited' }, 429, cors);
   return json({ ok: true }, 200, cors);
+}
+
+// A reason pressed on the goodbye page. Nothing identifies the person: the body
+// holds a reason, a browser family and the page's language, each from a closed set.
+export async function handleFeedback(request, env, fetchImpl = fetch) {
+  if (request.method !== 'POST') return json({ ok: false, error: 'method' }, 405, { Allow: 'POST' });
+  if (!FEEDBACK_ORIGINS.has(request.headers.get('Origin') || '')) {
+    return json({ ok: false, error: 'origin' }, 403);
+  }
+
+  // As for reports: the address is only the rate-limit key, never logged or sent on.
+  const visitor = request.headers.get('CF-Connecting-IP') || 'unknown';
+  if (env.REPORT_LIMITER) {
+    const { success } = await env.REPORT_LIMITER.limit({ key: visitor });
+    if (!success) return json({ ok: false, error: 'rate-limited' }, 429);
+  }
+
+  const feedback = parseFeedback(await readBody(request));
+  if (!feedback) return json({ ok: false, error: 'invalid' }, 400);
+  if (!env.GITHUB_TOKEN) return json({ ok: false, error: 'unavailable' }, 503);
+
+  try {
+    await fileFeedback(feedback, env, fetchImpl);
+  } catch (error) {
+    console.error('Could not file goodbye feedback.', error instanceof Error ? error.message : error);
+    return json({ ok: false, error: 'unavailable' }, 502);
+  }
+  return json({ ok: true }, 200);
+}
+
+export function parseFeedback(input) {
+  if (!input || typeof input !== 'object') return null;
+  if (!Object.hasOwn(FEEDBACK_REASONS, input.reason)) return null;
+  const browser = FEEDBACK_BROWSERS.has(input.browser) ? input.browser : 'other';
+  const language = typeof input.language === 'string' && /^[a-z]{2}(?:-[A-Z]{2}|-419)?$/.test(input.language)
+    ? input.language
+    : null;
+  return { reason: input.reason, browser, language };
+}
+
+async function fileFeedback(feedback, env, fetchImpl) {
+  const github = (path, init = {}) => fetchImpl(`https://api.github.com${path}`, {
+    ...init,
+    headers: {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+      'User-Agent': 'twinprice.com goodbye feedback',
+      'X-GitHub-Api-Version': '2022-11-28',
+      ...(init.body ? { 'Content-Type': 'application/json' } : {})
+    }
+  });
+  const repo = env.GITHUB_REPO || DEFAULT_REPO;
+  const title = `Uninstall feedback: ${FEEDBACK_REASONS[feedback.reason]}`;
+  const query = `repo:${repo} is:issue is:open label:${FEEDBACK_LABEL} in:title "${title}"`;
+  const search = await github(`/search/issues?q=${encodeURIComponent(query)}&per_page=10`);
+  if (!search.ok) throw new Error(`GitHub search answered ${search.status}`);
+  const existing = (await search.json()).items?.find((issue) => issue.title === title);
+  const row = feedbackRow(feedback);
+  const response = existing
+    ? await github(`/repos/${repo}/issues/${existing.number}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({ body: row })
+    })
+    : await github(`/repos/${repo}/issues`, {
+      method: 'POST',
+      body: JSON.stringify({
+        title,
+        labels: [FEEDBACK_LABEL],
+        body: [
+          `Someone uninstalled Twinprice and pressed **${FEEDBACK_REASONS[feedback.reason]}** on the goodbye page.`,
+          '',
+          'Each later press of this reason is added as a comment, so the comment count is the tally.',
+          'Only the reason, the browser family and the page language are sent; nothing that identifies a person or a website.',
+          '',
+          row
+        ].join('\n')
+      })
+    });
+  if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
+}
+
+function feedbackRow(feedback) {
+  return [
+    '| | |',
+    '| --- | --- |',
+    `| Browser | ${feedback.browser} |`,
+    `| Page language | ${feedback.language || 'unknown'} |`,
+    `| Date | ${new Date().toISOString().slice(0, 10)} |`
+  ].join('\n');
 }
 
 export function isPrivateName(site) {

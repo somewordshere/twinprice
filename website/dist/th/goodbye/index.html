@@ -24,16 +24,19 @@
   <main class="wrap guide-main" id="main">
     <article>
       <header class="guide-intro"><p class="eyebrow">นำ TWINPRICE ออกแล้ว</p><h1>เสียดายที่คุณจะไป</h1><p>ขอบคุณที่ลองใช้ Twinprice หากมีอะไรไม่ทำงาน ข้อความสั้น ๆ หนึ่งบรรทัดคือวิธีที่ดีที่สุดในการแก้ไขให้คนถัดไป</p><p>ไม่มีข้อมูลใดถูกส่งเมื่อคุณถอนการติดตั้ง เบราว์เซอร์เพียงเปิดหน้านี้ขึ้นมา</p></header>
-      <section id="what-went-wrong">
+      <section id="what-went-wrong" data-text-sent="ขอบคุณ บันทึกแล้ว ส่งไปเฉพาะเหตุผลนี้เท่านั้น" data-text-failed="ส่งไม่สำเร็จ ลองอีกครั้งในอีกสักครู่">
         <h2>เกิดอะไรขึ้น</h2>
-        <p>เลือกเหตุผลที่ใกล้เคียงที่สุด แต่ละลิงก์จะเปิดข้อความสั้น ๆ ที่กรอกไว้ล่วงหน้าบน GitHub (ต้องมีบัญชีฟรี) โปรดอย่าใส่ข้อมูลส่วนตัวหรือข้อมูลการชำระเงิน</p>
-        <ul>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Prices%20not%20converted%20on%3A%20&amp;body=Shop%20address%20(for%20example%20shop.example%2Fproduct)%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">ไม่แปลงราคาในร้านที่ฉันใช้</a></li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Wrong%20currency%20detected%20on%3A%20&amp;body=Shop%20address%3A%0ACurrency%20shown%20on%20the%20page%3A%0ACurrency%20Twinprice%20detected%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">เลือกสกุลเงินผิด</a></li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Twinprice%20got%20in%20the%20way%3A%20&amp;body=What%20got%20in%20the%20way%20(prompt%2C%20slow%20pages%2C%20layout%20changes)%3A%0AShop%20address%2C%20if%20it%20happened%20on%20one%20site%3A%0A%0ABrowser%20(Chrome%2C%20Firefox%2C%20Edge)%3A%0AWhat%20I%20expected%3A%0AWhat%20happened%20instead%3A%0A">เกะกะหรือทำให้หน้าเว็บช้าลง</a></li>
-          <li>ฉันไม่สบายใจกับสิทธิ์ที่ขอ <a href="../privacy/">นี่คือสิ่งที่ Twinprice อ่านและส่งอย่างชัดเจน</a>: ราคาถูกอ่านบนอุปกรณ์ของคุณ และคำขออัตราแลกเปลี่ยนมีเพียงรหัสสกุลเงิน เช่น EUR ชื่อเว็บไซต์จะถูกส่งก็ต่อเมื่อคุณกด <strong>รายงานเว็บไซต์นี้</strong> เท่านั้น</li>
-          <li><a href="https://github.com/somewordshere/twinprice/issues/new?title=Uninstall%20feedback%3A%20&amp;body=Why%20I%20uninstalled%20Twinprice%3A%0A">อย่างอื่น</a></li>
+        <p>เลือกเหตุผลที่ใกล้เคียงที่สุด การกดหนึ่งครั้งจะส่งเฉพาะเหตุผลนั้น ชื่อเบราว์เซอร์ และภาษาของหน้านี้ไปที่ twinprice.com ไม่มีข้อมูลเกี่ยวกับคุณหรือเว็บไซต์ที่คุณเข้าชมถูกส่งไป</p>
+        <ul class="feedback-reasons">
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="no-prices">ไม่แปลงราคาในร้านที่ฉันใช้</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="wrong-currency">เลือกสกุลเงินผิด</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="convert-every-time">ต้องกดปุ่มแปลงในทุกหน้า</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="in-the-way">เกะกะหรือทำให้หน้าเว็บช้าลง</button></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="permissions">ฉันไม่สบายใจกับสิทธิ์ที่ขอ</button><p class="feedback-aside"><a href="../privacy/">นี่คือสิ่งที่ Twinprice อ่านและส่งอย่างชัดเจน</a>: ราคาถูกอ่านบนอุปกรณ์ของคุณ และคำขออัตราแลกเปลี่ยนมีเพียงรหัสสกุลเงิน เช่น EUR ชื่อเว็บไซต์จะถูกส่งก็ต่อเมื่อคุณกด <strong>รายงานเว็บไซต์นี้</strong> เท่านั้น</p></li>
+          <li><button type="button" class="button button-outline feedback-reason" data-reason="other">อย่างอื่น</button></li>
         </ul>
+        <p class="feedback-status" role="status" aria-live="polite"></p>
+        <p>อยากบอกเพิ่มเติมไหม <a href="https://github.com/somewordshere/twinprice/issues/new?title=Uninstall%20feedback%3A%20&amp;body=Why%20I%20uninstalled%20Twinprice%3A%0A">เขียนบันทึกบน GitHub</a> (ต้องมีบัญชีฟรี) โปรดอย่าใส่ข้อมูลส่วนตัวหรือข้อมูลการชำระเงิน</p>
       </section>
       <section id="reinstall">
         <h2>เปลี่ยนใจแล้วใช่ไหม</h2>
@@ -44,5 +47,6 @@
   </main>
   <footer class="site-footer wrap"><a class="brand" href="../"><span>twinprice<span class="brand-period">.</span>com</span></a><span>ราคาที่คุ้นเคย ไม่ว่าจะช็อปที่ไหน</span><a href="../guide/">คู่มือผู้ใช้</a><a href="../about/">เกี่ยวกับ</a><a href="../privacy/">นโยบายความเป็นส่วนตัว</a><a href="../whats-new/">มีอะไรใหม่</a><a href="https://github.com/somewordshere/twinprice/issues">ความช่วยเหลือ / รายงานปัญหา</a><a href="https://github.com/somewordshere/twinprice">ซอร์สโค้ด</a></footer>
   <script src="../../browser-detect.js" defer></script>
+  <script src="../../goodbye.js" defer></script>
 </body>
 </html>

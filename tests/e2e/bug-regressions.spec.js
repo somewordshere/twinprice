@@ -1,5 +1,6 @@
 const { test, expect } = require("./fixtures");
 const { seedExtension, runPageCommand, openPopupForPage, DEFAULT_SHOP_URL } = require("./harness");
+const { PROVIDER_CURRENCIES, RATES_BY_BASE } = require("../helpers/extension-state");
 
 for (const displayMode of ["beside", "replace"]) {
   test(`changing split prices and revealing existing prices update in ${displayMode} mode`, async ({ context, extensionWorker }) => {
@@ -292,4 +293,86 @@ for (const displayMode of ["beside", "replace"]) {
     });
     await expect(page.locator("#second .ccp-badge")).toHaveText("≈ 18,00 €");
   });
+}
+
+// Danish shops write "kr. 1.299,00". The dot may also end the price before it, and
+// then "kr. 3 stk" in the next text node is not a price of 3.
+test("prices with kr. before the amount convert, and kr. after an amount does not take the next number", async ({ context, extensionWorker }) => {
+  await seedExtension(extensionWorker, {
+    settings: { fromCurrency: "AUTO", toCurrency: "EUR" },
+    provider: {
+      currencies: [...PROVIDER_CURRENCIES, { code: "DKK", name: "Danish Krone" }],
+      ratesByBase: { ...RATES_BY_BASE, DKK: { DKK: 1, EUR: 0.1 } }
+    }
+  });
+  const page = await context.newPage();
+  await page.route(DEFAULT_SHOP_URL, route => route.fulfill({ contentType: "text/html; charset=utf-8", body: `
+    <html lang="da-DK"><body>
+      <meta itemprop="priceCurrency" content="DKK">
+      <p id="spaced">kr. 1.299,00</p>
+      <p id="joined">kr.1.299,00</p>
+      <p id="split"><span>kr.</span><span>99</span></p>
+      <p id="suffix">1.299,00 kr.</p>
+      <p id="sentence">Fragt <b>29</b> kr. 3 stk</p>
+    </body></html>
+  ` }));
+  await page.goto(DEFAULT_SHOP_URL);
+  const conversion = await runPageCommand(extensionWorker, "RUN_SITE_CONVERSION");
+  expect(conversion.detectedCurrency).toBe("DKK");
+  await expect(page.locator("#spaced .ccp-badge")).toHaveText("≈ 129,90 €");
+  await expect(page.locator("#joined .ccp-badge")).toHaveText("≈ 129,90 €");
+  await expect(page.locator("#split .ccp-badge")).toHaveText("≈ 9,90 €");
+  await expect(page.locator("#suffix .ccp-badge")).toHaveText("≈ 129,90 €");
+  await expect(page.locator("#sentence .ccp-badge")).toHaveText("≈ 2,90 €");
+});
+
+// Chile, Colombia and Peru: the country names the currency, as the shop's own "$" cannot.
+for (const { country, currency, url, lang, spaced, split, badge, splitBadge } of [
+  {
+    country: "Chilean", currency: "CLP", url: "https://www.example.cl/", lang: "es-CL",
+    spaced: "$ 10.000", split: ["$", "5.990"], badge: "≈ 10,00 €", splitBadge: "≈ 5,99 €"
+  },
+  {
+    country: "Colombian", currency: "COP", url: "https://www.example.com.co/", lang: "es-CO",
+    spaced: "$ 100.000", split: ["$", "49.900"], badge: "≈ 100,00 €", splitBadge: "≈ 49,90 €"
+  },
+  {
+    country: "Peruvian", currency: "PEN", url: "https://www.example.pe/", lang: "es-PE",
+    spaced: "S/ 50.00", split: ["S/", "1,299.00"], badge: "≈ 12,50 €", splitBadge: "≈ 324,75 €"
+  }
+]) {
+  for (const fromCurrency of ["AUTO", currency]) {
+    test(`${country} shop prices convert with ${fromCurrency} as the source`, async ({ context, extensionWorker }) => {
+      await seedExtension(extensionWorker, {
+        settings: { fromCurrency, toCurrency: "EUR", language: "en", showPagePrompt: fromCurrency === "AUTO" },
+        provider: {
+          currencies: [...PROVIDER_CURRENCIES, { code: currency, name: currency }],
+          ratesByBase: {
+            ...RATES_BY_BASE,
+            [currency]: { [currency]: 1, EUR: currency === "PEN" ? 0.25 : 0.001 }
+          }
+        }
+      });
+      // A chosen currency must not need the page's country.
+      const pageUrl = fromCurrency === "AUTO" ? url : DEFAULT_SHOP_URL;
+      const page = await context.newPage();
+      await page.route(pageUrl, route => route.fulfill({ contentType: "text/html; charset=utf-8", body: `
+        <html lang="${fromCurrency === "AUTO" ? lang : "es"}"><body>
+          <p id="spaced">${spaced}</p>
+          <p id="split"><span>${split[0]}</span><span>${split[1]}</span></p>
+          <p id="dollars">US$ 20</p>
+        </body></html>
+      ` }));
+      await page.goto(pageUrl);
+      if (fromCurrency === "AUTO") {
+        await expect(page.locator(".ccp-page-prompt-rate")).toContainText(`1 ${currency} =`);
+        await page.locator(".ccp-page-prompt-action").click();
+      } else {
+        await runPageCommand(extensionWorker, "RUN_SITE_CONVERSION");
+      }
+      await expect(page.locator("#spaced .ccp-badge")).toHaveText(badge);
+      await expect(page.locator("#split .ccp-badge")).toHaveText(splitBadge);
+      if (fromCurrency !== "AUTO") await expect(page.locator("#dollars .ccp-badge")).toHaveCount(0);
+    });
+  }
 }
