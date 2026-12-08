@@ -13,7 +13,7 @@ Funcționează în Firefox pe Windows, macOS și Linux, precum și în **Firefox
 **Monede**
 
 - Peste 160 de monede în care poți converti, căutate după cod sau nume
-- 50 de monede detectate automat din pagină
+- 54 de monede detectate automat din pagină
 - Formate corecte, inclusiv yeni fără zecimale și dinari cu trei
 
 **Făcut pentru magazine reale**
@@ -22,12 +22,13 @@ Funcționează în Firefox pe Windows, macOS și Linux, precum și în **Firefox
 - Preia prețurile care se încarcă mai târziu în paginile magazinelor moderne
 - Convertește automat în magazinele pe care le alegi, și doar acolo
 - Anularea readuce pagina exact cum era
+- Îl poți opri pe site-urile unde nu-l vrei
 - Scurtătură de tastatură pe computer: Ctrl+Shift+Y (Command+Shift+Y pe Mac)
 - Interfață în douăzeci și două de limbi: English, Čeština, Deutsch, Español (España), Español (Latinoamérica), Français, Bahasa Indonesia, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Română, ไทย, Türkçe, Українська, O‘zbekcha, Tiếng Việt, 日本語, 한국어, 简体中文 și 繁體中文
 
 **De ce Firefox cere acces la toate site-urile și menționează conținutul site-urilor**
 
-Un preț poate apărea în orice magazin, așa că Twinprice trebuie să citească paginile pe care le deschizi ca să-l observe. Le citește **doar pe dispozitivul tău**. Conținutul paginilor, prețurile și site-urile pe care le vizitezi nu îți părăsesc niciodată browserul. Singurul lucru trimis undeva este un cod de monedă din trei litere, cum ar fi EUR, pentru a obține cursul de referință din ziua respectivă. Singura excepție este **Raportează acest site**: când o pagină nu se convertește și apeși butonul, doar numele acelui site, de exemplu shop.example, este trimis către twinprice.com, ca problema să poată fi rezolvată. Prima dată, Firefox îți cere permisiunea. Fără reclame, fără statistici, fără urmărire.
+Un preț poate apărea în orice magazin, așa că Twinprice trebuie să citească paginile pe care le deschizi ca să-l observe. Le citește **doar pe dispozitivul tău**. Conținutul paginilor, prețurile și site-urile pe care le vizitezi nu îți părăsesc niciodată browserul. Singurul lucru trimis undeva este un cod de monedă din trei litere, cum ar fi EUR, pentru a obține cursul de referință din ziua respectivă. Singura excepție este **Raportează acest site**: când o pagină nu se convertește și apeși butonul, numele acelui site, de exemplu shop.example, motivul eșecului, moneda ta țintă și versiunea Twinprice, browserul și limba sunt trimise către twinprice.com și publicate ca problemă publică pe GitHub, ca să poată fi rezolvată. Prima dată, Firefox îți cere permisiunea. Fără reclame, fără statistici, fără urmărire.
 
 **Despre cursuri**
 

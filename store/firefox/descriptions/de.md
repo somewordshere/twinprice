@@ -13,7 +13,7 @@ Funktioniert in Firefox unter Windows, macOS und Linux sowie in **Firefox für A
 **Währungen**
 
 - Über 160 Zielwährungen, durchsuchbar nach Code oder Name
-- 50 Währungen werden auf der Seite automatisch erkannt
+- 54 Währungen werden auf der Seite automatisch erkannt
 - Richtige Formate, z. B. Yen ohne Nachkommastellen und Dinar mit drei
 
 **Gemacht für echte Shops**
@@ -22,12 +22,13 @@ Funktioniert in Firefox unter Windows, macOS und Linux sowie in **Firefox für A
 - Erkennt Preise, die moderne Shopseiten erst später nachladen
 - Rechnet automatisch in den Shops um, die du auswählst, und nur dort
 - Rückgängig stellt die Seite exakt wieder her
+- Lässt sich auf Websites abschalten, auf denen du es nicht brauchst
 - Tastenkürzel am Computer: Strg+Umschalt+Y (Befehl+Umschalt+Y auf dem Mac)
 - Oberfläche in zweiundzwanzig Sprachen: English, Čeština, Deutsch, Español (España), Español (Latinoamérica), Français, Bahasa Indonesia, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Română, ไทย, Türkçe, Українська, O‘zbekcha, Tiếng Việt, 日本語, 한국어, 简体中文 und 繁體中文
 
 **Warum Firefox nach Zugriff auf alle Websites fragt und Website-Inhalte nennt**
 
-Ein Preis kann in jedem Shop stehen, deshalb muss Twinprice die Seiten lesen, die du öffnest, um ihn zu bemerken. Das passiert **nur auf deinem Gerät**. Seiteninhalte, Preise und besuchte Websites verlassen deinen Browser nie. Gesendet wird nur ein dreistelliger Währungscode wie EUR, um den Referenzkurs des Tages abzurufen. Einzige Ausnahme ist **Diese Website melden**: Wenn eine Seite nicht umgerechnet wird und du darauf drückst, wird nur der Name der Website, etwa shop.example, an twinprice.com gesendet, damit sie verbessert werden kann. Firefox fragt dich beim ersten Mal um Erlaubnis. Keine Werbung, keine Analyse, kein Tracking.
+Ein Preis kann in jedem Shop stehen, deshalb muss Twinprice die Seiten lesen, die du öffnest, um ihn zu bemerken. Das passiert **nur auf deinem Gerät**. Seiteninhalte, Preise und besuchte Websites verlassen deinen Browser nie. Gesendet wird nur ein dreistelliger Währungscode wie EUR, um den Referenzkurs des Tages abzurufen. Einzige Ausnahme ist **Diese Website melden**: Wenn eine Seite nicht umgerechnet wird und du darauf drückst, werden der Name der Website, etwa shop.example, der Grund des Fehlers, deine Zielwährung sowie Twinprice-Version, Browser und Sprache an twinprice.com gesendet und als öffentliches GitHub-Issue veröffentlicht, damit sie verbessert werden kann. Firefox fragt dich beim ersten Mal um Erlaubnis. Keine Werbung, keine Analyse, kein Tracking.
 
 **Zu den Kursen**
 

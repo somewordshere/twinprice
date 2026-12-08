@@ -10,7 +10,7 @@ Veja quanto um preço estrangeiro custa na sua moeda, exatamente onde ele aparec
 Abra uma loja com preços em outra moeda e o Twinprice encontra os preços, oferece a conversão e mostra a cotação antes de você aceitar. Cada valor convertido aparece ao lado do original, então você sempre vê quanto a loja realmente cobra.
 
 POR QUE ELE PEDE PARA LER E ALTERAR DADOS EM TODOS OS SITES
-Um preço pode estar em qualquer loja, então o Twinprice precisa olhar as páginas que você abre para encontrá-lo. Ele só lê essas páginas no seu dispositivo. O conteúdo das páginas, os preços e os sites que você visita nunca saem do seu navegador. A única coisa enviada é um código de moeda de três letras, como USD, para buscar a cotação de referência do dia. A única exceção é "Relatar este site": se uma página não for convertida e você tocar nele, só o nome do site, como shop.example, é enviado para twinprice.com para que ele possa ser corrigido. Sem anúncios, sem análises, sem rastreamento. O código é aberto (licença MIT): github.com/somewordshere/twinprice
+Um preço pode estar em qualquer loja, então o Twinprice precisa olhar as páginas que você abre para encontrá-lo. Ele só lê essas páginas no seu dispositivo. O conteúdo das páginas, os preços e os sites que você visita nunca saem do seu navegador. A única coisa enviada é um código de moeda de três letras, como USD, para buscar a cotação de referência do dia. A única exceção é "Relatar este site": se uma página não for convertida e você tocar nele, o nome do site, como shop.example, o motivo da falha, sua moeda de destino e sua versão do Twinprice, navegador e idioma são enviados para twinprice.com e publicados como um relato público no GitHub para que ele possa ser corrigido. Sem anúncios, sem análises, sem rastreamento. O código é aberto (licença MIT): github.com/somewordshere/twinprice
 
 O QUE VOCÊ PODE CONVERTER
 - Todos os preços de uma página com um clique
@@ -19,7 +19,7 @@ O QUE VOCÊ PODE CONVERTER
 
 MOEDAS
 - Mais de 160 moedas de destino, com busca por código ou nome
-- 50 moedas detectadas automaticamente na página
+- 54 moedas detectadas automaticamente na página
 - Formatos corretos, como o iene sem casas decimais e o dinar com três
 
 FEITO PARA LOJAS DE VERDADE
@@ -27,6 +27,7 @@ FEITO PARA LOJAS DE VERDADE
 - Detecta preços que carregam depois
 - Marque as lojas que você mais usa e os preços serão convertidos automaticamente
 - Com um clique a página volta a ficar exatamente como estava
+- Dá para desativar nos sites em que você não quiser
 - Atalho de teclado: Ctrl+Shift+Y (Command+Shift+Y no Mac)
 
 SOBRE AS COTAÇÕES

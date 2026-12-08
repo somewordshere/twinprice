@@ -12,7 +12,7 @@ See what a foreign price costs in your own money, right where the price sits on 
 Open a shop that uses another currency and Twinprice finds the prices, offers to convert them, and shows you the rate before you accept. Each converted value appears beside the original, so you always see what the shop actually charges.
 
 WHY IT ASKS TO READ AND CHANGE DATA ON ALL WEBSITES
-A price can be on any shop, so Twinprice has to look at the pages you open to notice one. It only reads them on your device. Page content, prices and the sites you visit never leave your browser. The only thing sent anywhere is a three-letter currency code such as EUR, to fetch that day's reference rate. The one exception is Report this website: when a page will not convert and you press it, only that site's name, such as shop.example, is sent to twinprice.com so it can be fixed. No ads, no analytics, no tracking. The code is open source under the MIT licence: github.com/somewordshere/twinprice
+A price can be on any shop, so Twinprice has to look at the pages you open to notice one. It only reads them on your device. Page content, prices and the sites you visit never leave your browser. The only thing sent anywhere is a three-letter currency code such as EUR, to fetch that day's reference rate. The one exception is Report this website: when a page will not convert and you press it, the site's name, such as shop.example, is sent to twinprice.com and posted as a public GitHub issue so it can be fixed, together with why it failed, your target currency and your Twinprice version, browser and language. No ads, no analytics, no tracking. The code is open source under the MIT licence: github.com/somewordshere/twinprice
 
 WHAT YOU CAN CONVERT
 - Every price on a page, in one click
@@ -21,7 +21,7 @@ WHAT YOU CAN CONVERT
 
 CURRENCIES
 - Over 160 currencies to convert into, searchable by code or name
-- 50 currencies detected automatically from the page
+- 54 currencies detected automatically from the page
 - Correct formats, including yen with no decimals and dinar with three
 
 MADE FOR REAL SHOPS
@@ -29,6 +29,7 @@ MADE FOR REAL SHOPS
 - Picks up prices that load later on modern shop pages
 - Mark the shops you use most to convert automatically
 - Undo puts the page back exactly as it was
+- Switch it off on sites where you don't want it
 - Keyboard shortcut: Ctrl+Shift+Y (Command+Shift+Y on Mac)
 
 ABOUT THE RATES

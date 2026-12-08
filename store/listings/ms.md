@@ -13,7 +13,7 @@ Lihat berapa harga asing dalam wang anda sendiri, betul-betul di tempat harga it
 Buka kedai yang menggunakan mata wang lain dan Twinprice akan mencari harga, menawarkan untuk menukarnya dan menunjukkan kadar sebelum anda bersetuju. Setiap nilai yang ditukar muncul di sebelah harga asal, jadi anda sentiasa nampak apa yang sebenarnya dicaj oleh kedai.
 
 MENGAPA IA MEMINTA UNTUK MEMBACA DAN MENGUBAH DATA PADA SEMUA LAMAN WEB
-Harga boleh berada di mana-mana kedai, jadi Twinprice perlu melihat halaman yang anda buka untuk perasan harga itu. Ia hanya membacanya pada peranti anda. Kandungan halaman, harga dan laman yang anda lawati tidak pernah keluar dari pelayar anda. Satu-satunya perkara yang dihantar ialah kod mata wang tiga huruf seperti EUR, untuk mendapatkan kadar rujukan hari itu. Satu-satunya pengecualian ialah Laporkan laman web ini: apabila halaman tidak dapat ditukar dan anda menekannya, hanya nama laman itu, seperti shop.example, dihantar ke twinprice.com supaya ia boleh dibaiki. Tiada iklan, tiada analitik, tiada penjejakan. Kodnya bersumber terbuka di bawah lesen MIT: github.com/somewordshere/twinprice
+Harga boleh berada di mana-mana kedai, jadi Twinprice perlu melihat halaman yang anda buka untuk perasan harga itu. Ia hanya membacanya pada peranti anda. Kandungan halaman, harga dan laman yang anda lawati tidak pernah keluar dari pelayar anda. Satu-satunya perkara yang dihantar ialah kod mata wang tiga huruf seperti EUR, untuk mendapatkan kadar rujukan hari itu. Satu-satunya pengecualian ialah Laporkan laman web ini: apabila halaman tidak dapat ditukar dan anda menekannya, nama laman itu, seperti shop.example, dihantar ke twinprice.com dan disiarkan sebagai isu awam di GitHub supaya ia boleh dibaiki, bersama sebab kegagalan, mata wang sasaran anda, serta versi Twinprice, pelayar dan bahasa anda. Tiada iklan, tiada analitik, tiada penjejakan. Kodnya bersumber terbuka di bawah lesen MIT: github.com/somewordshere/twinprice
 
 APA YANG BOLEH ANDA TUKAR
 - Setiap harga pada halaman, dengan satu klik
@@ -22,7 +22,7 @@ APA YANG BOLEH ANDA TUKAR
 
 MATA WANG
 - Lebih 160 mata wang sasaran, boleh dicari mengikut kod atau nama
-- 50 mata wang dikesan secara automatik daripada halaman
+- 54 mata wang dikesan secara automatik daripada halaman
 - Format yang betul, termasuk yen tanpa perpuluhan dan dinar dengan tiga perpuluhan
 
 DIBINA UNTUK KEDAI SEBENAR
@@ -30,6 +30,7 @@ DIBINA UNTUK KEDAI SEBENAR
 - Mengesan harga yang dimuatkan kemudian pada halaman kedai moden
 - Tandakan kedai yang paling kerap anda gunakan untuk ditukar secara automatik
 - Buat asal mengembalikan halaman tepat seperti asalnya
+- Boleh dimatikan pada laman yang anda tidak mahu
 - Pintasan papan kekunci: Ctrl+Shift+Y (Command+Shift+Y pada Mac)
 
 TENTANG KADAR

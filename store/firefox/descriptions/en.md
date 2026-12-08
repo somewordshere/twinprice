@@ -13,7 +13,7 @@ Works in Firefox on Windows, macOS and Linux, and in **Firefox for Android**.
 **Currencies**
 
 - Over 160 currencies to convert into, searchable by code or name
-- 50 currencies detected automatically from the page
+- 54 currencies detected automatically from the page
 - Correct formats, including yen with no decimals and dinar with three
 
 **Made for real shops**
@@ -22,12 +22,13 @@ Works in Firefox on Windows, macOS and Linux, and in **Firefox for Android**.
 - Picks up prices that load later on modern shop pages
 - Converts automatically on the shops you choose, and only there
 - Undo puts the page back exactly as it was
+- Switch it off on sites where you don't want it
 - Keyboard shortcut on desktop: Ctrl+Shift+Y (Command+Shift+Y on Mac)
 - Interface in twenty-two languages: English, Czech, German, Spanish (Spain), Latin American Spanish, French, Indonesian, Italian, Malay, Dutch, Polish, Brazilian Portuguese, Romanian, Thai, Turkish, Ukrainian, Uzbek, Vietnamese, Japanese, Korean, Simplified Chinese and Traditional Chinese
 
 **Why Firefox asks for access to all websites and lists website content**
 
-A price can be on any shop, so Twinprice has to read the pages you open to notice one. It reads them **only on your device**. Page content, prices and the sites you visit never leave your browser. The only thing sent anywhere is a three-letter currency code such as EUR, to fetch that day's reference rate. The one exception is **Report this website**: when a page will not convert and you press it, only that site's name, such as shop.example, is sent to twinprice.com so it can be fixed. Firefox asks for your permission the first time. No ads, no analytics, no tracking.
+A price can be on any shop, so Twinprice has to read the pages you open to notice one. It reads them **only on your device**. Page content, prices and the sites you visit never leave your browser. The only thing sent anywhere is a three-letter currency code such as EUR, to fetch that day's reference rate. The one exception is **Report this website**: when a page will not convert and you press it, the site's name, such as shop.example, is sent to twinprice.com and posted as a public GitHub issue so it can be fixed, together with why it failed, your target currency and your Twinprice version, browser and language. Firefox asks for your permission the first time. No ads, no analytics, no tracking.
 
 **About the rates**
 

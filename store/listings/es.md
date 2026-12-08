@@ -10,7 +10,7 @@ Mira cuánto cuesta un precio extranjero en tu propia moneda, justo donde aparec
 Abre una tienda con precios en otra moneda y Twinprice encuentra los precios, te ofrece convertirlos y te muestra el tipo de cambio antes de aceptar. Cada importe convertido aparece junto al original, así siempre ves lo que cobra realmente la tienda.
 
 POR QUÉ PIDE LEER Y CAMBIAR DATOS EN TODOS LOS SITIOS WEB
-Un precio puede estar en cualquier tienda, así que Twinprice necesita mirar las páginas que abres para detectarlo. Solo las lee en tu dispositivo. El contenido de las páginas, los precios y los sitios que visitas nunca salen de tu navegador. Lo único que se envía es un código de moneda de tres letras, como EUR, para obtener el tipo de referencia del día. La única excepción es «Informar de este sitio web»: si una página no se convierte y lo pulsas, solo se envía a twinprice.com el nombre del sitio, como shop.example, para poder corregirlo. Sin anuncios, sin analíticas, sin rastreo. El código es abierto (licencia MIT): github.com/somewordshere/twinprice
+Un precio puede estar en cualquier tienda, así que Twinprice necesita mirar las páginas que abres para detectarlo. Solo las lee en tu dispositivo. El contenido de las páginas, los precios y los sitios que visitas nunca salen de tu navegador. Lo único que se envía es un código de moneda de tres letras, como EUR, para obtener el tipo de referencia del día. La única excepción es «Informar de este sitio web»: si una página no se convierte y lo pulsas, se envían a twinprice.com el nombre del sitio, como shop.example, el motivo del fallo, tu moneda de destino y tu versión de Twinprice, navegador e idioma, y se publican como una incidencia pública en GitHub para poder corregirlo. Sin anuncios, sin analíticas, sin rastreo. El código es abierto (licencia MIT): github.com/somewordshere/twinprice
 
 QUÉ PUEDES CONVERTIR
 - Todos los precios de una página con un clic
@@ -19,7 +19,7 @@ QUÉ PUEDES CONVERTIR
 
 MONEDAS
 - Más de 160 monedas de destino, con búsqueda por código o nombre
-- 50 monedas detectadas automáticamente en la página
+- 54 monedas detectadas automáticamente en la página
 - Formatos correctos, como el yen sin decimales y el dinar con tres
 
 HECHO PARA TIENDAS REALES
@@ -27,6 +27,7 @@ HECHO PARA TIENDAS REALES
 - Detecta los precios que se cargan más tarde
 - Marca tus tiendas habituales y los precios se convertirán solos
 - Con un clic la página vuelve a estar exactamente como estaba
+- Se puede desactivar en los sitios donde no lo quieras
 - Atajo de teclado: Ctrl+Mayús+Y (Comando+Mayús+Y en Mac)
 
 SOBRE LOS TIPOS DE CAMBIO

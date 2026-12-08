@@ -19,6 +19,14 @@ GitHub's automatically generated source archives contain the tagged commit's sou
 The tag annotations record this distinction. Other release tags identify source
 whose `package.json` declares the release version.
 
+## Unreleased
+
+### Store listings and website
+
+- Store descriptions (Chrome and Firefox, every language) now say exactly what **Report this website** sends: the site name, why it failed, the target currency, and the Twinprice version, browser and language. They count 54 detected currencies instead of 50, and mention switching Twinprice off for one site.
+- twinprice.com: slogan-style lines on the home page were rewritten in plain language in every language; the home page, About and Guide now list everything a site report sends; the goodbye page points to the one-press reasons instead of a written note.
+- `tests/i18n.test.js`: the button-name quotes map follows the new hashes of the three report sentences.
+
 ## 2.8.1 - 2026-12-08
 
 ### Changed

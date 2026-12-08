@@ -13,7 +13,7 @@ Uvidíte, kolik zahraniční cena stojí ve vaší měně, přímo tam, kde cena
 Otevřete obchod, který používá jinou měnu, a Twinprice najde ceny, nabídne jejich převod a před potvrzením vám ukáže kurz. Každá převedená hodnota se objeví vedle původní, takže vždy vidíte, kolik obchod skutečně účtuje.
 
 PROČ ŽÁDÁ O ČTENÍ A ZMĚNU DAT NA VŠECH WEBECH
-Cena může být v jakémkoli obchodě, takže se Twinprice musí dívat na stránky, které otevřete, aby si jí všiml. Čte je jen ve vašem zařízení. Obsah stránek, ceny ani weby, které navštívíte, nikdy neopustí váš prohlížeč. Jediné, co se kamkoli odesílá, je třípísmenný kód měny, například EUR, pro získání referenčního kurzu daného dne. Jedinou výjimkou je Nahlásit tento web: když se stránka nepřevede a vy ho stisknete, odešle se na twinprice.com jen název webu, například shop.example, aby mohl být opraven. Žádné reklamy, žádná analytika, žádné sledování. Kód je otevřený pod licencí MIT: github.com/somewordshere/twinprice
+Cena může být v jakémkoli obchodě, takže se Twinprice musí dívat na stránky, které otevřete, aby si jí všiml. Čte je jen ve vašem zařízení. Obsah stránek, ceny ani weby, které navštívíte, nikdy neopustí váš prohlížeč. Jediné, co se kamkoli odesílá, je třípísmenný kód měny, například EUR, pro získání referenčního kurzu daného dne. Jedinou výjimkou je Nahlásit tento web: když se stránka nepřevede a vy ho stisknete, odešle se na twinprice.com název webu, například shop.example, spolu s důvodem selhání, vaší cílovou měnou a verzí Twinprice, prohlížečem a jazykem a zveřejní se jako veřejné issue na GitHubu, aby šel opravit. Žádné reklamy, žádná analytika, žádné sledování. Kód je otevřený pod licencí MIT: github.com/somewordshere/twinprice
 
 CO MŮŽETE PŘEVÉST
 - Všechny ceny na stránce jedním kliknutím
@@ -22,7 +22,7 @@ CO MŮŽETE PŘEVÉST
 
 MĚNY
 - Převod do více než 160 měn s hledáním podle kódu nebo názvu
-- 50 měn rozpoznaných automaticky přímo ze stránky
+- 54 měn rozpoznaných automaticky přímo ze stránky
 - Správné formáty včetně jenu bez desetinných míst a dináru se třemi
 
 PRO SKUTEČNÉ OBCHODY
@@ -30,6 +30,7 @@ PRO SKUTEČNÉ OBCHODY
 - Zachytí ceny, které se na moderních stránkách obchodů načtou později
 - Obchody, které používáte nejčastěji, označte k automatickému převodu
 - Vrátit uvede stránku přesně do původního stavu
+- Vypněte ho na webech, kde ho nechcete
 - Klávesová zkratka: Ctrl+Shift+Y (na Macu Command+Shift+Y)
 
 O KURZECH

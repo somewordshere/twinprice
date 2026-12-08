@@ -13,7 +13,7 @@ Berfungsi di Firefox untuk Windows, macOS, dan Linux, serta di **Firefox untuk A
 **Mata uang**
 
 - Lebih dari 160 mata uang tujuan, dapat dicari berdasarkan kode atau nama
-- 50 mata uang terdeteksi otomatis dari halaman
+- 54 mata uang terdeteksi otomatis dari halaman
 - Format yang benar, termasuk yen tanpa desimal dan dinar dengan tiga desimal
 
 **Dibuat untuk toko sungguhan**
@@ -22,12 +22,13 @@ Berfungsi di Firefox untuk Windows, macOS, dan Linux, serta di **Firefox untuk A
 - Menangkap harga yang dimuat belakangan di halaman toko modern
 - Mengonversi otomatis di toko yang Anda pilih, dan hanya di sana
 - Batalkan mengembalikan halaman persis seperti semula
+- Bisa dimatikan di situs yang tidak Anda inginkan
 - Pintasan keyboard di komputer: Ctrl+Shift+Y (Command+Shift+Y di Mac)
 - Antarmuka dalam dua puluh dua bahasa: English, Čeština, Deutsch, Español (España), Español (Latinoamérica), Français, Bahasa Indonesia, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Română, ไทย, Türkçe, Українська, O‘zbekcha, Tiếng Việt, 日本語, 한국어, 简体中文, dan 繁體中文
 
 **Mengapa Firefox meminta akses ke semua situs web dan menyebut konten situs web**
 
-Harga bisa ada di toko mana pun, jadi Twinprice harus membaca halaman yang Anda buka untuk menemukannya. Halaman itu **hanya dibaca di perangkat Anda**. Isi halaman, harga, dan situs yang Anda kunjungi tidak pernah keluar dari browser Anda. Satu-satunya yang dikirim adalah kode mata uang tiga huruf seperti EUR, untuk mengambil kurs acuan hari itu. Satu-satunya pengecualian adalah **Laporkan situs ini**: saat sebuah halaman tidak dapat dikonversi dan Anda menekannya, hanya nama situs itu, seperti shop.example, yang dikirim ke twinprice.com agar dapat diperbaiki. Firefox meminta izin Anda saat pertama kali. Tanpa iklan, tanpa analitik, tanpa pelacakan.
+Harga bisa ada di toko mana pun, jadi Twinprice harus membaca halaman yang Anda buka untuk menemukannya. Halaman itu **hanya dibaca di perangkat Anda**. Isi halaman, harga, dan situs yang Anda kunjungi tidak pernah keluar dari browser Anda. Satu-satunya yang dikirim adalah kode mata uang tiga huruf seperti EUR, untuk mengambil kurs acuan hari itu. Satu-satunya pengecualian adalah **Laporkan situs ini**: saat sebuah halaman tidak dapat dikonversi dan Anda menekannya, nama situs itu, seperti shop.example, dikirim ke twinprice.com dan dipublikasikan sebagai isu publik di GitHub agar dapat diperbaiki, bersama alasan kegagalannya, mata uang tujuan Anda, serta versi Twinprice, browser, dan bahasa Anda. Firefox meminta izin Anda saat pertama kali. Tanpa iklan, tanpa analitik, tanpa pelacakan.
 
 **Tentang kurs**
 

@@ -13,7 +13,7 @@ Windows, macOS va Linux’dagi Firefox hamda **Android uchun Firefox** brauzerid
 **Valyutalar**
 
 - Kod yoki nomi bo‘yicha qidiriladigan 160 dan ortiq valyuta
-- Sahifadan avtomatik aniqlanadigan 50 ta valyuta
+- Sahifadan avtomatik aniqlanadigan 54 ta valyuta
 - To‘g‘ri formatlar: kasr qismisiz iyena va uch xonali kasrli dinor
 
 **Haqiqiy do‘konlar uchun**
@@ -22,12 +22,13 @@ Windows, macOS va Linux’dagi Firefox hamda **Android uchun Firefox** brauzerid
 - Zamonaviy do‘kon sahifalarida keyinroq yuklanadigan narxlarni ham ilg‘aydi
 - Faqat siz tanlagan do‘konlarda avtomatik aylantiradi
 - «Bekor qilish» sahifani aynan avvalgi holiga qaytaradi
+- Kerak bo‘lmagan saytlarda o‘chirib qo‘yish mumkin
 - Kompyuterda tezkor tugmalar: Ctrl+Shift+Y (Mac’da Command+Shift+Y)
 - Interfeys yigirma ikki tilda: English, Čeština, Deutsch, Español (España), Español (Latinoamérica), Français, Bahasa Indonesia, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Română, ไทย, Türkçe, Українська, O‘zbekcha, Tiếng Việt, 日本語, 한국어, 简体中文 va 繁體中文
 
 **Nega Firefox barcha saytlarga kirish ruxsatini so‘raydi va sayt mazmunini tilga oladi**
 
-Narx istalgan do‘konda bo‘lishi mumkin, shuning uchun Twinprice uni payqashi uchun siz ochgan sahifalarni o‘qishi kerak. U sahifalarni **faqat qurilmangizda** o‘qiydi. Sahifa mazmuni, narxlar va siz kirgan saytlar brauzeringizdan hech qachon chiqmaydi. Tashqariga faqat o‘sha kungi ma’lumot kursini olish uchun EUR kabi uch harfli valyuta kodi yuboriladi. Yagona istisno — **Bu sayt haqida xabar berish**: sahifa aylantirilmasa va siz shu tugmani bossangiz, muammoni tuzatish uchun twinprice.com saytiga faqat sayt nomi, masalan shop.example, yuboriladi. Firefox birinchi marta ruxsatingizni so‘raydi. Reklama, tahlil va kuzatuv yo‘q.
+Narx istalgan do‘konda bo‘lishi mumkin, shuning uchun Twinprice uni payqashi uchun siz ochgan sahifalarni o‘qishi kerak. U sahifalarni **faqat qurilmangizda** o‘qiydi. Sahifa mazmuni, narxlar va siz kirgan saytlar brauzeringizdan hech qachon chiqmaydi. Tashqariga faqat o‘sha kungi ma’lumot kursini olish uchun EUR kabi uch harfli valyuta kodi yuboriladi. Yagona istisno — **Bu sayt haqida xabar berish**: sahifa aylantirilmasa va siz shu tugmani bossangiz, twinprice.com saytiga sayt nomi, masalan shop.example, xatolik sababi, maqsad valyutangiz hamda Twinprice versiyasi, brauzeringiz va tilingiz yuboriladi va muammoni tuzatish uchun GitHub’da ochiq murojaat sifatida e’lon qilinadi. Firefox birinchi marta ruxsatingizni so‘raydi. Reklama, tahlil va kuzatuv yo‘q.
 
 **Kurslar haqida**
 

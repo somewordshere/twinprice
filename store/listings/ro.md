@@ -13,7 +13,7 @@ Vezi cât costă un preț străin în moneda ta, chiar acolo unde apare prețul 
 Deschide un magazin care folosește altă monedă, iar Twinprice găsește prețurile, se oferă să le convertească și îți arată cursul înainte să accepți. Fiecare valoare convertită apare lângă cea originală, așa că vezi mereu cât cere de fapt magazinul.
 
 DE CE CERE SĂ CITEASCĂ ȘI SĂ MODIFICE DATELE PE TOATE SITE-URILE
-Un preț poate apărea în orice magazin, așa că Twinprice trebuie să se uite la paginile pe care le deschizi ca să-l observe. Le citește doar pe dispozitivul tău. Conținutul paginilor, prețurile și site-urile pe care le vizitezi nu îți părăsesc niciodată browserul. Singurul lucru trimis undeva este un cod de monedă din trei litere, cum ar fi EUR, pentru a obține cursul de referință din ziua respectivă. Singura excepție este Raportează acest site: când o pagină nu se convertește și apeși butonul, doar numele acelui site, de exemplu shop.example, este trimis către twinprice.com, ca problema să poată fi rezolvată. Fără reclame, fără statistici, fără urmărire. Codul este open source, sub licența MIT: github.com/somewordshere/twinprice
+Un preț poate apărea în orice magazin, așa că Twinprice trebuie să se uite la paginile pe care le deschizi ca să-l observe. Le citește doar pe dispozitivul tău. Conținutul paginilor, prețurile și site-urile pe care le vizitezi nu îți părăsesc niciodată browserul. Singurul lucru trimis undeva este un cod de monedă din trei litere, cum ar fi EUR, pentru a obține cursul de referință din ziua respectivă. Singura excepție este Raportează acest site: când o pagină nu se convertește și apeși butonul, numele acelui site, de exemplu shop.example, motivul eșecului, moneda ta țintă și versiunea Twinprice, browserul și limba sunt trimise către twinprice.com și publicate ca problemă publică pe GitHub, ca să poată fi rezolvată. Fără reclame, fără statistici, fără urmărire. Codul este open source, sub licența MIT: github.com/somewordshere/twinprice
 
 CE POȚI CONVERTI
 - Toate prețurile de pe o pagină, cu un singur clic
@@ -22,7 +22,7 @@ CE POȚI CONVERTI
 
 MONEDE
 - Peste 160 de monede în care poți converti, căutate după cod sau nume
-- 50 de monede detectate automat din pagină
+- 54 de monede detectate automat din pagină
 - Formate corecte, inclusiv yeni fără zecimale și dinari cu trei
 
 FĂCUT PENTRU MAGAZINE REALE
@@ -30,6 +30,7 @@ FĂCUT PENTRU MAGAZINE REALE
 - Preia prețurile care se încarcă mai târziu în paginile magazinelor moderne
 - Marchează magazinele pe care le folosești cel mai des ca să fie convertite automat
 - Anularea readuce pagina exact cum era
+- Îl poți opri pe site-urile unde nu-l vrei
 - Scurtătură de tastatură: Ctrl+Shift+Y (Command+Shift+Y pe Mac)
 
 DESPRE CURSURI

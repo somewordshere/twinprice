@@ -13,7 +13,7 @@ Werkt in Firefox op Windows, macOS en Linux, en in **Firefox voor Android**.
 **Valuta's**
 
 - Meer dan 160 valuta's om naar om te rekenen, doorzoekbaar op code of naam
-- 50 valuta's die automatisch op de pagina worden herkend
+- 54 valuta's die automatisch op de pagina worden herkend
 - Juiste notatie, ook yen zonder decimalen en dinar met drie
 
 **Gemaakt voor echte winkels**
@@ -22,12 +22,13 @@ Werkt in Firefox op Windows, macOS en Linux, en in **Firefox voor Android**.
 - Herkent prijzen die later op moderne winkelpagina's worden geladen
 - Rekent automatisch om in de winkels die je kiest, en alleen daar
 - Ongedaan maken zet de pagina precies terug zoals hij was
+- Uit te zetten op sites waar je het niet wilt
 - Sneltoets op de computer: Ctrl+Shift+Y (Command+Shift+Y op de Mac)
 - Interface in tweeëntwintig talen: English, Čeština, Deutsch, Español (España), Español (Latinoamérica), Français, Bahasa Indonesia, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Română, ไทย, Türkçe, Українська, O‘zbekcha, Tiếng Việt, 日本語, 한국어, 简体中文 en 繁體中文
 
 **Waarom Firefox om toegang tot alle websites vraagt en website-inhoud vermeldt**
 
-Een prijs kan in elke winkel staan, dus Twinprice moet de pagina's die je opent lezen om er een op te merken. Dat gebeurt **alleen op je eigen apparaat**. Pagina-inhoud, prijzen en de sites die je bezoekt verlaten je browser nooit. Het enige wat ergens naartoe wordt gestuurd, is een valutacode van drie letters, zoals EUR, om de referentiekoers van die dag op te halen. De enige uitzondering is **Deze website melden**: als een pagina niet wordt omgerekend en je daarop drukt, wordt alleen de naam van de site, zoals shop.example, naar twinprice.com gestuurd zodat het probleem kan worden opgelost. Firefox vraagt de eerste keer om je toestemming. Geen reclame, geen analyse, geen tracking.
+Een prijs kan in elke winkel staan, dus Twinprice moet de pagina's die je opent lezen om er een op te merken. Dat gebeurt **alleen op je eigen apparaat**. Pagina-inhoud, prijzen en de sites die je bezoekt verlaten je browser nooit. Het enige wat ergens naartoe wordt gestuurd, is een valutacode van drie letters, zoals EUR, om de referentiekoers van die dag op te halen. De enige uitzondering is **Deze website melden**: als een pagina niet wordt omgerekend en je daarop drukt, worden de naam van de site, zoals shop.example, de reden van de fout, je doelvaluta en je Twinprice-versie, browser en taal naar twinprice.com gestuurd en als openbaar issue op GitHub geplaatst, zodat het probleem kan worden opgelost. Firefox vraagt de eerste keer om je toestemming. Geen reclame, geen analyse, geen tracking.
 
 **Over de koersen**
 

@@ -13,7 +13,7 @@ Berfungsi dalam Firefox pada Windows, macOS dan Linux, serta dalam **Firefox unt
 **Mata wang**
 
 - Lebih 160 mata wang sasaran, boleh dicari mengikut kod atau nama
-- 50 mata wang dikesan secara automatik daripada halaman
+- 54 mata wang dikesan secara automatik daripada halaman
 - Format yang betul, termasuk yen tanpa perpuluhan dan dinar dengan tiga perpuluhan
 
 **Dibina untuk kedai sebenar**
@@ -22,12 +22,13 @@ Berfungsi dalam Firefox pada Windows, macOS dan Linux, serta dalam **Firefox unt
 - Mengesan harga yang dimuatkan kemudian pada halaman kedai moden
 - Menukar secara automatik di kedai yang anda pilih, dan hanya di situ
 - Buat asal mengembalikan halaman tepat seperti asalnya
+- Boleh dimatikan pada laman yang anda tidak mahu
 - Pintasan papan kekunci pada komputer: Ctrl+Shift+Y (Command+Shift+Y pada Mac)
 - Antara muka dalam dua puluh dua bahasa: English, Čeština, Deutsch, Español (España), Español (Latinoamérica), Français, Bahasa Indonesia, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Română, ไทย, Türkçe, Українська, O‘zbekcha, Tiếng Việt, 日本語, 한국어, 简体中文 dan 繁體中文
 
 **Mengapa Firefox meminta akses ke semua laman web dan menyebut kandungan laman web**
 
-Harga boleh berada di mana-mana kedai, jadi Twinprice perlu membaca halaman yang anda buka untuk perasan harga itu. Ia **hanya membacanya pada peranti anda**. Kandungan halaman, harga dan laman yang anda lawati tidak pernah keluar dari pelayar anda. Satu-satunya perkara yang dihantar ialah kod mata wang tiga huruf seperti EUR, untuk mendapatkan kadar rujukan hari itu. Satu-satunya pengecualian ialah **Laporkan laman web ini**: apabila halaman tidak dapat ditukar dan anda menekannya, hanya nama laman itu, seperti shop.example, dihantar ke twinprice.com supaya ia boleh dibaiki. Firefox meminta kebenaran anda pada kali pertama. Tiada iklan, tiada analitik, tiada penjejakan.
+Harga boleh berada di mana-mana kedai, jadi Twinprice perlu membaca halaman yang anda buka untuk perasan harga itu. Ia **hanya membacanya pada peranti anda**. Kandungan halaman, harga dan laman yang anda lawati tidak pernah keluar dari pelayar anda. Satu-satunya perkara yang dihantar ialah kod mata wang tiga huruf seperti EUR, untuk mendapatkan kadar rujukan hari itu. Satu-satunya pengecualian ialah **Laporkan laman web ini**: apabila halaman tidak dapat ditukar dan anda menekannya, nama laman itu, seperti shop.example, dihantar ke twinprice.com dan disiarkan sebagai isu awam di GitHub supaya ia boleh dibaiki, bersama sebab kegagalan, mata wang sasaran anda, serta versi Twinprice, pelayar dan bahasa anda. Firefox meminta kebenaran anda pada kali pertama. Tiada iklan, tiada analitik, tiada penjejakan.
 
 **Tentang kadar**
 

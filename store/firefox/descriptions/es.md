@@ -13,7 +13,7 @@ Funciona en Firefox para Windows, macOS y Linux, y en **Firefox para Android**.
 **Monedas**
 
 - Más de 160 monedas de destino, con búsqueda por código o nombre
-- 50 monedas detectadas automáticamente en la página
+- 54 monedas detectadas automáticamente en la página
 - Formatos correctos, como el yen sin decimales y el dinar con tres
 
 **Hecho para tiendas reales**
@@ -22,12 +22,13 @@ Funciona en Firefox para Windows, macOS y Linux, y en **Firefox para Android**.
 - Detecta los precios que las tiendas modernas cargan más tarde
 - Convierte automáticamente en las tiendas que elijas, y solo en ellas
 - Deshacer deja la página exactamente como estaba
+- Se puede desactivar en los sitios donde no lo quieras
 - Atajo de teclado en el ordenador: Ctrl+Mayús+Y (Comando+Mayús+Y en Mac)
 - Interfaz en veintidós idiomas: English, Čeština, Deutsch, Español (España), Español (Latinoamérica), Français, Bahasa Indonesia, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Română, ไทย, Türkçe, Українська, O‘zbekcha, Tiếng Việt, 日本語, 한국어, 简体中文 y 繁體中文
 
 **Por qué Firefox pide acceso a todos los sitios web y menciona el contenido de los sitios**
 
-Un precio puede estar en cualquier tienda, así que Twinprice necesita leer las páginas que abres para detectarlo. Las lee **solo en tu dispositivo**. El contenido de las páginas, los precios y los sitios que visitas nunca salen de tu navegador. Lo único que se envía es un código de moneda de tres letras, como EUR, para obtener el tipo de referencia del día. La única excepción es **Informar de este sitio web**: si una página no se convierte y lo pulsas, solo se envía a twinprice.com el nombre del sitio, como shop.example, para poder corregirlo. Firefox te pide permiso la primera vez. Sin anuncios, sin analíticas, sin rastreo.
+Un precio puede estar en cualquier tienda, así que Twinprice necesita leer las páginas que abres para detectarlo. Las lee **solo en tu dispositivo**. El contenido de las páginas, los precios y los sitios que visitas nunca salen de tu navegador. Lo único que se envía es un código de moneda de tres letras, como EUR, para obtener el tipo de referencia del día. La única excepción es **Informar de este sitio web**: si una página no se convierte y lo pulsas, se envían a twinprice.com el nombre del sitio, como shop.example, el motivo del fallo, tu moneda de destino y tu versión de Twinprice, navegador e idioma, y se publican como una incidencia pública en GitHub para poder corregirlo. Firefox te pide permiso la primera vez. Sin anuncios, sin analíticas, sin rastreo.
 
 **Sobre los tipos de cambio**
 

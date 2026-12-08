@@ -13,7 +13,7 @@ Działa w Firefoksie na Windowsie, macOS i Linuksie oraz w **Firefoksie na Andro
 **Waluty**
 
 - Ponad 160 walut docelowych, z wyszukiwaniem po kodzie lub nazwie
-- 50 walut rozpoznawanych automatycznie na stronie
+- 54 walut rozpoznawanych automatycznie na stronie
 - Poprawny format, np. jen bez groszy i dinar z trzema miejscami po przecinku
 
 **Dla prawdziwych sklepów**
@@ -22,12 +22,13 @@ Działa w Firefoksie na Windowsie, macOS i Linuksie oraz w **Firefoksie na Andro
 - Wychwytuje ceny, które nowoczesne sklepy doładowują później
 - Przelicza automatycznie w sklepach, które wybierzesz, i tylko tam
 - Cofnij przywraca stronę dokładnie do poprzedniego stanu
+- Możesz go wyłączyć na stronach, na których go nie chcesz
 - Skrót klawiszowy na komputerze: Ctrl+Shift+Y (Command+Shift+Y na Macu)
 - Interfejs w dwudziestu dwóch językach: English, Čeština, Deutsch, Español (España), Español (Latinoamérica), Français, Bahasa Indonesia, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Română, ไทย, Türkçe, Українська, O‘zbekcha, Tiếng Việt, 日本語, 한국어, 简体中文 i 繁體中文
 
 **Dlaczego Firefox prosi o dostęp do wszystkich stron i wymienia zawartość stron**
 
-Cena może być w każdym sklepie, więc Twinprice musi czytać otwierane strony, żeby ją zauważyć. Czyta je **wyłącznie na Twoim urządzeniu**. Treść stron, ceny i odwiedzane adresy nigdy nie opuszczają przeglądarki. Jedyne, co jest wysyłane, to trzyliterowy kod waluty, np. EUR, aby pobrać dzisiejszy kurs referencyjny. Jedynym wyjątkiem jest **Zgłoś tę witrynę**: gdy strona się nie przelicza i go naciśniesz, do twinprice.com trafia tylko nazwa witryny, np. shop.example, aby można było naprawić problem. Za pierwszym razem Firefox zapyta Cię o zgodę. Bez reklam, bez analityki, bez śledzenia.
+Cena może być w każdym sklepie, więc Twinprice musi czytać otwierane strony, żeby ją zauważyć. Czyta je **wyłącznie na Twoim urządzeniu**. Treść stron, ceny i odwiedzane adresy nigdy nie opuszczają przeglądarki. Jedyne, co jest wysyłane, to trzyliterowy kod waluty, np. EUR, aby pobrać dzisiejszy kurs referencyjny. Jedynym wyjątkiem jest **Zgłoś tę witrynę**: gdy strona się nie przelicza i go naciśniesz, do twinprice.com trafiają nazwa witryny, np. shop.example, przyczyna błędu, Twoja waluta docelowa oraz wersja Twinprice, przeglądarka i język, a zgłoszenie jest publikowane jako publiczny wpis na GitHubie, aby można było naprawić problem. Za pierwszym razem Firefox zapyta Cię o zgodę. Bez reklam, bez analityki, bez śledzenia.
 
 **O kursach**
 

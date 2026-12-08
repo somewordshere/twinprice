@@ -13,7 +13,7 @@ Windows, macOS ve Linux'ta Firefox'ta ve **Android için Firefox**'ta çalışı
 **Para birimleri**
 
 - Çevirebileceğin 160'tan fazla para birimi; koda veya ada göre aranabilir
-- Sayfadan otomatik algılanan 50 para birimi
+- Sayfadan otomatik algılanan 54 para birimi
 - Doğru biçimler: ondalıksız yen, üç ondalıklı dinar gibi
 
 **Gerçek mağazalar için yapıldı**
@@ -22,12 +22,13 @@ Windows, macOS ve Linux'ta Firefox'ta ve **Android için Firefox**'ta çalışı
 - Modern mağaza sayfalarında sonradan yüklenen fiyatları da yakalar
 - Yalnızca seçtiğin mağazalarda otomatik çevirir
 - Geri al, sayfayı tam olarak eski haline getirir
+- İstemediğin sitelerde kapatabilirsin
 - Bilgisayarda klavye kısayolu: Ctrl+Shift+Y (Mac'te Command+Shift+Y)
 - Yirmi iki dilde arayüz: English, Čeština, Deutsch, Español (España), Español (Latinoamérica), Français, Bahasa Indonesia, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Română, ไทย, Türkçe, Українська, O‘zbekcha, Tiếng Việt, 日本語, 한국어, 简体中文 ve 繁體中文
 
 **Firefox neden tüm web sitelerine erişim istiyor ve web sitesi içeriğini belirtiyor**
 
-Bir fiyat herhangi bir mağazada olabilir; bu yüzden Twinprice bir fiyatı fark edebilmek için açtığın sayfaları okumak zorunda. Sayfaları **yalnızca senin cihazında** okur. Sayfa içeriği, fiyatlar ve ziyaret ettiğin siteler tarayıcından asla çıkmaz. Başka bir yere gönderilen tek şey, o günün referans kurunu almak için EUR gibi üç harfli bir para birimi kodudur. Tek istisna **Bu web sitesini bildir** düğmesidir: Bir sayfa çevrilemediğinde ona basarsan, düzeltilebilmesi için yalnızca sitenin adı (ör. shop.example) twinprice.com'a gönderilir. Firefox ilk seferde senden izin ister. Reklam yok, analiz yok, izleme yok.
+Bir fiyat herhangi bir mağazada olabilir; bu yüzden Twinprice bir fiyatı fark edebilmek için açtığın sayfaları okumak zorunda. Sayfaları **yalnızca senin cihazında** okur. Sayfa içeriği, fiyatlar ve ziyaret ettiğin siteler tarayıcından asla çıkmaz. Başka bir yere gönderilen tek şey, o günün referans kurunu almak için EUR gibi üç harfli bir para birimi kodudur. Tek istisna **Bu web sitesini bildir** düğmesidir: Bir sayfa çevrilemediğinde ona basarsan, sitenin adı (ör. shop.example), hatanın nedeni, hedef para birimin ile Twinprice sürümün, tarayıcın ve dilin twinprice.com'a gönderilir ve düzeltilebilmesi için GitHub'da herkese açık bir kayıt olarak yayımlanır. Firefox ilk seferde senden izin ister. Reklam yok, analiz yok, izleme yok.
 
 **Kurlar hakkında**
 

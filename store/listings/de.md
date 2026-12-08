@@ -10,7 +10,7 @@ Sieh sofort, was ein ausländischer Preis in deiner eigenen Währung kostet, dir
 Öffne einen Shop in einer anderen Währung: Twinprice findet die Preise, bietet die Umrechnung an und zeigt dir vorher den Kurs. Jeder umgerechnete Betrag erscheint neben dem Original, damit du immer siehst, was der Shop tatsächlich verlangt.
 
 WARUM ES ZUGRIFF AUF DATEN AUF ALLEN WEBSITES BRAUCHT
-Ein Preis kann in jedem Shop stehen, deshalb muss Twinprice die Seiten ansehen, die du öffnest. Das passiert nur auf deinem Gerät. Seiteninhalte, Preise und besuchte Adressen verlassen deinen Browser nie. Gesendet wird nur ein dreistelliger Währungscode wie EUR, um den Referenzkurs des Tages abzurufen. Einzige Ausnahme ist „Diese Website melden“: Wenn eine Seite nicht umgerechnet wird und du darauf drückst, wird nur der Name der Website, etwa shop.example, an twinprice.com gesendet, damit sie verbessert werden kann. Keine Werbung, keine Analyse, kein Tracking. Der Code ist quelloffen (MIT-Lizenz): github.com/somewordshere/twinprice
+Ein Preis kann in jedem Shop stehen, deshalb muss Twinprice die Seiten ansehen, die du öffnest. Das passiert nur auf deinem Gerät. Seiteninhalte, Preise und besuchte Adressen verlassen deinen Browser nie. Gesendet wird nur ein dreistelliger Währungscode wie EUR, um den Referenzkurs des Tages abzurufen. Einzige Ausnahme ist „Diese Website melden“: Wenn eine Seite nicht umgerechnet wird und du darauf drückst, werden der Name der Website, etwa shop.example, der Grund des Fehlers, deine Zielwährung sowie Twinprice-Version, Browser und Sprache an twinprice.com gesendet und als öffentliches GitHub-Issue veröffentlicht, damit sie verbessert werden kann. Keine Werbung, keine Analyse, kein Tracking. Der Code ist quelloffen (MIT-Lizenz): github.com/somewordshere/twinprice
 
 WAS DU UMRECHNEN KANNST
 - Alle Preise einer Seite mit einem Klick
@@ -19,7 +19,7 @@ WAS DU UMRECHNEN KANNST
 
 WÄHRUNGEN
 - Über 160 Zielwährungen, durchsuchbar nach Code oder Name
-- 50 Währungen werden auf der Seite automatisch erkannt
+- 54 Währungen werden auf der Seite automatisch erkannt
 - Richtige Formate, z. B. Yen ohne Nachkommastellen und Dinar mit drei
 
 GEMACHT FÜR ECHTE SHOPS
@@ -27,6 +27,7 @@ GEMACHT FÜR ECHTE SHOPS
 - Erkennt Preise, die erst später nachgeladen werden
 - Markiere deine Lieblingsshops, dann wird dort automatisch umgerechnet
 - Mit einem Klick stellst du die Seite exakt wieder her
+- Lässt sich auf Websites abschalten, auf denen du es nicht brauchst
 - Tastenkürzel: Strg+Umschalt+Y (Befehl+Umschalt+Y auf dem Mac)
 
 ZU DEN KURSEN

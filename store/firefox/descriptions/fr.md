@@ -13,7 +13,7 @@ Fonctionne dans Firefox sous Windows, macOS et Linux, ainsi que dans **Firefox p
 **Devises**
 
 - Plus de 160 devises de destination, avec recherche par code ou par nom
-- 50 devises détectées automatiquement sur la page
+- 54 devises détectées automatiquement sur la page
 - Formats corrects, comme le yen sans décimales et le dinar avec trois
 
 **Pensé pour de vraies boutiques**
@@ -22,12 +22,13 @@ Fonctionne dans Firefox sous Windows, macOS et Linux, ainsi que dans **Firefox p
 - Repère les prix que les boutiques modernes chargent plus tard
 - Convertit automatiquement sur les boutiques que vous choisissez, et seulement là
 - Annuler remet la page exactement dans son état d'origine
+- Se désactive sur les sites où vous n'en voulez pas
 - Raccourci clavier sur ordinateur : Ctrl+Maj+Y (Commande+Maj+Y sur Mac)
 - Interface en vingt-deux langues : English, Čeština, Deutsch, Español (España), Español (Latinoamérica), Français, Bahasa Indonesia, Italiano, Bahasa Melayu, Nederlands, Polski, Português (Brasil), Română, ไทย, Türkçe, Українська, O‘zbekcha, Tiếng Việt, 日本語, 한국어, 简体中文 et 繁體中文
 
 **Pourquoi Firefox demande l'accès à tous les sites et mentionne le contenu des sites web**
 
-Un prix peut se trouver sur n'importe quelle boutique, donc Twinprice doit lire les pages que vous ouvrez pour le repérer. Il ne les lit **que sur votre appareil**. Le contenu des pages, les prix et les sites visités ne quittent jamais votre navigateur. La seule chose envoyée est un code de devise à trois lettres, comme EUR, pour obtenir le taux de référence du jour. Seule exception : **Signaler ce site**. Si une page ne se convertit pas et que vous appuyez dessus, seul le nom du site, par exemple shop.example, est envoyé à twinprice.com pour qu'il puisse être corrigé. Firefox vous demande l'autorisation la première fois. Pas de publicité, pas d'analyse, pas de pistage.
+Un prix peut se trouver sur n'importe quelle boutique, donc Twinprice doit lire les pages que vous ouvrez pour le repérer. Il ne les lit **que sur votre appareil**. Le contenu des pages, les prix et les sites visités ne quittent jamais votre navigateur. La seule chose envoyée est un code de devise à trois lettres, comme EUR, pour obtenir le taux de référence du jour. Seule exception : **Signaler ce site**. Si une page ne se convertit pas et que vous appuyez dessus, le nom du site, par exemple shop.example, est envoyé à twinprice.com et publié dans un ticket GitHub public pour qu'il puisse être corrigé, avec la raison de l'échec, votre devise cible ainsi que votre version de Twinprice, votre navigateur et votre langue. Firefox vous demande l'autorisation la première fois. Pas de publicité, pas d'analyse, pas de pistage.
 
 **À propos des taux**
 
