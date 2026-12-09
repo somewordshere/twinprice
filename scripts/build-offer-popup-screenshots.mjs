@@ -1,5 +1,5 @@
-// Builds Chrome Web Store screenshots 02 (the on-page offer) and 04 (the
-// popup) at 1280x800, sized so their subject still reads when the store shows
+// Builds Chrome Web Store screenshots 02 (the on-page offer), 04 (the popup)
+// and 05 (one highlighted price) at 1280x800, sized so their subject still reads when the store shows
 // them at 640x400. Companion to scripts/build-first-screenshot.mjs: same tile
 // background, type sizes and grayscale text rendering.
 //
@@ -82,6 +82,28 @@ const POPUP = {
   body: "The current reference rate, its date and the last seven days. Page content stays in your browser. To fetch rates, only a currency code is sent."
 };
 
+// 05: the same two-product shop as 02, at the same 2x, with the second price
+// selected and converted, so its bubble has room on both sides. The other price stays as the shop shows it, which is
+// the point: only what you select changes. Extra room under the prices holds
+// the conversion bubble.
+const HIGHLIGHT = {
+  file: "05-highlight-price.png",
+  scale: 2,
+  shopWidth: 580,
+  kicker: "One price at a time",
+  headline: "Highlight a price to convert it",
+  body: "Select a price to see it in your currency. Nothing else on the page changes.",
+  style: [
+    ".grid > .card:nth-child(n+3), .meta, h1, .sub { display: none; }",
+    "header { padding: 16px 26px; }",
+    "main { padding: 22px 26px 26px; }",
+    ".grid { grid-template-columns: repeat(2, 1fr); gap: 22px; }",
+    ".thumb { width: 100%; height: 72px; }",
+    ".name { font-size: 15px; }",
+    ".price { font-size: 22px; white-space: nowrap; }"
+  ].join(" ")
+};
+
 async function withExtension(scale, run) {
   const context = await chromium.launchPersistentContext("", {
     channel: "chromium",
@@ -141,6 +163,41 @@ async function captureOffer() {
   });
 }
 
+async function captureHighlight() {
+  return withExtension(HIGHLIGHT.scale, async (context, worker) => {
+    await seedExtension(worker, { provider: PROVIDER, settings: { ...SETTINGS, showPagePrompt: false } });
+    const shop = await openShop(context, { width: HIGHLIGHT.shopWidth, height: 600 }, HIGHLIGHT.style);
+    await runPageCommand(worker, "CONTENT_READY", SHOP_URL);
+
+    // Drag across the second price, as a shopper would, then accept the offer
+    // to convert it. The finished bubble hides itself after a few seconds, so
+    // the shot is taken as soon as it shows the result.
+    const price = await shop.locator("#p2").boundingBox();
+    await shop.mouse.move(price.x + 1, price.y + price.height / 2);
+    await shop.mouse.down();
+    await shop.mouse.move(price.x + price.width - 1, price.y + price.height / 2, { steps: 12 });
+    await shop.mouse.up();
+    const bubble = shop.locator(".ccp-selection-popup");
+    await bubble.waitFor();
+    await bubble.click();
+    await shop.locator('.ccp-selection-popup[data-state="success"]').waitFor();
+    await shop.waitForTimeout(300);
+    const facts = await shop.evaluate(() => {
+      const popup = document.querySelector(".ccp-selection-popup");
+      const main = document.querySelector("main").getBoundingClientRect();
+      return {
+        text: popup.textContent.trim(),
+        bottom: Math.ceil(Math.max(main.bottom, popup.getBoundingClientRect().bottom + 24))
+      };
+    });
+    if (!facts.text.includes("€")) {
+      throw new Error(`selection bubble shows "${facts.text}", not a converted price`);
+    }
+    const png = await shop.screenshot({ clip: { x: 0, y: 0, width: HIGHLIGHT.shopWidth, height: facts.bottom } });
+    return { png, height: facts.bottom, text: facts.text };
+  });
+}
+
 async function capturePopup() {
   return withExtension(POPUP.scale, async (context, worker) => {
     await seedExtension(worker, { provider: PROVIDER, settings: { ...SETTINGS, showPagePrompt: false } });
@@ -189,11 +246,11 @@ const BASE_STYLE = `
     box-shadow: 0 40px 80px -24px rgba(6, 12, 32, .65), 0 6px 18px rgba(6, 12, 32, .3);
   }`;
 
-// The same top layout as the first image: copy above, the shop below it at
-// full width.
-function offerMarkup(shot) {
-  const shotWidth = OFFER.shopWidth * OFFER.scale;
-  const shotHeight = shot.height * OFFER.scale;
+// The same top layout as the first image, for 02 and 05: copy above, the shop
+// below it at full width.
+function topMarkup(tile, shot) {
+  const shotWidth = tile.shopWidth * tile.scale;
+  const shotHeight = shot.height * tile.scale;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>${BASE_STYLE}
   body { display: flex; flex-direction: column; justify-content: center; gap: 34px; padding: 0 60px; }
   .copy { display: grid; grid-template-columns: 700px 1fr; align-items: end; }
@@ -203,10 +260,10 @@ function offerMarkup(shot) {
 </style></head><body>
 <div class="copy">
   <div class="lead">
-    <div class="kicker">${escapeHtml(OFFER.kicker)}</div>
-    <h1>${escapeHtml(OFFER.headline)}</h1>
+    <div class="kicker">${escapeHtml(tile.kicker)}</div>
+    <h1>${escapeHtml(tile.headline)}</h1>
   </div>
-  <p>${escapeHtml(OFFER.body)}</p>
+  <p>${escapeHtml(tile.body)}</p>
 </div>
 <img class="shot" src="data:image/png;base64,${shot.png.toString("base64")}" alt="">
 </body></html>`;
@@ -255,12 +312,14 @@ async function renderTile(browser, markup, file) {
 }
 
 const offer = await captureOffer();
+const highlight = await captureHighlight();
 const popup = await capturePopup();
-console.log(`rate date ${RATE_DATE}; offer body text ${offer.messagePx}px on the tile`);
+console.log(`rate date ${RATE_DATE}; offer body text ${offer.messagePx}px on the tile; selection shows "${highlight.text}"`);
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ args: TEXT_ARGS });
 try {
-  await renderTile(browser, offerMarkup(offer), OFFER.file);
+  await renderTile(browser, topMarkup(OFFER, offer), OFFER.file);
+  await renderTile(browser, topMarkup(HIGHLIGHT, highlight), HIGHLIGHT.file);
   await renderTile(browser, popupMarkup(popup), POPUP.file);
 } finally {
   await browser.close();
