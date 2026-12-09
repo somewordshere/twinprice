@@ -30,7 +30,9 @@ const SHOP_HTML = readFileSync(join(ROOT, "tests/fixtures/capture-shop.html"), "
 
 const WIDTH = 1280;
 const HEIGHT = 800;
-const SHOP_WIDTH = 810;
+// The same two-product shop at the same 2x as screenshots 02 and 05, so the
+// shop doesn't change size from one image to the next.
+const SHOP_WIDTH = 580;
 const SCALE = 2;
 // How wide the shop appears in the tile. The prices are the point, so the shop
 // gets nearly the full width instead of sharing it with a text column.
@@ -50,16 +52,16 @@ const COPY = {
 // background; grayscale anti-aliasing keeps the edges clean.
 const TEXT_ARGS = ["--disable-lcd-text"];
 
-// Three products, short pictures, large prices, and room under the prices for
-// the labels the tile adds.
+// Two products, as in 02 and 05, with room under the prices for the labels the
+// tile adds.
 const SHOP_STYLE = [
-  ".grid > .card:nth-child(n+4), .meta, h1, .sub { display: none; }",
-  "header { padding: 16px 30px; }",
-  "main { padding: 26px 30px 64px; }",
-  ".grid { grid-template-columns: repeat(3, 1fr); gap: 24px; }",
-  ".thumb { width: 100%; height: 112px; }",
+  ".grid > .card:nth-child(n+3), .meta, h1, .sub { display: none; }",
+  "header { padding: 16px 26px; }",
+  "main { padding: 22px 26px 48px; }",
+  ".grid { grid-template-columns: repeat(2, 1fr); gap: 22px; }",
+  ".thumb { width: 100%; height: 72px; }",
   ".name { font-size: 15px; }",
-  ".price { font-size: 26px; white-space: nowrap; }"
+  ".price { font-size: 22px; white-space: nowrap; }"
 ].join(" ");
 
 async function captureShop() {
@@ -94,7 +96,7 @@ async function captureShop() {
     await shop.waitForTimeout(700);
 
     const conversions = await shop.locator(".ccp-conversion").count();
-    if (conversions !== 3) throw new Error(`expected 3 converted prices, found ${conversions}`);
+    if (conversions !== 2) throw new Error(`expected 2 converted prices, found ${conversions}`);
 
     // Where the first original price and its conversion sit, for the labels.
     const marks = await shop.evaluate(() => {
@@ -113,7 +115,6 @@ async function captureShop() {
       return {
         original: box(original),
         converted: box(badge),
-        thirdColumn: document.querySelector(".grid > .card:nth-child(3)").getBoundingClientRect().left,
         bottom: Math.ceil(document.querySelector("main").getBoundingClientRect().bottom)
       };
     });
@@ -134,9 +135,9 @@ function tileMarkup(shot, marks) {
   // A label sits under each amount, joined to it by a short line. Both hang
   // from the lower of the two amounts, so they line up.
   const top = Math.max(marks.original.y + marks.original.height, marks.converted.y + marks.converted.height) * k;
-  // The body text starts where the third product does, so the top half lines
-  // up with the shop below it.
-  const headlineColumn = Math.round(marks.thirdColumn * k);
+  // The headline column has the same width as in 02 and 05, so the body text
+  // starts at the same place in every image with this layout.
+  const headlineColumn = 700;
   // The tick drops from the middle of the amount. The shop's label starts at
   // the amount's left edge and the shopper's ends at the pill's right edge, so
   // the two captions keep a clear gap between them instead of reading as one.
