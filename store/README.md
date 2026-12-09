@@ -34,6 +34,11 @@ npm run build:promo                 # chrome/promo tile
 npm run build:video                 # video/twinprice-demo.mp4 (needs ffmpeg)
 ```
 
+`chrome/screenshots/en-next/01-beside-original.png` is a candidate first
+screenshot, not uploaded yet. It leads with converted prices and labels the
+shop's amount and the shopper's. Rebuild it with
+`npm run prepare:chrome && node scripts/build-first-screenshot.mjs`.
+
 The current `chrome/screenshots/en/01–05` set was not produced by
 `scripts/build-store-screenshots.mjs`, which still writes the earlier
 `01-converted` … `04-select-price` layout. Update that script before relying on
