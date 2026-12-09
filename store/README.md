@@ -39,6 +39,16 @@ screenshot, not uploaded yet. It leads with converted prices and labels the
 shop's amount and the shopper's. Rebuild it with
 `npm run prepare:chrome && node scripts/build-first-screenshot.mjs`.
 
+`en-next/02-convert-offer.png` and `en-next/04-popup.png` replace `en/02` and
+`en/04`, which can't be read at the store's 640x400. 02 shows the page offer at
+2x and 04 shows the popup at 1.4x, cut below the custom-amount converter. 04's
+privacy line now says that page content stays in the browser and only a
+currency code is sent to fetch rates. Both show the most recent working day as
+the rate date, so rebuild them before each upload with
+`npm run prepare:chrome && node scripts/build-offer-popup-screenshots.mjs`.
+The planned upload order is `en-next/01`, `02`, `en/05-highlight-price.png`,
+then `04`. `en/01` and `en/03` are dropped.
+
 The current `chrome/screenshots/en/01–05` set was not produced by
 `scripts/build-store-screenshots.mjs`, which still writes the earlier
 `01-converted` … `04-select-price` layout. Update that script before relying on

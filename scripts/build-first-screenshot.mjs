@@ -159,7 +159,6 @@ function tileMarkup(shot, marks) {
   }
   .copy { display: grid; grid-template-columns: ${headlineColumn}px 1fr; align-items: end; }
   .kicker {
-    grid-column: 1 / -1;
     font-size: 17px; font-weight: 600; letter-spacing: .12em;
     text-transform: uppercase; color: #a9bef5; margin-bottom: 12px;
   }
@@ -185,8 +184,10 @@ function tileMarkup(shot, marks) {
   .label.yours { color: #166534; }
 </style></head><body>
 <div class="copy">
-  <div class="kicker">${escapeHtml(COPY.kicker)}</div>
-  <h1>${escapeHtml(COPY.headline)}</h1>
+  <div class="lead">
+    <div class="kicker">${escapeHtml(COPY.kicker)}</div>
+    <h1>${escapeHtml(COPY.headline)}</h1>
+  </div>
   <p>${escapeHtml(COPY.body)}</p>
 </div>
 <div class="stage">
