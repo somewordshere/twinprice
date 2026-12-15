@@ -1,5 +1,5 @@
-// Builds Chrome Web Store screenshots 02 (the on-page offer), 04 (the popup)
-// and 05 (one highlighted price) at 1280x800, sized so their subject still reads when the store shows
+// Builds Chrome Web Store screenshots 02 (the on-page offer), 03 (one
+// highlighted price) and 04 (the popup) at 1280x800, sized so their subject still reads when the store shows
 // them at 640x400. Companion to scripts/build-first-screenshot.mjs: same tile
 // background, type sizes and grayscale text rendering.
 //
@@ -54,15 +54,11 @@ const OFFER = {
   file: "02-convert-offer.png",
   scale: 2,
   shopWidth: 580,
-  kicker: "Works where you shop",
   headline: "One click converts the page",
-  body: "When Twinprice finds prices, it offers to show them in your currency and tells you the rate first. Undo puts the page back.",
   style: [
-    ".grid > .card:nth-child(n+3), .meta, h1, .sub { display: none; }",
+    // The shop keeps only its name in the header: the menu links were noise.
+    ".grid > .card:nth-child(n+3), .meta, h1, .sub, nav { display: none; }",
     "header { padding: 16px 26px; }",
-    // The offer covers the nav from "Textiles" on; hide those links rather
-    // than leave half a word showing at the offer's edge.
-    "nav span:nth-child(n+2) { visibility: hidden; }",
     "main { padding: 22px 26px 26px; }",
     ".grid { grid-template-columns: repeat(2, 1fr); gap: 22px; }",
     ".thumb { width: 100%; height: 92px; }",
@@ -77,24 +73,20 @@ const OFFER = {
 const POPUP = {
   file: "04-popup.png",
   scale: 1.4,
-  kicker: "Rate first",
-  headline: "See the rate before you convert",
-  body: "The current reference rate, its date and the last seven days. Page content stays in your browser. To fetch rates, only a currency code is sent."
+  headline: "See the rate before you convert"
 };
 
-// 05: the same two-product shop as 02, at the same 2x, with the second price
-// selected and converted, so its bubble has room on both sides. The other price stays as the shop shows it, which is
-// the point: only what you select changes. Extra room under the prices holds
-// the conversion bubble.
+// 03: the same two-product shop as 02, at the same 2x, with the second price
+// selected and converted, so its bubble has room on both sides. The other
+// price stays as the shop shows it, which is the point: only what you select
+// changes. Extra room under the prices holds the conversion bubble.
 const HIGHLIGHT = {
-  file: "05-highlight-price.png",
+  file: "03-highlight-price.png",
   scale: 2,
   shopWidth: 580,
-  kicker: "One price at a time",
   headline: "Highlight a price to convert it",
-  body: "Select a price to see it in your currency. Nothing else on the page changes.",
   style: [
-    ".grid > .card:nth-child(n+3), .meta, h1, .sub { display: none; }",
+    ".grid > .card:nth-child(n+3), .meta, h1, .sub, nav { display: none; }",
     "header { padding: 16px 26px; }",
     "main { padding: 22px 26px 26px; }",
     ".grid { grid-template-columns: repeat(2, 1fr); gap: 22px; }",
@@ -235,55 +227,39 @@ const BASE_STYLE = `
     color: #fff;
     font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   }
-  .kicker {
-    font-size: 17px; font-weight: 600; letter-spacing: .12em;
-    text-transform: uppercase; color: #a9bef5; margin-bottom: 12px;
-  }
-  h1 { font-size: 48px; line-height: 1.05; letter-spacing: -.025em; font-weight: 700; }
-  p { font-size: 20px; line-height: 1.45; color: #d5e0fb; text-wrap: pretty; }
+  /* One headline and the product: no kicker or paragraph competing with it. */
+  h1 { font-size: 56px; line-height: 1.05; letter-spacing: -.025em; font-weight: 700; }
   .shot {
     display: block; border-radius: 12px;
     box-shadow: 0 40px 80px -24px rgba(6, 12, 32, .65), 0 6px 18px rgba(6, 12, 32, .3);
   }`;
 
-// The same top layout as the first image, for 02 and 05: copy above, the shop
-// below it at full width.
+// The same top layout as the first image, for 02 and 03: the headline above,
+// the shop below it at full width.
 function topMarkup(tile, shot) {
   const shotWidth = tile.shopWidth * tile.scale;
   const shotHeight = shot.height * tile.scale;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>${BASE_STYLE}
   body { display: flex; flex-direction: column; justify-content: center; gap: 34px; padding: 0 60px; }
-  .copy { display: grid; grid-template-columns: 700px 1fr; align-items: end; }
   h1 { white-space: nowrap; }
-  p { padding-bottom: 3px; }
   .shot { width: ${shotWidth}px; height: ${shotHeight}px; }
 </style></head><body>
-<div class="copy">
-  <div class="lead">
-    <div class="kicker">${escapeHtml(tile.kicker)}</div>
-    <h1>${escapeHtml(tile.headline)}</h1>
-  </div>
-  <p>${escapeHtml(tile.body)}</p>
-</div>
+<h1>${escapeHtml(tile.headline)}</h1>
 <img class="shot" src="data:image/png;base64,${shot.png.toString("base64")}" alt="">
 </body></html>`;
 }
 
-// Copy on the left, the popup on the right: the popup is too tall for the top
+// The headline on the left, the popup on the right: the popup is too tall for the top
 // layout at this size.
 function popupMarkup(shot) {
   const shotWidth = Math.round(shot.width * POPUP.scale);
   const shotHeight = Math.round(shot.height * POPUP.scale);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>${BASE_STYLE}
-  body { display: grid; grid-template-columns: 1fr ${shotWidth}px; align-items: center; gap: 70px; padding: 0 92px 0 60px; }
-  h1 { text-wrap: balance; margin-bottom: 22px; }
+  body { display: grid; grid-template-columns: 1fr ${shotWidth}px; align-items: center; gap: 70px; padding: 0 60px; }
+  h1 { text-wrap: balance; }
   .shot { width: ${shotWidth}px; height: ${shotHeight}px; }
 </style></head><body>
-<div class="copy">
-  <div class="kicker">${escapeHtml(POPUP.kicker)}</div>
-  <h1>${escapeHtml(POPUP.headline)}</h1>
-  <p>${escapeHtml(POPUP.body)}</p>
-</div>
+<h1>${escapeHtml(POPUP.headline)}</h1>
 <img class="shot" src="data:image/png;base64,${shot.png.toString("base64")}" alt="">
 </body></html>`;
 }
@@ -295,7 +271,7 @@ async function renderTile(browser, markup, file) {
   const fit = await page.evaluate(() => {
     const rect = (node) => node.getBoundingClientRect();
     const shot = rect(document.querySelector(".shot"));
-    const copy = rect(document.querySelector(".copy"));
+    const copy = rect(document.querySelector("h1"));
     return {
       top: Math.round(Math.min(shot.top, copy.top)),
       bottom: Math.round(Math.max(shot.bottom, copy.bottom)),

@@ -34,21 +34,21 @@ npm run build:promo                 # chrome/promo tile
 npm run build:video                 # video/twinprice-demo.mp4 (needs ffmpeg)
 ```
 
-`chrome/screenshots/en-next/01-beside-original.png` is a candidate first
-screenshot, not uploaded yet. It leads with converted prices and labels the
-shop's amount and the shopper's. Rebuild it with
-`npm run prepare:chrome && node scripts/build-first-screenshot.mjs`.
+`chrome/screenshots/en-next/` holds the next screenshot set, not uploaded yet,
+numbered in upload order. Each image is one headline and the product, with no
+kicker or paragraph, so it reads at the store's 640x400:
 
-`en-next/02-convert-offer.png`, `en-next/05-highlight-price.png` and
-`en-next/04-popup.png` replace `en/02`, `en/05` and `en/04`, which can't be read
-at the store's 640x400. 02 shows the page offer at 2x, 05 the same shop at 2x
-with one price selected and converted, and 04 the popup at 1.4x, cut below the
-custom-amount converter. 04's privacy line says that page content stays in the
-browser and only a currency code is sent to fetch rates. 02 and 04 show the
-most recent working day as the rate date, so rebuild all three before each
-upload with `npm run prepare:chrome && node scripts/build-offer-popup-screenshots.mjs`.
-The planned upload order is `en-next/01`, `02`, `05`, then `04`, all from
-`en-next/`. `en/01` and `en/03` are dropped.
+1. `01-beside-original.png`: two products with converted prices, labelled
+   "Shop's price" and "In your currency".
+2. `02-convert-offer.png`: the page offer, at 2x.
+3. `03-highlight-price.png`: the same shop with one price selected and
+   converted.
+4. `04-popup.png`: the popup at 1.4x, cut below the custom-amount converter.
+
+Rebuild 01 with `npm run prepare:chrome && node scripts/build-first-screenshot.mjs`
+and 02–04 with `node scripts/build-offer-popup-screenshots.mjs`. 02 and 04 show
+the most recent working day as the rate date, so rebuild them just before each
+upload. This set replaces all of `en/01–05`.
 
 The current `chrome/screenshots/en/01–05` set was not produced by
 `scripts/build-store-screenshots.mjs`, which still writes the earlier

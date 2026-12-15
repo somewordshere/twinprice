@@ -30,7 +30,7 @@ const SHOP_HTML = readFileSync(join(ROOT, "tests/fixtures/capture-shop.html"), "
 
 const WIDTH = 1280;
 const HEIGHT = 800;
-// The same two-product shop at the same 2x as screenshots 02 and 05, so the
+// The same two-product shop at the same 2x as screenshots 02 and 03, so the
 // shop doesn't change size from one image to the next.
 const SHOP_WIDTH = 580;
 const SCALE = 2;
@@ -39,9 +39,7 @@ const SCALE = 2;
 const SHOT_WIDTH = 1160;
 
 const COPY = {
-  kicker: "Currency converter for shopping",
   headline: "Your price, right beside theirs",
-  body: "Twinprice adds your currency beside each price on the page. The shop’s price stays visible.",
   // "In your currency" rather than "Your price": the amount is a reference
   // conversion, not what the shopper's bank will charge.
   shopLabel: "Shop’s price",
@@ -52,10 +50,11 @@ const COPY = {
 // background; grayscale anti-aliasing keeps the edges clean.
 const TEXT_ARGS = ["--disable-lcd-text"];
 
-// Two products, as in 02 and 05, with room under the prices for the labels the
-// tile adds.
+// Two products, as in 02 and 03, with room under the prices for the labels the
+// tile adds. The shop keeps only its name in the header: the menu links were
+// noise at store size.
 const SHOP_STYLE = [
-  ".grid > .card:nth-child(n+3), .meta, h1, .sub { display: none; }",
+  ".grid > .card:nth-child(n+3), .meta, h1, .sub, nav { display: none; }",
   "header { padding: 16px 26px; }",
   "main { padding: 22px 26px 48px; }",
   ".grid { grid-template-columns: repeat(2, 1fr); gap: 22px; }",
@@ -135,9 +134,6 @@ function tileMarkup(shot, marks) {
   // A label sits under each amount, joined to it by a short line. Both hang
   // from the lower of the two amounts, so they line up.
   const top = Math.max(marks.original.y + marks.original.height, marks.converted.y + marks.converted.height) * k;
-  // The headline column has the same width as in 02 and 05, so the body text
-  // starts at the same place in every image with this layout.
-  const headlineColumn = 700;
   // The tick drops from the middle of the amount. The shop's label starts at
   // the amount's left edge and the shopper's ends at the pill's right edge, so
   // the two captions keep a clear gap between them instead of reading as one.
@@ -158,13 +154,8 @@ function tileMarkup(shot, marks) {
     color: #fff;
     font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   }
-  .copy { display: grid; grid-template-columns: ${headlineColumn}px 1fr; align-items: end; }
-  .kicker {
-    font-size: 17px; font-weight: 600; letter-spacing: .12em;
-    text-transform: uppercase; color: #a9bef5; margin-bottom: 12px;
-  }
-  h1 { font-size: 48px; line-height: 1.05; letter-spacing: -.025em; font-weight: 700; white-space: nowrap; }
-  p { font-size: 20px; line-height: 1.45; color: #d5e0fb; padding-bottom: 3px; text-wrap: balance; }
+  /* One headline and the product: no kicker or paragraph competing with it. */
+  h1 { font-size: 56px; line-height: 1.05; letter-spacing: -.025em; font-weight: 700; white-space: nowrap; }
   .stage { position: relative; width: ${SHOT_WIDTH}px; height: ${shotHeight}px; }
   .stage img {
     width: ${SHOT_WIDTH}px; height: ${shotHeight}px; display: block; border-radius: 12px;
@@ -184,13 +175,7 @@ function tileMarkup(shot, marks) {
   .tick.yours { background: #166534; }
   .label.yours { color: #166534; }
 </style></head><body>
-<div class="copy">
-  <div class="lead">
-    <div class="kicker">${escapeHtml(COPY.kicker)}</div>
-    <h1>${escapeHtml(COPY.headline)}</h1>
-  </div>
-  <p>${escapeHtml(COPY.body)}</p>
-</div>
+<h1>${escapeHtml(COPY.headline)}</h1>
 <div class="stage">
   <img src="data:image/png;base64,${shot.toString("base64")}" alt="">
   ${label(marks.original, COPY.shopLabel, "shop", "start")}
@@ -207,7 +192,7 @@ try {
   await page.waitForTimeout(150);
   const fit = await page.evaluate(() => {
     const stage = document.querySelector(".stage").getBoundingClientRect();
-    const copy = document.querySelector(".copy").getBoundingClientRect();
+    const copy = document.querySelector("h1").getBoundingClientRect();
     const labels = [...document.querySelectorAll(".label")].map((node) => node.getBoundingClientRect().bottom);
     return { top: Math.round(copy.top), bottom: Math.round(stage.bottom), labels: labels.map(Math.round), copyWidth: Math.round(copy.width) };
   });
