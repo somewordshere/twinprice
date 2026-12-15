@@ -75,8 +75,8 @@ const markup = `
     display: flex;
     flex-direction: column;
     gap: 6px;
-    margin-top: 34px;
-    padding: 18px 20px 19px;
+    margin-top: 28px;
+    padding: 21px 20px 22px;
     border-radius: 12px;
     background: #ffffff;
     color: #101725;
@@ -177,11 +177,19 @@ try {
   if (overflow.length) throw new Error(`promo tile overflows: ${overflow.join(", ")}`);
   const png = await page.screenshot();
   // The gaps people see must be even: tile edge to tagline, tagline to card,
-  // card to logo and logo to tile edge all match the 30px side margin. Text is
-  // measured by its ink, not its line box, so line height can't hide a gap.
+  // card to logo and logo to tile edge all match the 30px side margin. The
+  // tagline's top is measured by its ink and its bottom by its baseline, because
+  // the eye reads the line the letters sit on, not the tails of g and p. That
+  // way line height can't hide a gap.
   const boxes = await page.evaluate(() => {
     const rect = (sel) => document.querySelector(sel).getBoundingClientRect();
-    return { card: rect(".card"), mark: rect(".mark"), price: rect(".price"), twin: rect(".twin") };
+    // A zero-height inline block sits on the baseline, so its bottom is the baseline.
+    const probe = document.createElement("span");
+    probe.style.cssText = "display:inline-block;width:0;height:0";
+    document.querySelector(".tag").append(probe);
+    const baseline = probe.getBoundingClientRect().bottom;
+    probe.remove();
+    return { card: rect(".card"), mark: rect(".mark"), price: rect(".price"), twin: rect(".twin"), baseline };
   });
   const inkRows = await page.evaluate(async (src) => {
     const img = new Image();
@@ -205,7 +213,7 @@ try {
   const tagInk = inkRows.filter((y) => y < boxes.card.top);
   const gaps = {
     "top edge to tagline": tagInk[0],
-    "tagline to card": Math.round(boxes.card.top) - (tagInk[tagInk.length - 1] + 1),
+    "tagline to card": Math.round(boxes.card.top - boxes.baseline),
     "card to logo": Math.round(boxes.mark.top - boxes.card.bottom),
     "logo to bottom edge": Math.round(HEIGHT - boxes.mark.bottom),
     "left edge": Math.round(boxes.card.left),
