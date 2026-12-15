@@ -7,12 +7,15 @@
 //
 // The tile shows a product card as it looks on a shop page after conversion: the
 // original price with the "≈" badge right beside it. That pairing is what the
-// extension does and what the name means. The tagline is a single line so it
-// stays readable when the store shows the tile at half size.
+// extension does and what the name means. The tagline is the first store
+// screenshot's headline, on one line so it stays readable when the store shows
+// the tile at half size. The product, price, badge and background match that
+// screenshot so the tile and the screenshots read as one set.
 //
 // The store shows one promo tile in every language (unlike screenshots, it
 // cannot be localized), so the copy is English. Dollars to yen is used because
-// the converted number is obviously different even at thumbnail size.
+// the converted number is obviously different even at thumbnail size. Windows
+// ClearType is switched off so text edges stay grey on the blue background.
 //
 //   node scripts/build-promo-tile.mjs [--out store/chrome/promo]
 
@@ -28,10 +31,12 @@ const HEIGHT = 280;
 // src/icons + scripts/build-icons.mjs
 const BRAND = "#1b3fbf";
 const BRAND_DEEP = "#16327e";
+const BRAND_LIGHT = "#2350d8";
 const GLYPH = "#ffffff";
 // CurrencySettings.DEFAULTS converted-price appearance
 const BADGE_TEXT = "#166534";
 const BADGE_FILL = "#dcfce7";
+const BADGE_EDGE = "#bbf7d0";
 
 const markup = `
 <style>
@@ -44,17 +49,16 @@ const markup = `
     justify-content: space-between;
     padding: 26px 30px 24px;
     box-sizing: border-box;
-    background:
-      radial-gradient(120% 90% at 82% 8%, rgba(255,255,255,.16) 0%, rgba(255,255,255,0) 58%),
-      linear-gradient(160deg, ${BRAND} 0%, ${BRAND_DEEP} 100%);
+    /* The screenshots' gradient: dark at the top left, lighter at the bottom right. */
+    background: linear-gradient(152deg, ${BRAND_DEEP} 0%, ${BRAND} 58%, ${BRAND_LIGHT} 100%);
     font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
     color: ${GLYPH};
     overflow: hidden;
   }
-  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
   .mark { display: block; flex: none; }
   .name {
-    font-size: 25px;
+    font-size: 22px;
     font-weight: 700;
     letter-spacing: -.017em;
     line-height: 1;
@@ -81,8 +85,9 @@ const markup = `
     gap: 10px;
     font-variant-numeric: tabular-nums;
   }
+  /* Both amounts at one size, as in the screenshots: neither is the lesser one. */
   .price {
-    font-size: 42px;
+    font-size: 36px;
     font-weight: 700;
     letter-spacing: -.02em;
     line-height: 1;
@@ -91,7 +96,8 @@ const markup = `
   .twin {
     background: ${BADGE_FILL};
     color: ${BADGE_TEXT};
-    font-size: 35px;
+    box-shadow: inset 0 0 0 1px ${BADGE_EDGE};
+    font-size: 36px;
     font-weight: 700;
     letter-spacing: -.02em;
     line-height: 1;
@@ -101,15 +107,16 @@ const markup = `
   }
   .tag {
     margin: 0;
-    font-size: 20px;
-    font-weight: 650;
+    font-size: 23px;
+    font-weight: 700;
+    letter-spacing: -.015em;
     line-height: 1.2;
     white-space: nowrap;
   }
 </style>
 
 <div class="brand">
-  <svg class="mark" width="44" height="44" viewBox="0 0 48 48" aria-hidden="true">
+  <svg class="mark" width="38" height="38" viewBox="0 0 48 48" aria-hidden="true">
     <defs>
       <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="rgba(255,255,255,.22)"/>
@@ -129,14 +136,14 @@ const markup = `
 </div>
 
 <div class="card">
-  <span class="product">Desk lamp</span>
+  <span class="product">Stoneware carafe</span>
   <div class="prices">
     <span class="price">$68.00</span>
-    <span class="twin">≈ ￥10,200</span>
+    <span class="twin">≈ ¥10,200</span>
   </div>
 </div>
 
-<p class="tag">Every price in your currency.</p>
+<p class="tag">Your price, right beside theirs</p>
 `;
 
 const outDir = (() => {
@@ -146,10 +153,15 @@ const outDir = (() => {
 
 mkdirSync(outDir, { recursive: true });
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ["--disable-lcd-text"] });
 try {
   const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT } });
   await page.setContent(markup);
+  // Nothing may run past the tile's edges or out of its card.
+  const overflow = await page.evaluate(() => [...document.querySelectorAll(".brand, .card, .prices, .tag")]
+    .filter((node) => node.scrollWidth > node.clientWidth + 1 || node.getBoundingClientRect().right > innerWidth - 20)
+    .map((node) => node.className));
+  if (overflow.length) throw new Error(`promo tile overflows: ${overflow.join(", ")}`);
   const png = await page.screenshot();
   const file = resolve(outDir, `small-promo-tile-${WIDTH}x${HEIGHT}.png`);
   writeFileSync(file, png);
