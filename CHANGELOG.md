@@ -19,6 +19,58 @@ GitHub's automatically generated source archives contain the tagged commit's sou
 The tag annotations record this distinction. Other release tags identify source
 whose `package.json` declares the release version.
 
+## 2.8.3 - 2026-12-16
+
+### Chinese shops
+
+On 2026-12-16 the extension was tested on fifteen Chinese shops that price in yuan: Taobao, Tmall, JD.com, Pinduoduo, 1688, Suning, Vipshop, Dangdang, Xianyu, Xiaomi Mall, Huawei Vmall, NetEase Yanxuan, Dewu, Gome and SMZDM. With 2.8.2 only four offered to convert (Taobao, Tmall, Gome, SMZDM). The others print "¥", which is also the yen sign, and named the yuan in no way the detector understood.
+
+- `src/content/detector.js`: `lang="zh-Hans"` now counts as a yuan language signal (Huawei Vmall, Pinduoduo). A bare `zh` does not, because it says nothing about the script.
+- New "Simplified Chinese text" signal (15 points for CNY): the page's text uses at least five characters written only in Simplified Chinese, at least three times as many as their Traditional forms, and almost no Japanese kana. NetEase Yanxuan, Dangdang and 1688 set no `lang` at all. Traditional-Chinese pages (Taiwan, Hong Kong) and Japanese pages get no signal.
+- `SITE_CURRENCIES` lists 1688, Dangdang, Dewu, Goofish (Xianyu), JD, Pinduoduo/Yangkeduo, SMZDM, Suning, Taobao, Tmall, Vipshop, Vmall and you.163.com (NetEase Yanxuan) as yuan sites, subdomains included (`item.jd.com`, `s.taobao.com`). 1688 serves foreign visitors an English page, so neither language nor text names the yuan there. eBay and Alquiler Argentina still match their exact host only.
+- `src/shared/currencies.js`: 元 is a shared, context-required yuan marker, like "TL" for the lira: "9.9元" converts on a page already read as yuan. Taiwanese shops write 元 for NT dollars, so it never identifies a page on its own. `src/content/converter.js` now includes shared symbols in its quick marker pre-filter, which had skipped "9.9元包邮" before the matcher saw it.
+- Amounts may touch Chinese, Japanese or Korean letters: "现价¥4299", "¥99起" and "立减5元" convert. Latin letters still make a number part of a word ("iPhone15元" does not convert), and "¥1.5万" is never read as ¥1.5.
+- An element whose id or class names a quantity or cart counter (`qty`, `cart…num`, `cart…count`) is not a bare price. Suning's `<b id="showTotalQty" class="total-num J_cart_total_num">0</b>` converted to "≈ 0,00 €" once the page was read with high confidence.
+- `src/content/converter.js`: if the first look finds no prices while the page is still loading, the whole page is looked at once more on `load`. Suning's homepage prices are in the HTML but have no size until a stylesheet loads, which changes no node, so the mutation observer never showed them again and the prompt never appeared.
+
+### Live-site runner
+
+- `scripts/run-live-sites.js` waits up to `CCP_LIVE_PROMPT_WAIT_MS` (15 s) for the page control and presses it as soon as it appears. It used to sleep 4 s and look once. The control hides itself 6 s after it appears, and Chinese shops render prices late, so the fixed sleep reported a missing control on 15 of 19 Chinese URLs. `CCP_LIVE_SETTLE_MS` is gone.
+- When the control is missing or converts the wrong currency, the runner now sets the expected source for the page's final origin (shops redirect: jd.com goes to global.jd.com) and runs the popup's Convert command. A new class, `pass_manual_no_prompt`, records sites where that works but the control never appeared. `prompt_missing` now means neither worked.
+- Blocked pages are reported as `site_blocked`: HTTP 405, a redirect to a login or `risk_handler` page (JD search), "request has been blocked" (Dangdang search), 非法访问 (Xianyu) and 欢迎登录 login pages.
+- `tests/live-sites.json`: 19 Chinese URLs. Pinduoduo now points to mobile.yangkeduo.com (pinduoduo.com is the company site); added 1688, Vipshop, Dangdang, Xianyu, Xiaomi Mall, Huawei Vmall, NetEase Yanxuan, Dewu, Gome, SMZDM, and search or list pages for Taobao, JD, Suning and Dangdang.
+
+Live sweep (`node scripts/run-live-sites.js --currency=CNY`, headless Chromium, 2026-12-16), 2.8.2 against 2.8.3, both with the new runner:
+
+| Site | 2.8.2 | 2.8.3 |
+| --- | --- | --- |
+| Taobao | pass_auto | pass_auto (28 prices) |
+| Tmall | pass_auto | pass_auto (31) |
+| Pinduoduo (mobile.yangkeduo.com) | prompt_missing | pass_auto (2) |
+| 1688 | conversion_failed: converted as PLN; the page showed złoty to the test browser in that run | pass_auto (12, from CNY) |
+| Suning | pass_manual_no_prompt | pass_auto (9) |
+| Suning list | prompt_missing | pass_auto (10) |
+| Dangdang | prompt_missing | pass_auto (1) |
+| Huawei Vmall | prompt_missing | pass_auto (7) |
+| NetEase Yanxuan | prompt_missing | pass_auto (47) |
+| Gome | pass_auto | pass_auto (15) |
+| SMZDM | pass_auto | pass_auto (26) |
+| JD.com (redirects to global.jd.com) | no_prices_on_landing | no_prices_on_landing |
+| Vipshop | no_prices_on_landing | no_prices_on_landing |
+| Dewu (app download page) | no_prices_on_landing | no_prices_on_landing |
+| Taobao search (no results loaded for the automated browser) | no_prices_on_landing | no_prices_on_landing |
+| JD.com search | no_prices_on_landing (a login page) | site_blocked: redirected to a login or risk check |
+| Dangdang search | no_prices_on_landing (an HTTP 405 page) | site_blocked: HTTP 405 |
+| Xianyu | no_prices_on_landing (a "use a normal browser" page) | site_blocked: automated-browser block |
+| Xiaomi Mall | site_blocked: HTTP 403 | site_blocked: HTTP 403 |
+
+So 11 of 19 URLs pass with 2.8.3, against 4 with 2.8.2. JD.com, Vipshop, Dewu, Xianyu and Xiaomi Mall are untested: their pages showed no prices or blocked the automated browser, and no logins or verification checks were attempted. Search results and product pages that need a login (Taobao, JD) were not checked.
+
+### Tests
+
+- `tests/detector.test.js`: six page-detection cases from the sweep: a Simplified page with no `lang` (yuan, "9.9元", "1.5万元", "¥99起", "到手价¥199"; "¥1.5万" and "iPhone15元" stay inert), `zh-Hans` ("立减5元"), a Japanese page with kanji such as 会 and 国 (not yuan), a Traditional-Chinese page (元 stays inert), 1688's English page (yuan, high confidence) and a host that only contains jd.com (not yuan).
+- `tests/e2e/bug-regressions.spec.js`: the prompt converts yuan on trimmed copies of Suning (split price, cart counter left alone), Huawei Vmall, NetEase Yanxuan and 1688; a Japanese page without `lang` gets no prompt; and prices that appear only once a slow stylesheet loads still bring up the prompt. That last test fails without the `load` recheck.
+
 ## 2.8.2 - 2026-12-08
 
 ### Interface languages

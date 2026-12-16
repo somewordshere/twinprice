@@ -11,7 +11,7 @@ const resultsPath = path.join(outputDirectory, "results.json");
 const reportPath = path.join(outputDirectory, "report.md");
 const screenshotsDirectory = path.join(outputDirectory, "screenshots");
 const navigationTimeoutMs = Number(process.env.CCP_LIVE_NAVIGATION_TIMEOUT_MS || 30_000);
-const settleTimeMs = Number(process.env.CCP_LIVE_SETTLE_MS || 4_000);
+const promptWaitMs = Number(process.env.CCP_LIVE_PROMPT_WAIT_MS || 15_000);
 const conversionTimeoutMs = Number(process.env.CCP_LIVE_CONVERSION_TIMEOUT_MS || 15_000);
 const args = new Set(process.argv.slice(2));
 
@@ -266,23 +266,33 @@ async function testSite(context, worker, site) {
       };
     }
 
-    await page.waitForTimeout(settleTimeMs);
+    // The page control hides itself a few seconds after it appears, and slow shops
+    // (many Chinese ones) only render prices well after DOMContentLoaded. Waiting for
+    // the control and pressing it at once tests what a reader sees; a fixed sleep
+    // followed by one look could miss a control that came and went.
+    const promptStartedAt = Date.now();
+    result.promptInjected = await page.locator(".ccp-page-prompt").first()
+      .waitFor({ state: "attached", timeout: promptWaitMs })
+      .then(() => true, () => false);
+    if (result.promptInjected) result.promptDelayMs = Date.now() - promptStartedAt;
     result.title = await page.title().catch(() => "");
     const pageSignals = await collectPageSignals(page, site.currency);
     Object.assign(result, pageSignals);
     result.blocker = detectBlocker(result);
-    result.promptInjected = await page.locator(".ccp-page-prompt").count() > 0;
-    if (!result.promptInjected && result.navigation?.ok) {
-      result.contentScriptHealth = await pingContentScript(worker, page.url());
-    }
 
     if (result.promptInjected && !result.blocker) {
       result.auto = await convertWithPageControl(page);
-      if (!result.auto.ok || !conversionIncludesCurrency(result.auto, site.currency)) {
-        await updateConversionSettings(worker, site.currency, targetCurrency, site.url);
-        await page.waitForTimeout(1_000);
-        result.manual = await convertWithPageControl(page);
-      }
+    }
+    // With the shop's currency chosen, run the same command as the popup's Convert
+    // button. This still checks the converter where the page control never appeared.
+    if (
+      result.navigation?.ok !== false && !result.blocker &&
+      !conversionIncludesCurrency(result.auto, site.currency)
+    ) {
+      // Shops redirect (jd.com to global.jd.com), and the choice is kept per origin.
+      await updateConversionSettings(worker, site.currency, targetCurrency, page.url());
+      await page.waitForTimeout(1_000);
+      result.manual = await convertWithPageCommand(worker, page);
     }
 
     result.classification = classifyResult(result);
@@ -340,23 +350,8 @@ async function convertWithPageControl(page) {
   const deadline = Date.now() + conversionTimeoutMs;
   let lastMessage = "";
   while (Date.now() < deadline) {
-    const count = await page.locator("ccp-conversion[data-ccp-owned='true']").count().catch(() => 0);
-    if (count > 0) {
-      const conversions = await page.locator("ccp-conversion[data-ccp-owned='true']").evaluateAll(
-        (elements) => elements.slice(0, 20).map((element) => ({
-          text: element.textContent?.trim() || "",
-          sourceCurrency: element.dataset.sourceCurrency ||
-            element.querySelector(".ccp-badge")?.getAttribute("title")?.match(/Converted from ([A-Z]{3}) to/)?.[1] ||
-            null
-        }))
-      ).catch(() => []);
-      return {
-        ok: true,
-        count,
-        samples: conversions.slice(0, 5).map((conversion) => conversion.text),
-        sourceCurrencies: [...new Set(conversions.map((conversion) => conversion.sourceCurrency).filter(Boolean))]
-      };
-    }
+    const converted = await readConversions(page);
+    if (converted) return converted;
     const state = await prompt.getAttribute("data-state").catch(() => null);
     lastMessage = await prompt.locator(".ccp-page-prompt-message").textContent().catch(() => lastMessage) || lastMessage;
     if (state === "error") return { ok: false, count: 0, error: lastMessage || "Conversion failed." };
@@ -365,11 +360,65 @@ async function convertWithPageControl(page) {
   return { ok: false, count: 0, error: lastMessage || "Conversion timed out." };
 }
 
+async function readConversions(page) {
+  const count = await page.locator("ccp-conversion[data-ccp-owned='true']").count().catch(() => 0);
+  if (count === 0) return null;
+  const conversions = await page.locator("ccp-conversion[data-ccp-owned='true']").evaluateAll(
+    (elements) => elements.slice(0, 20).map((element) => ({
+      text: element.textContent?.trim() || "",
+      sourceCurrency: element.dataset.sourceCurrency ||
+        element.querySelector(".ccp-badge")?.getAttribute("title")?.match(/Converted from ([A-Z]{3}) to/)?.[1] ||
+        null
+    }))
+  ).catch(() => []);
+  return {
+    ok: true,
+    count,
+    samples: conversions.slice(0, 5).map((conversion) => conversion.text),
+    sourceCurrencies: [...new Set(conversions.map((conversion) => conversion.sourceCurrency).filter(Boolean))]
+  };
+}
+
+// The popup's Convert button: the background injects the content scripts if needed
+// and asks the tab to convert with the saved settings.
+async function convertWithPageCommand(worker, page) {
+  await page.bringToFront().catch(() => {});
+  const response = await worker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    if (!tab?.id) return { ok: false, error: "The loaded tab was not found." };
+    try {
+      await CurrencyPageActions.ensureContentScripts(tab.id);
+      return await chrome.tabs.sendMessage(tab.id, { type: "RUN_SITE_CONVERSION" });
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }).catch((error) => ({ ok: false, error: conciseError(error) }));
+
+  // Let a conversion from the page control (with the wrong source) be replaced first.
+  await page.waitForTimeout(1_000);
+  const deadline = Date.now() + 3_000;
+  while (Date.now() < deadline) {
+    const converted = await readConversions(page);
+    if (converted) return converted;
+    await page.waitForTimeout(250);
+  }
+  return { ok: false, count: 0, error: response?.error || "No price was converted." };
+}
+
 function detectBlocker(result) {
   const status = result.navigation?.status;
-  if ([401, 403, 407, 429, 451, 503].includes(status)) return `HTTP ${status}`;
+  if ([401, 403, 405, 407, 429, 451, 503].includes(status)) return `HTTP ${status}`;
+  // JD sends automated browsers from search to a login page under risk_handler.
+  if (/risk_handler|[/.]passport\.|\/login\b/i.test(result.navigation?.finalUrl || "")) {
+    return "Redirected to a login or risk check";
+  }
   const haystack = `${result.title || ""} ${result.bodyPreview || ""}`.toLowerCase();
   const blockers = [
+    ["request has been blocked", "Request blocked"],
+    // Xianyu: "illegal access, please use a normal browser".
+    ["非法访问", "Automated-browser block"],
+    // A login page's title: "JD - welcome, please log in".
+    ["欢迎登录", "Login wall"],
     ["access denied", "Access denied"],
     ["verify you are human", "Human-verification challenge"],
     ["are you a human", "Human-verification challenge"],
@@ -389,27 +438,16 @@ function classifyResult(result) {
     result.navigation?.finalUrl === "about:blank" || result.visibleTextLength < 500
   )) return "navigation_failed";
   if (result.blocker) return "site_blocked";
-  if (!result.promptInjected) return "prompt_missing";
-  if (result.auto?.error?.includes("page control could not be clicked")) return "interaction_blocked";
   if (conversionIncludesCurrency(result.auto, result.currency)) return "pass_auto";
-  if (conversionIncludesCurrency(result.manual, result.currency)) return "pass_manual";
+  if (conversionIncludesCurrency(result.manual, result.currency)) {
+    return result.promptInjected ? "pass_manual" : "pass_manual_no_prompt";
+  }
+  if (result.auto?.error?.includes("page control could not be clicked")) return "interaction_blocked";
   if (result.currencyMarkerCount === 0 || noConverterRecognizedPrice(result.manual)) {
     return "no_prices_on_landing";
   }
+  if (!result.promptInjected) return "prompt_missing";
   return "conversion_failed";
-}
-
-async function pingContentScript(worker, url) {
-  return worker.evaluate(async (targetUrl) => {
-    const tabs = await chrome.tabs.query({});
-    const tab = tabs.find((candidate) => candidate.url === targetUrl);
-    if (!tab?.id) return { ok: false, error: "The loaded tab was not found." };
-    try {
-      return await chrome.tabs.sendMessage(tab.id, { type: "CONTENT_READY" });
-    } catch (error) {
-      return { ok: false, error: error instanceof Error ? error.message : String(error) };
-    }
-  }, url).catch((error) => ({ ok: false, error: conciseError(error) }));
 }
 
 function conversionIncludesCurrency(attempt, currency) {
@@ -479,10 +517,11 @@ function buildMarkdownReport(payload) {
   lines.push("", "## Classification guide", "",
     "- `pass_auto`: the default AUTO mode converted at least one visible price.",
     "- `pass_manual`: AUTO failed, but selecting the expected source currency converted at least one price.",
+    "- `pass_manual_no_prompt`: the page control never appeared, but Convert with the expected source currency worked.",
     "- `no_prices_on_landing`: the control loaded, but the landing page exposed no recognizable currency-marked prices.",
     "- `conversion_failed`: recognizable prices were present but neither AUTO nor the explicit source converted them.",
     "- `interaction_blocked`: the extension control loaded, but a site overlay prevented the automated click.",
-    "- `prompt_missing`: the website loaded but the declarative page control was not injected.",
+    "- `prompt_missing`: prices were found on the page, but the page control never appeared and Convert with the expected source converted nothing.",
     "- `site_blocked`: the site returned an access, bot, CAPTCHA, regional, or JavaScript gate.",
     "- `navigation_failed` / `runner_error`: navigation or the test runner failed before behavior could be verified.",
     ""

@@ -15,7 +15,9 @@
     CAD: { symbols: ["CA$", "C$"], sharedSymbols: ["$"], locale: "en-CA" },
     CHF: { symbols: ["CHF", "SFr.", "SFr", "Fr.", "Fr"], locale: "de-CH" },
     CLP: { symbols: ["CL$", "CLP$"], sharedSymbols: ["$"], locale: "es-CL" },
-    CNY: { symbols: ["CN¥", "¥", "￥"], locale: "zh-CN" },
+    // Chinese shops write "9.9元" as often as "¥9.9". Taiwanese ones write 元 for
+    // NT dollars too, so it only counts on a page already read as yuan.
+    CNY: { symbols: ["CN¥", "¥", "￥"], sharedSymbols: ["元"], locale: "zh-CN" },
     COP: { symbols: ["COL$", "COP$"], sharedSymbols: ["$"], locale: "es-CO" },
     CZK: { symbols: ["Kč"], locale: "cs-CZ" },
     DKK: { symbols: ["kr"], locale: "da-DK" },
@@ -67,7 +69,7 @@
   // currency.
   const CONTEXT_REQUIRED_SYMBOLS = new Set([
     "r", "fr", "fr.", "kr", "dh", "sr", "lei", "ft", "rp", "rm", "rs",
-    "ksh", "qr", "kd", "bd", "ro", "jd", "tl", "s/", "s/."
+    "ksh", "qr", "kd", "bd", "ro", "jd", "tl", "s/", "s/.", "元"
   ]);
   // Regions that use the euro but are not the locale recorded against EUR above.
   const EURO_REGIONS = [

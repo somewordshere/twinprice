@@ -673,6 +673,64 @@ const DETECTION_CASES = [
     bodyText: "Vintage watch £120.00 Leather strap £25.00 Watch box £15.00",
     currency: "GBP",
     minConfidence: "medium"
+  },
+  // Chinese shops, from the 2026-12-16 sweep of fifteen of them. NetEase Yanxuan,
+  // Dangdang and 1688 set no lang; Vmall and Pinduoduo set zh-Hans.
+  {
+    name: "Chinese shop with no lang, Simplified text and ¥ prices (NetEase Yanxuan)",
+    lang: "",
+    hostname: "www.example.com",
+    bodyText: "网易严选 新品首发 人气推荐 ¥29.9 ¥49.9 限时购 满99减10 ¥20.9 加入购物车 9.9元包邮 爆款直降",
+    currency: "CNY",
+    minConfidence: "medium",
+    converts: {
+      "¥29.9": "CNY:29.9", "￥ 1,299": "CNY:1299", "9.9元": "CNY:9.9", "1.5万元": "CNY:15000",
+      "¥99起": "CNY:99", "到手价¥199": "CNY:199"
+    },
+    // "¥1.5万" is 15,000 yuan, never 1.5; the count unit is only read before 元.
+    inert: ["¥1.5万", "iPhone15元"]
+  },
+  {
+    name: "zh-Hans names the yuan (Huawei Vmall, Pinduoduo)",
+    lang: "zh-Hans",
+    hostname: "www.example.com",
+    bodyText: "现价¥4299 ¥399 ¥14999",
+    currency: "CNY",
+    minConfidence: "medium",
+    converts: { "现价¥4299": "CNY:4299", "立减5元": "CNY:5" }
+  },
+  {
+    name: "Japanese shop with no lang keeps ¥ unresolved, even with kanji such as 会 and 国",
+    lang: "",
+    hostname: "www.example.com",
+    bodyText: "会員登録 国内送料無料 ¥1,280 カートに入れる ¥3,980 ポイント10倍 お気に入り 新着アイテム 万能バッグ",
+    notCurrency: "CNY",
+    inert: ["1,990元"]
+  },
+  {
+    name: "Taiwanese shop in Traditional Chinese does not read 元 as yuan",
+    lang: "",
+    hostname: "www.example.com",
+    bodyText: "會員專區 購物車 優惠價 1,990元 限時搶購 滿千送百 運費說明 這個價格 們 為 國 買 價",
+    notCurrency: "CNY",
+    inert: ["1,990元"]
+  },
+  {
+    name: "1688 serves foreign visitors an English page that still prices in yuan",
+    lang: "",
+    hostname: "detail.1688.com",
+    bodyText: "Find Goods Hot selling women's bag ¥ 9 ¥ 7 ¥ 103.95 ¥ 300 Wholesale price",
+    currency: "CNY",
+    minConfidence: "high",
+    converts: { "¥ 103.95": "CNY:103.95" }
+  },
+  {
+    name: "A hostname that only contains jd.com does not imply yuan",
+    lang: "en",
+    hostname: "jd.com.example.org",
+    bodyText: "Price ¥1,280",
+    notCurrency: "CNY",
+    inert: ["¥1,280"]
   }
 ];
 

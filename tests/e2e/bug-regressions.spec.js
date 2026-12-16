@@ -376,3 +376,133 @@ for (const { country, currency, url, lang, spaced, split, badge, splitBadge } of
     });
   }
 }
+
+// Chinese shops, from the 2026-12-16 sweep. Each page is the price markup the shop
+// served, trimmed. Before 2.8.3 none of these offered to convert: "¥" is also the
+// yen sign, and these pages named the yuan in no way the detector understood.
+for (const shop of [
+  {
+    name: "Suning (lang zh-cn, split price, cart counter)",
+    url: "https://www.suning.com/",
+    html: `<html lang="zh-cn"><body>
+      <p>苏宁易购 购物车 <b id="showTotalQty" class="total-num J_cart_total_num">0</b></p>
+      <p class="price-box" id="split"><span class="price"><i>¥</i><em>4399.00</em></span></p>
+    </body></html>`,
+    badges: { "#split": "≈ 439,90 €" },
+    noBadge: ["#showTotalQty"]
+  },
+  {
+    name: "Huawei Vmall (lang zh-Hans)",
+    url: "https://www.vmall.com/",
+    html: `<html lang="zh-Hans"><body>
+      <div aria-label="现价¥4299"><div id="price" data-testid="price_text">¥4299</div></div>
+    </body></html>`,
+    badges: { "#price": "≈ 429,90 €" }
+  },
+  {
+    name: "NetEase Yanxuan (no lang, Simplified text only)",
+    url: "https://shop.example.com/",
+    html: `<html><body>
+      <p>网易严选 新品首发 人气推荐 限时购 加入购物车 爆款直降 满99减10 这个价格们都选</p>
+      <span class="retailPrice" id="split"><span>¥</span><span>29.9</span></span>
+      <p id="yuan">9.9元包邮</p>
+    </body></html>`,
+    badges: { "#split": "≈ 2,99 €", "#yuan": "≈ 0,99 €" }
+  },
+  {
+    name: "1688 (English page for foreign visitors)",
+    url: "https://www.1688.com/",
+    html: `<html><body>
+      <p>Find Goods Hot selling women's bag</p>
+      <span class="priceText" id="price"><span>¥ 103.00</span></span>
+    </body></html>`,
+    badges: { "#price": "≈ 10,30 €" }
+  }
+]) {
+  test(`${shop.name} offers to convert its yuan prices`, async ({ context, extensionWorker }) => {
+    await seedExtension(extensionWorker, {
+      settings: { fromCurrency: "AUTO", toCurrency: "EUR", language: "en", showPagePrompt: true },
+      provider: {
+        currencies: [...PROVIDER_CURRENCIES, { code: "CNY", name: "Chinese Yuan" }],
+        ratesByBase: { ...RATES_BY_BASE, CNY: { CNY: 1, EUR: 0.1 } }
+      }
+    });
+    const page = await context.newPage();
+    await page.route(shop.url, route => route.fulfill({ contentType: "text/html; charset=utf-8", body: shop.html }));
+    await page.goto(shop.url);
+    await expect(page.locator(".ccp-page-prompt-rate")).toContainText("1 CNY =");
+    await page.locator(".ccp-page-prompt-action").click();
+    for (const [selector, badge] of Object.entries(shop.badges)) {
+      await expect(page.locator(`${selector} .ccp-badge`)).toHaveText(badge);
+    }
+    for (const selector of shop.noBadge || []) {
+      await expect(page.locator(`${selector} .ccp-badge`)).toHaveCount(0);
+    }
+  });
+}
+
+test("a Japanese shop with no lang does not read its ¥ prices as yuan", async ({ context, extensionWorker }) => {
+  await seedExtension(extensionWorker, {
+    settings: { fromCurrency: "AUTO", toCurrency: "EUR", language: "en", showPagePrompt: true },
+    provider: {
+      currencies: [...PROVIDER_CURRENCIES, { code: "CNY", name: "Chinese Yuan" }],
+      ratesByBase: { ...RATES_BY_BASE, CNY: { CNY: 1, EUR: 0.1 } }
+    }
+  });
+  const url = "https://shop.example.com/";
+  const page = await context.newPage();
+  await page.route(url, route => route.fulfill({ contentType: "text/html; charset=utf-8", body: `
+    <html><body>
+      <p>会員登録 国内送料無料 カートに入れる ポイント10倍 お気に入り 新着アイテム 万能バッグ</p>
+      <p id="price">¥1,280</p>
+    </body></html>
+  ` }));
+  await page.goto(url);
+  await page.waitForTimeout(1_500);
+  await expect(page.locator(".ccp-page-prompt-rate")).toHaveCount(0);
+  await expect(page.locator("#price .ccp-badge")).toHaveCount(0);
+});
+
+// Suning's homepage prices are in the HTML from the start but have no size until a
+// stylesheet arrives. That changes no node, so before 2.8.3 the page was never
+// looked at again and the prompt never appeared.
+test("prices shown only once a slow stylesheet loads still bring up the prompt", async ({ context, extensionWorker }) => {
+  await seedExtension(extensionWorker, {
+    settings: { fromCurrency: "AUTO", toCurrency: "EUR", language: "en", showPagePrompt: true },
+    provider: {
+      currencies: [...PROVIDER_CURRENCIES, { code: "CNY", name: "Chinese Yuan" }],
+      ratesByBase: { ...RATES_BY_BASE, CNY: { CNY: 1, EUR: 0.1 } }
+    }
+  });
+  const url = "https://www.suning.com/";
+  const page = await context.newPage();
+  // A slow image keeps the page loading, so the converter first looks while the
+  // page is still "interactive"; the stylesheet that shows the prices comes between.
+  await page.route("https://www.suning.com/slow.png", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 3_000));
+    await route.fulfill({ status: 404, body: "" });
+  });
+  await page.route("https://www.suning.com/late.css", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await route.fulfill({ contentType: "text/css", body: ".floor { display: block !important; }" });
+  });
+  await page.route(url, route => route.fulfill({ contentType: "text/html; charset=utf-8", body: `
+    <html lang="zh-cn"><head><style>.floor { display: none; }</style></head><body>
+      <p>苏宁易购 购物车</p>
+      <div class="floor"><p class="price-box" id="split"><span class="price"><i>¥</i><em>4399.00</em></span></p></div>
+      <img src="/slow.png" alt="">
+      <script>
+        setTimeout(() => {
+          const link = document.createElement("link");
+          link.rel = "stylesheet";
+          link.href = "/late.css";
+          document.head.append(link);
+        }, 0);
+      </script>
+    </body></html>
+  ` }));
+  await page.goto(url, { waitUntil: "domcontentloaded" });
+  await expect(page.locator(".ccp-page-prompt-rate")).toContainText("1 CNY =", { timeout: 8_000 });
+  await page.locator(".ccp-page-prompt-action").click();
+  await expect(page.locator("#split .ccp-badge")).toHaveText("≈ 439,90 €");
+});

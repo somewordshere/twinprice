@@ -33,10 +33,38 @@
   // Second-level domains of .co that belong to Colombia. Plain .co is also sold as a
   // short ".com" to shops anywhere.
   const COLOMBIAN_SECOND_LEVEL_DOMAINS = new Set(["com", "net", "org", "edu", "gov", "nom", "mil"]);
+  // Chinese shops sit on .com, often set no lang, and print "¥", which is also the
+  // yen sign. Visitors from abroad may get an English page (1688 serves one), so
+  // neither the language nor the text names the yuan. Their subdomains (item.jd.com,
+  // s.taobao.com) count too.
   const SITE_CURRENCIES = Object.freeze({
     "alquilerargentina.com": "ARS",
-    "ebay.com": "USD"
+    "ebay.com": "USD",
+    "1688.com": "CNY",
+    "dangdang.com": "CNY",
+    "dewu.com": "CNY",
+    "goofish.com": "CNY",
+    "jd.com": "CNY",
+    "pinduoduo.com": "CNY",
+    "smzdm.com": "CNY",
+    "suning.com": "CNY",
+    "taobao.com": "CNY",
+    "tmall.com": "CNY",
+    "vip.com": "CNY",
+    "vmall.com": "CNY",
+    "yangkeduo.com": "CNY",
+    "you.163.com": "CNY"
   });
+  const SUBDOMAIN_SITE_CURRENCIES = new Set(Object.entries(SITE_CURRENCIES)
+    .filter(([, currency]) => currency === "CNY")
+    .map(([site]) => site));
+
+  function siteCurrencyFor(host) {
+    const name = (host || "").toLowerCase().replace(/^www\./, "");
+    if (SITE_CURRENCIES[name]) return SITE_CURRENCIES[name];
+    const site = [...SUBDOMAIN_SITE_CURRENCIES].find((candidate) => name.endsWith(`.${candidate}`));
+    return site ? SITE_CURRENCIES[site] : null;
+  }
   // Korean, Japanese and Chinese count large amounts in ten-thousands and
   // hundred-millions: 290만원 is 2,900,000 won and 1.5万円 is 15,000 yen.
   const EAST_ASIAN_NUMBER_UNITS = Object.freeze({ "만": 1e4, "万": 1e4, "억": 1e8, "億": 1e8 });
@@ -47,6 +75,11 @@
   // of those scripts may therefore be followed by letters, never by digits.
   const SUFFIX_MARKER_END =
     "(?!\\p{N})(?:(?<=[\\p{sc=Han}\\p{sc=Hangul}\\p{sc=Hiragana}\\p{sc=Katakana}])|(?!\\p{L}))";
+  // Chinese, Japanese and Korean put no space between words, so an amount may touch
+  // the word before or after it: 现价¥4299, ¥99起 ("from ¥99"), 立减5元 ("5 yuan
+  // off"). Only a Latin, Cyrillic or other spaced-script letter there makes the
+  // number part of a word, as in "ABC100 USD".
+  const NON_CJK_LETTER = "(?![\\p{sc=Han}\\p{sc=Hangul}\\p{sc=Hiragana}\\p{sc=Katakana}])\\p{L}";
   // Currencies written before the amount with a space: in "Galaxy S23 $ 3.999.000" or
   // "Pack x 2 S/ 50.00" the symbol belongs to the number after it.
   const LEADING_SYMBOL_CURRENCIES = new Set(["CLP", "COP", "PEN"]);
@@ -261,7 +294,7 @@
       ? `${SUFFIX_MARKER_END}${LEADING_SYMBOL_END}`
       : SUFFIX_MARKER_END;
     const regex = new RegExp(
-      `(?:(?<![\\p{N}.,，．\\u066b\\u066c+\\-−])${PREFIX_SIGN}\\s*(?:${prefixPattern})[\\s\\u00a0\\u202f]*${NUMBER_CAPTURE}(?![\\p{L}\\p{N}.,，．\\u066b\\u066c+\\-−])|(?<![\\p{L}\\p{N}.,，．\\u066b\\u066c+\\-−])${NUMBER_CAPTURE}[\\s\\u00a0\\u202f]*(?:${EAST_ASIAN_UNIT_CAPTURE}[\\s\\u00a0\\u202f]*)?(?:${markerPattern})${suffixEnd})`,
+      `(?:(?<![\\p{N}.,，．\\u066b\\u066c+\\-−])${PREFIX_SIGN}\\s*(?:${prefixPattern})[\\s\\u00a0\\u202f]*${NUMBER_CAPTURE}(?![${Object.keys(EAST_ASIAN_NUMBER_UNITS).join("")}]|${NON_CJK_LETTER}|[\\p{N}.,，．\\u066b\\u066c+\\-−])|(?<!${NON_CJK_LETTER}|[\\p{N}.,，．\\u066b\\u066c+\\-−])${NUMBER_CAPTURE}[\\s\\u00a0\\u202f]*(?:${EAST_ASIAN_UNIT_CAPTURE}[\\s\\u00a0\\u202f]*)?(?:${markerPattern})${suffixEnd})`,
       "giu"
     );
     const results = [];
@@ -429,6 +462,7 @@
 
     addLocationSignals(add);
     const bodyText = shopTextOf(document.body).slice(0, 100000);
+    if (simplifiedChineseText(bodyText)) add("CNY", 15, "Simplified Chinese text");
     const codeCounts = {};
     let visibleCode;
     CURRENCY_CODE_PATTERN.lastIndex = 0;
@@ -624,7 +658,7 @@
     // either. Alquiler Argentina lists prices in pesos on a .com with lang="es".
     // eBay's search results on ebay.com print bare "$" prices under lang="en" with no
     // product data; its country sites (ebay.co.uk, ebay.de, ebay.ca...) have domains.
-    const siteCurrency = SITE_CURRENCIES[(currentHost || "").replace(/^www\./, "")];
+    const siteCurrency = siteCurrencyFor(currentHost);
     if (siteCurrency) add(siteCurrency, 40, "site currency");
 
     const canonicalUrl = document.querySelector("link[rel='canonical']")?.href;
@@ -647,7 +681,29 @@
       vi: "VND", ka: "GEL", hy: "AMD", az: "AZN", kk: "KZT", hr: "EUR", bg: "EUR"
     };
     languageCurrency ||= languagePrefixes[language.split("-")[0]];
+    // zh-Hans is Simplified Chinese, written in mainland China. A bare "zh" says
+    // nothing about the script, so the page text decides (simplifiedChineseText).
+    if (!languageCurrency && /^zh-hans$/.test(language)) languageCurrency = "CNY";
     if (languageCurrency) add(languageCurrency, 15, "page language");
+  }
+
+  // Characters written one way in Simplified and another in Traditional Chinese,
+  // among the commonest on a shop page. Taiwan and Hong Kong write the right-hand
+  // forms, so only a page in the left-hand ones is read as mainland China.
+  const SIMPLIFIED_ONLY = /[们这个为国会买价优选发实无关还后门东车动级货产网单广购费亿万专转运话让领满减]/gu;
+  const TRADITIONAL_ONLY = /[們這個為國會買價優選發實無關還後門東車動級貨產網單廣購費億萬專轉運話讓領滿減]/gu;
+  const JAPANESE_KANA = /[\p{sc=Hiragana}\p{sc=Katakana}]/gu;
+
+  // Many Chinese shops (1688, Dangdang, NetEase Yanxuan) set no lang at all, and
+  // print "¥" — the yen sign too. A page in Simplified Chinese with no kana is not
+  // Japanese, so its "¥" is yuan.
+  function simplifiedChineseText(text) {
+    const sample = text.slice(0, 20000);
+    const simplified = sample.match(SIMPLIFIED_ONLY)?.length || 0;
+    if (simplified < 5) return false;
+    const traditional = sample.match(TRADITIONAL_ONLY)?.length || 0;
+    const kana = sample.match(JAPANESE_KANA)?.length || 0;
+    return simplified >= traditional * 3 && kana * 10 < simplified;
   }
 
   function collectStructuredCurrencies(value, callback) {
@@ -685,7 +741,9 @@
         .filter((value) => typeof value === "string")
         .join(" ");
 
-      if (/(availability|delivery|quantity|rating|review|stock|inventory)/i.test(attributes)) {
+      // Suning's cart counter is <b id="showTotalQty" class="total-num J_cart_total_num">0</b>:
+      // "total" reads as a price, but it counts items.
+      if (/(availability|delivery|quantity|qty|cart[\w-]*(?:num|count)|rating|review|stock|inventory)/i.test(attributes)) {
         return false;
       }
 

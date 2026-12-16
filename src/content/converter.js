@@ -17,7 +17,7 @@
   const POSSIBLE_PRICE_TEXT_PATTERN = /[0-9０-９٠-٩۰-۹]/;
   const QUICK_CURRENCY_MARKER_PATTERN = new RegExp(
     [...new Set(Object.entries(CurrencyCatalog.CURRENCY_META).flatMap(([currency, meta]) =>
-      [currency, ...meta.symbols]
+      [currency, ...meta.symbols, ...(meta.sharedSymbols || [])]
     ))]
       .map(CurrencyNumberParser.buildMarkerPattern)
       .sort((a, b) => b.length - a.length)
@@ -460,6 +460,15 @@
     if (!settings?.enabled || !document.body || typeof MutationObserver === "undefined") return;
     discoveryCallback = onFound;
     discoveryScheduler.start(document.body);
+    // The first look can come before the page is laid out. Suning's prices are in
+    // the HTML but have no size until its stylesheets load, which changes no node,
+    // so the observer above never shows them again. Look at the whole page once
+    // more when loading ends.
+    if (document.readyState !== "complete") {
+      window.addEventListener("load", () => {
+        if (discoveryCallback === onFound && document.body) inspectDiscoveryRoots([document.body]);
+      }, { once: true });
+    }
   }
 
   function inspectDiscoveryRoots(roots) {
