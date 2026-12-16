@@ -19,6 +19,39 @@ GitHub's automatically generated source archives contain the tagged commit's sou
 The tag annotations record this distinction. Other release tags identify source
 whose `package.json` declares the release version.
 
+## 2.8.4 - 2026-12-17
+
+### On-page buttons on sites that block clicks
+
+- `src/content/page-ui.js`: Guazi (guazi.com) stops every click at `document` in the capture phase, so the click listeners on Twinprice's own buttons never ran. "Convert prices" did nothing and showed no message; Undo, the toasts, the rating ask and the selection popup would have failed the same way. `isolateControls` now registers one capture listener per event type on `window`, which hears every event before `document` does, whenever it was added. Events inside our controls stop there, so the page never sees them, and their handlers are called from the target up to our root, as bubbling would. Click, keydown and mousedown handlers on our controls are registered with `onControl` instead of `addEventListener`. Hover and focus listeners are unchanged.
+
+### Third sweep of Chinese shops
+
+Fifteen more sites on 2026-12-17. A first list replaced seven sites that sell no prices on the web or did not load: Meituan, Muji China and Sephora China (prices only in their apps), Mogu (now a company site), Jumei (promotion pages only), Yoho Buy (connection timed out) and DJI (redirected the test browser to its Polish store). The fifteen tested, with the fixed build:
+
+| Site | Result |
+| --- | --- |
+| Fliggy, Tongcheng Travel, Secoo, Bilibili Mall, Midea, Zara China (men), Li-Ning (running shoes), Fang.com (Beijing homes) | pass_auto, all from CNY |
+| Guazi (used cars) | site_blocked: captcha page. On the first visits the page control appeared but did nothing, which is the bug above. |
+| Lianjia (Beijing homes) | site_blocked: redirected to /forbidden |
+| Anjuke (Beijing homes) | site_blocked: captcha page |
+| Haier | site_blocked: HTTP 403 |
+| Autohome | no_prices_on_landing: car prices are written "12.98万" with no currency sign |
+| PConline | navigation_failed: HTTP/2 protocol error |
+| Taoche | navigation_failed: the name did not resolve |
+
+That makes 9 of 15 passing. Fang.com converts its per-square-metre prices ("53205元/平米"). Its totals ("2290万") and Guazi's and Autohome's car prices ("1.15万") carry no currency sign and stay unconverted, so nothing is shown that is off by a factor of ten thousand.
+
+### Tooling
+
+- `scripts/run-live-sites.js` reports redirects to `/forbidden`, `antibot`, `verifycode` and `captcha` pages as `site_blocked`.
+- `tests/live-sites.json`: 49 Chinese URLs.
+- Rerun of the 34 earlier Chinese URLs with the fixed build: 19 pass_auto, 2 pass_manual_no_prompt (Suning, Huawei Vmall), 7 site_blocked, 6 no_prices_on_landing (IKEA China by timeout). On two reruns Suning was pass_auto both times; Vmall was pass_manual once and pass_auto once.
+
+### Tests
+
+- `tests/e2e/bug-regressions.spec.js`: the page control converts and undoes on a page that stops pointerdown, mousedown and click at `document` in the capture phase, and the page sees none of those clicks. It fails without the fix.
+
 ## 2.8.3 - 2026-12-16
 
 ### Chinese shops

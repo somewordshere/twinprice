@@ -528,3 +528,41 @@ test("prices shown only once a slow stylesheet loads still bring up the prompt",
   await page.locator(".ccp-page-prompt-action").click();
   await expect(page.locator("#split .ccp-badge")).toHaveText("≈ 439,90 €");
 });
+
+// Guazi stops every click at document in the capture phase. Before 2.8.4 our
+// buttons never heard them: "Convert prices" did nothing and said nothing.
+test("the page prompt still works on a page that stops clicks at document", async ({ context, extensionWorker }) => {
+  await seedExtension(extensionWorker, {
+    settings: { fromCurrency: "AUTO", toCurrency: "EUR", language: "en", showPagePrompt: true },
+    provider: {
+      currencies: [...PROVIDER_CURRENCIES, { code: "CNY", name: "Chinese Yuan" }],
+      ratesByBase: { ...RATES_BY_BASE, CNY: { CNY: 1, EUR: 0.1 } }
+    }
+  });
+  const url = "https://www.guazi.com/";
+  const page = await context.newPage();
+  await page.route(url, route => route.fulfill({ contentType: "text/html; charset=utf-8", body: `
+    <html lang="zh-CN"><body>
+      <script>
+        window.shopSaw = [];
+        for (const type of ["pointerdown", "mousedown", "click"]) {
+          document.addEventListener(type, (event) => {
+            window.shopSaw.push(type);
+            event.stopPropagation();
+          }, true);
+        }
+      </script>
+      <p>瓜子二手车 个人卖个人 这个价格们都选</p>
+      <span class="car-price" id="price">省6500元</span>
+    </body></html>
+  ` }));
+  await page.goto(url);
+  await expect(page.locator(".ccp-page-prompt-rate")).toContainText("1 CNY =");
+  await page.locator(".ccp-page-prompt-action").click();
+  await expect(page.locator("#price .ccp-badge")).toHaveText("≈ 650,00 €");
+  await expect(page.locator(".ccp-page-prompt")).toHaveAttribute("data-state", "success");
+  // The shop never sees clicks on our own controls.
+  expect(await page.evaluate(() => window.shopSaw)).toEqual([]);
+  await page.locator(".ccp-page-prompt-action").click();
+  await expect(page.locator("#price .ccp-badge")).toHaveCount(0);
+});

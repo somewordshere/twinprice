@@ -409,7 +409,8 @@ function detectBlocker(result) {
   const status = result.navigation?.status;
   if ([401, 403, 405, 407, 429, 451, 503].includes(status)) return `HTTP ${status}`;
   // JD sends automated browsers from search to a login page under risk_handler.
-  if (/risk_handler|[/.]passport\.|\/login\b/i.test(result.navigation?.finalUrl || "")) {
+  // Lianjia sends it to /forbidden, Anjuke to antibot/verifycode, Guazi to a captcha.
+  if (/risk_handler|[/.]passport\.|\/login\b|\/forbidden|antibot|verifycode|captcha/i.test(result.navigation?.finalUrl || "")) {
     return "Redirected to a login or risk check";
   }
   const haystack = `${result.title || ""} ${result.bodyPreview || ""}`.toLowerCase();

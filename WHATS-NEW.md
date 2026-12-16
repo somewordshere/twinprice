@@ -4,6 +4,10 @@ Changes you can see, newest first. The technical history for developers is in
 [CHANGELOG.md](CHANGELOG.md). There was no 2.2.1. Before 2.1.0, Twinprice was
 called Currency Converter Pro.
 
+## 2.8.4 · December 17, 2026
+
+- On some sites, such as the used-car site Guazi, pressing **Convert prices** did nothing. Twinprice's buttons now work there, and the site no longer sees your clicks on them.
+
 ## 2.8.3 · December 16, 2026
 
 - Prices on Chinese shopping sites now convert. On Pinduoduo, 1688, Suning, Dangdang, Huawei Vmall and NetEase Yanxuan, Twinprice could not tell whether "¥" meant Chinese yuan or Japanese yen, so it didn't offer to convert. It now recognizes these shops and other pages written in Simplified Chinese. Taobao, Tmall, Gome and SMZDM keep working as before.

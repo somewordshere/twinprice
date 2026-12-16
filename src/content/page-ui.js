@@ -105,14 +105,41 @@
     document.addEventListener("visibilitychange", onVisibilityChange);
   }
 
+  // Page-level delegated handlers must not treat extension controls as shop
+  // buttons, and the page must not be able to swallow their events either. Guazi
+  // stops every click at document in the capture phase, so a listener on our own
+  // button never heard it and "Convert prices" did nothing. window hears each event
+  // before document does, whenever its listener was added, so our controls' events
+  // are handled there and go no further. Focus and keyboard defaults are kept.
+  const ISOLATED_EVENT_TYPES = ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "keydown", "keyup"];
+  const isolatedRoots = new WeakSet();
+  const controlHandlers = new Map();
+  let controlGuardInstalled = false;
+
   function isolateControls(element) {
-    // Page-level delegated handlers must not treat extension controls as shop
-    // buttons. Preserve focus and keyboard defaults, but contain their events.
-    for (const type of ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "keydown", "keyup"]) {
-      element.addEventListener(type, (event) => {
-        event.stopPropagation();
-        if (type === "click") event.preventDefault();
-      });
+    isolatedRoots.add(element);
+    if (controlGuardInstalled) return;
+    controlGuardInstalled = true;
+    for (const type of ISOLATED_EVENT_TYPES) window.addEventListener(type, handleControlEvent, true);
+  }
+
+  // Use in place of addEventListener for click, keydown and mousedown on our controls.
+  function onControl(element, type, handler) {
+    if (!controlHandlers.has(type)) controlHandlers.set(type, new WeakMap());
+    controlHandlers.get(type).set(element, handler);
+  }
+
+  function handleControlEvent(event) {
+    const path = event.composedPath();
+    if (!path.some((node) => isolatedRoots.has(node))) return;
+    event.stopImmediatePropagation();
+    if (event.type === "click") event.preventDefault();
+    const handlers = controlHandlers.get(event.type);
+    if (!handlers) return;
+    // Bubble from the target to our root, as the browser would have.
+    for (const node of path) {
+      handlers.get(node)?.call(node, event);
+      if (isolatedRoots.has(node)) break;
     }
   }
 
@@ -173,7 +200,7 @@
     close.className = "ccp-page-prompt-close";
     close.textContent = "×";
     close.setAttribute("aria-label", t("page.dismiss"));
-    close.addEventListener("click", () => removePageConvertPrompt());
+    onControl(close, "click", () => removePageConvertPrompt());
     pageConvertClose = close;
     header.append(title, close);
 
@@ -196,7 +223,7 @@
     pageConvertButton.type = "button";
     pageConvertButton.className = "ccp-page-prompt-action";
     pageConvertButton.textContent = t("page.prompt.convert");
-    pageConvertButton.addEventListener("click", handlePagePromptAction);
+    onControl(pageConvertButton, "click", handlePagePromptAction);
 
     // Offered only after a conversion fails, so a website that does not work can
     // be sent to twinprice.com in one press. The note says what is sent.
@@ -207,7 +234,7 @@
     pageReportButton.type = "button";
     pageReportButton.className = "ccp-page-prompt-report-action";
     pageReportButton.textContent = t("page.report.action");
-    pageReportButton.addEventListener("click", handlePageReportAction);
+    onControl(pageReportButton, "click", handlePageReportAction);
     pageReportNote = document.createElement("span");
     pageReportNote.className = "ccp-page-prompt-report-note";
     pageReportNote.setAttribute("role", "status");
@@ -223,7 +250,7 @@
     pageRememberButton.type = "button";
     pageRememberButton.className = "ccp-page-prompt-remember-action";
     pageRememberButton.textContent = t("page.remember.action");
-    pageRememberButton.addEventListener("click", handlePageRememberAction);
+    onControl(pageRememberButton, "click", handlePageRememberAction);
     pageRememberNote = document.createElement("span");
     pageRememberNote.className = "ccp-page-prompt-remember-note";
     pageRememberNote.setAttribute("role", "status");
@@ -237,7 +264,7 @@
     pageQuietButton.className = "ccp-page-prompt-quiet";
     pageQuietButton.textContent = t("page.quiet.action");
     pageQuietButton.hidden = typeof quietSite !== "function";
-    pageQuietButton.addEventListener("click", handlePageQuietAction);
+    onControl(pageQuietButton, "click", handlePageQuietAction);
 
     pageConvertPrompt.append(
       header,
@@ -248,7 +275,7 @@
       pageRememberRow,
       pageReportRow
     );
-    pageConvertPrompt.addEventListener("keydown", handlePagePromptKeydown);
+    onControl(pageConvertPrompt, "keydown", handlePagePromptKeydown);
     // Someone pointing at the offer or tabbing through it is about to use it, so
     // the countdown waits for them and starts over when they move away.
     pageConvertPrompt.addEventListener("pointerenter", () => {
@@ -708,13 +735,13 @@
         t("page.selection.convert"),
         t("page.selection.convertLabel", { source: match.currency, target: settings.toCurrency })
       );
-      selectionPopup.addEventListener("click", handleConvertSelectionClick);
+      onControl(selectionPopup, "click", handleConvertSelectionClick);
     }
-    selectionPopup.addEventListener("mousedown", (event) => {
+    onControl(selectionPopup, "mousedown", (event) => {
       event.preventDefault();
       event.stopPropagation();
     });
-    selectionPopup.addEventListener("keydown", handleSelectionPopupKeydown);
+    onControl(selectionPopup, "keydown", handleSelectionPopupKeydown);
     document.body.appendChild(selectionPopup);
 
     const popupRect = selectionPopup.getBoundingClientRect();
@@ -847,7 +874,7 @@
       action.type = "button";
       action.className = "ccp-toast-action";
       action.textContent = options.actionLabel;
-      action.addEventListener("click", async () => {
+      onControl(action, "click", async () => {
         // A toast that would dismiss itself stays while its action runs.
         toastTimer?.stop();
         toastTimer = null;
@@ -879,7 +906,7 @@
       dismiss.className = "ccp-toast-dismiss";
       dismiss.textContent = "×";
       dismiss.setAttribute("aria-label", t("page.toast.dismiss"));
-      dismiss.addEventListener("click", () => removeToast());
+      onControl(dismiss, "click", () => removeToast());
       toast.appendChild(dismiss);
     }
 
@@ -977,7 +1004,7 @@
       element.type = "button";
       element.className = "ccp-toast-action";
       element.textContent = label;
-      element.addEventListener("click", handler);
+      onControl(element, "click", handler);
       actions.appendChild(element);
       return element;
     };
@@ -1042,7 +1069,7 @@
     dismiss.className = "ccp-toast-dismiss";
     dismiss.textContent = "×";
     dismiss.setAttribute("aria-label", t("page.review.dismiss"));
-    dismiss.addEventListener("click", () => {
+    onControl(dismiss, "click", () => {
       const answered = reviewRequestTimer === null;
       removeReviewRequest({ fade: true });
       if (!answered) onDismiss();
