@@ -206,7 +206,7 @@ Browse all published versions and download packages on [GitHub Releases](https:/
 
 | Version | Highlights | Download |
 | --- | --- | --- |
-| 2.8.3 | Prices on Chinese shops (Taobao, Tmall, 1688, Pinduoduo, Dangdang, Suning, Huawei Vmall, NetEase Yanxuan and others) convert automatically; "9.9元" prices are recognized | [Chrome](release/2.8.3/twinprice-2.8.3-chrome.zip) · [Firefox](release/2.8.3/twinprice-2.8.3-firefox.zip) |
+| 2.8.3 | Prices on Chinese shops (Taobao, Tmall, 1688, Pinduoduo, Dangdang, Suning, Huawei Vmall, NetEase Yanxuan and others) convert automatically; "9.9元" and "RMB 15,999" prices are recognized | [Chrome](release/2.8.3/twinprice-2.8.3-chrome.zip) · [Firefox](release/2.8.3/twinprice-2.8.3-firefox.zip) |
 | 2.8.2 | The extension ships fifteen interface languages (twinprice.com keeps twenty-two); store descriptions say exactly what a site report sends | [Chrome](release/2.8.2/twinprice-2.8.2-chrome.zip) · [Firefox](release/2.8.2/twinprice-2.8.2-firefox.zip) |
 | 2.8.1 | Chrome Web Store name leads with "Currency Converter" in every language | [Chrome](release/2.8.1/twinprice-2.8.1-chrome.zip) · [Firefox](release/2.8.1/twinprice-2.8.1-firefox.zip) |
 | 2.8.0 | Always convert or skip a site from the page, a setup step for how Twinprice works, a two-way rating ask, a prices-converted count in the popup, and Chilean, Colombian and Peruvian prices | [Chrome](release/2.8.0/twinprice-2.8.0-chrome.zip) · [Firefox](release/2.8.0/twinprice-2.8.0-firefox.zip) |

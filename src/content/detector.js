@@ -762,12 +762,27 @@
       trimmed.length > 40 ||
       NON_PRICE_CONTEXT_PATTERN.test(trimmed) ||
       /[A-Za-z\p{L}]{2,}/u.test(trimmed) ||
-      isFollowedByPercentSign(trimmed, element)
+      isFollowedByPercentSign(trimmed, element) ||
+      isFollowedByCountWord(trimmed, element)
     ) {
       return false;
     }
 
     return isLikelyPriceElement(element);
+  }
+
+  // Chinese counts things with a measure word after the number: ZOL's
+  // <span class="total">共 <b>4775</b> 款</span> is "4775 models in all", and its
+  // "total" class made the bare number look like a price.
+  const COUNT_WORD_AFTER = /^[\s ]*[款件个個条條人次台家种種位张張本份]/u;
+  function isFollowedByCountWord(text, element) {
+    let node = element;
+    for (let level = 0; node && level < 2; level += 1, node = node.parentElement) {
+      const nodeText = node.textContent || "";
+      const at = nodeText.indexOf(text);
+      if (at >= 0 && COUNT_WORD_AFTER.test(nodeText.slice(at + text.length))) return true;
+    }
+    return false;
   }
 
   // React writes a discount as "37<!-- -->%": the "%" sits in the next text node,

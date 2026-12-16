@@ -415,6 +415,8 @@ function detectBlocker(result) {
   const haystack = `${result.title || ""} ${result.bodyPreview || ""}`.toLowerCase();
   const blockers = [
     ["request has been blocked", "Request blocked"],
+    // Uniqlo China's page title.
+    ["accessdeny", "Access denied"],
     // Xianyu: "illegal access, please use a normal browser".
     ["非法访问", "Automated-browser block"],
     // A login page's title: "JD - welcome, please log in".

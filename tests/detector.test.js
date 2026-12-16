@@ -725,6 +725,16 @@ const DETECTION_CASES = [
     converts: { "¥ 103.95": "CNY:103.95" }
   },
   {
+    name: "Apple's Chinese store writes RMB before the amount",
+    lang: "zh-CN",
+    hostname: "www.apple.com.cn",
+    bodyText: "购买 iPhone RMB 15,999 起 或 RMB 667/月 (24 期) 起 RMB 9999 起",
+    currency: "CNY",
+    minConfidence: "medium",
+    converts: { "RMB 15,999": "CNY:15999", "RMB 9999 起": "CNY:9999", "1,299 RMB": "CNY:1299" },
+    inert: ["RMBS 100"]
+  },
+  {
     name: "A hostname that only contains jd.com does not imply yuan",
     lang: "en",
     hostname: "jd.com.example.org",

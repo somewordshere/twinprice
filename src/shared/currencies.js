@@ -17,7 +17,8 @@
     CLP: { symbols: ["CL$", "CLP$"], sharedSymbols: ["$"], locale: "es-CL" },
     // Chinese shops write "9.9元" as often as "¥9.9". Taiwanese ones write 元 for
     // NT dollars too, so it only counts on a page already read as yuan.
-    CNY: { symbols: ["CN¥", "¥", "￥"], sharedSymbols: ["元"], locale: "zh-CN" },
+    // Apple's Chinese store writes "RMB 15,999" (renminbi, the yuan's other name).
+    CNY: { symbols: ["CN¥", "¥", "￥", "RMB"], sharedSymbols: ["元"], locale: "zh-CN" },
     COP: { symbols: ["COL$", "COP$"], sharedSymbols: ["$"], locale: "es-CO" },
     CZK: { symbols: ["Kč"], locale: "cs-CZ" },
     DKK: { symbols: ["kr"], locale: "da-DK" },

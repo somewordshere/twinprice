@@ -9,6 +9,8 @@ called Currency Converter Pro.
 - Prices on Chinese shopping sites now convert. On Pinduoduo, 1688, Suning, Dangdang, Huawei Vmall and NetEase Yanxuan, Twinprice could not tell whether "¥" meant Chinese yuan or Japanese yen, so it didn't offer to convert. It now recognizes these shops and other pages written in Simplified Chinese. Taobao, Tmall, Gome and SMZDM keep working as before.
 - Prices written with 元, such as "9.9元", now convert on Chinese pages. So do prices written right next to other words, such as "现价¥4299" or "¥99起".
 - On pages that take a long time to load, the offer to convert now appears once the page has finished loading. Before, it didn't appear if the prices weren't visible yet when Twinprice first looked.
+- Prices written as "RMB 15,999", as on Apple's Chinese store, now convert.
+- Counts such as "共 4775 款" (4775 models) are no longer converted as if they were prices.
 - Japanese shops are unaffected: on a page in Japanese, "¥" is still read as yen.
 
 ## 2.8.2 · December 8, 2026

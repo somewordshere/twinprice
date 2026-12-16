@@ -417,6 +417,28 @@ for (const shop of [
       <span class="priceText" id="price"><span>¥ 103.00</span></span>
     </body></html>`,
     badges: { "#price": "≈ 10,30 €" }
+  },
+  {
+    name: "Apple China (RMB before the amount)",
+    url: "https://www.apple.com.cn/shop/buy-iphone",
+    html: `<html lang="zh-CN"><body>
+      <p>购买 iPhone</p>
+      <span class="rc-prices-currentprice" id="price"><span class="nowrap">RMB 9999</span> 起</span>
+    </body></html>`,
+    badges: { "#price": "≈ 999,90 €" }
+  },
+  {
+    name: "ZOL (a product count beside prices)",
+    url: "https://detail.zol.com.cn/cell_phone_index/subcate57_list_1.html",
+    html: `<html><body>
+      <p>手机大全 手机报价 这个价格 们 选购</p>
+      <span class="total" id="count">共 <b>4775</b> 款</span>
+      <span class="price" id="price">¥3999</span>
+      <span class="price" id="yuan">1999元</span>
+      <p>¥2499 ¥4599 ¥7599 4599元 7599元</p>
+    </body></html>`,
+    badges: { "#price": "≈ 399,90 €", "#yuan": "≈ 199,90 €" },
+    noBadge: ["#count"]
   }
 ]) {
   test(`${shop.name} offers to convert its yuan prices`, async ({ context, extensionWorker }) => {
