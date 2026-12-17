@@ -7,7 +7,7 @@
   color-scheme: light dark;
 
   /* Type ------------------------------------------------------------------ */
-  --font-ui: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-ui: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", "Cascadia Mono", "Segoe UI Mono",
     Consolas, "Liberation Mono", monospace;
 
@@ -18,7 +18,6 @@
   --fs-base: 13px;
   --fs-sm: 12px;
   --fs-xs: 11px;
-  --fs-2xs: 10px;
 
   --fw-regular: 400;
   --fw-medium: 500;
@@ -339,7 +338,7 @@ h1 {
   padding-left: 2px;
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
+  font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -361,9 +360,9 @@ h1 {
   line-height: 1;
   overflow: hidden;
 }
-.currency-disc[data-length="long"] { font-size: var(--fs-2xs); letter-spacing: -0.02em; }
+.currency-disc[data-length="long"] { font-size: var(--fs-xs); letter-spacing: -0.02em; }
 .currency-disc[data-length="medium"] { font-size: var(--fs-sm); }
-.currency-disc[data-auto="true"] { color: var(--text-secondary); font-size: var(--fs-2xs); letter-spacing: 0.02em; }
+.currency-disc[data-auto="true"] { color: var(--text-secondary); font-size: var(--fs-xs); letter-spacing: 0.02em; }
 
 /* Combobox --------------------------------------------------------------- */
 
@@ -460,7 +459,7 @@ h1 {
 .recent-pairs-label {
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
+  font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -473,7 +472,7 @@ h1 {
   background: var(--bg-card);
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
+  font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
   white-space: nowrap;
 }
@@ -633,7 +632,7 @@ button:disabled, select:disabled, input:disabled { cursor: not-allowed; opacity:
   justify-content: space-between;
   gap: var(--sp-4);
 }
-.quick-source-required p { margin: 0; color: var(--text-secondary); font-size: var(--fs-xs); line-height: 1.35; }
+.quick-source-required p { margin: 0; color: var(--text-secondary); font-size: var(--fs-sm); line-height: 1.35; }
 .quick-source-required button { min-width: 148px; min-height: 32px; padding: var(--sp-2) 9px; font-size: var(--fs-xs); }
 
 .quick-converter-grid {
@@ -647,7 +646,7 @@ button:disabled, select:disabled, input:disabled { cursor: not-allowed; opacity:
   padding-left: 0;
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
+  font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -733,7 +732,9 @@ button:disabled, select:disabled, input:disabled { cursor: not-allowed; opacity:
 }
 .page-options[open] summary::after { transform: rotate(225deg) translate(-2px, -2px); }
 .page-options summary:focus-visible { outline: 3px solid var(--focus-outline); outline-offset: 2px; }
-.page-options[inert] > summary { cursor: not-allowed; opacity: 0.55; }
+/* Unavailable on this tab: the label stays readable, the chevron dims. */
+.page-options[inert] > summary { cursor: not-allowed; }
+.page-options[inert] > summary::after { opacity: 0.4; }
 .page-options-content {
   padding: 0 var(--sp-4) var(--sp-4);
   overflow: hidden;
@@ -815,14 +816,14 @@ button:disabled, select:disabled, input:disabled { cursor: not-allowed; opacity:
   font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
 }
-.appearance-help { margin: 0 0 var(--sp-4); color: var(--text-secondary); font-size: var(--fs-xs); line-height: 1.4; }
+.appearance-help { margin: 0 0 var(--sp-4); color: var(--text-secondary); font-size: var(--fs-sm); line-height: 1.4; }
 .appearance-color-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
 .color-setting { min-width: 0; }
 .setting-label, .shape-picker > legend, .preview-label {
   display: block;
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
+  font-size: var(--fs-xs);
   font-weight: var(--fw-semibold);
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -850,7 +851,7 @@ button:disabled, select:disabled, input:disabled { cursor: not-allowed; opacity:
   text-transform: uppercase;
 }
 .color-hex[aria-invalid="true"] { border-color: var(--error-color); box-shadow: 0 0 0 1px var(--error-color); }
-.color-format-help { margin: var(--sp-1) 0 0; color: var(--text-secondary); font-size: var(--fs-2xs); }
+.color-format-help { margin: var(--sp-1) 0 0; color: var(--text-secondary); font-size: var(--fs-xs); }
 
 .shape-picker { min-width: 0; margin: var(--sp-4) 0 0; padding: 0; border: 0; }
 .shape-picker > legend { margin-bottom: var(--sp-1); padding: 0; }
@@ -921,7 +922,7 @@ button:disabled, select:disabled, input:disabled { cursor: not-allowed; opacity:
   min-height: 28px;
   margin: var(--sp-3) 0 0;
   color: var(--text-secondary);
-  font-size: var(--fs-2xs);
+  font-size: var(--fs-xs);
   line-height: 1.4;
 }
 .appearance-contrast[data-kind="pass"] { color: var(--success-color); }
@@ -1002,7 +1003,7 @@ button:disabled, select:disabled, input:disabled { cursor: not-allowed; opacity:
 .report-site-note {
   margin: 0;
   color: var(--text-secondary);
-  font-size: var(--fs-2xs);
+  font-size: var(--fs-xs);
   line-height: 1.35;
 }
 .report-site[data-state="error"] .report-site-note { color: var(--banner-error-text); }
@@ -1014,7 +1015,7 @@ button:disabled, select:disabled, input:disabled { cursor: not-allowed; opacity:
   overflow: hidden;
   color: var(--text-secondary);
   font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
+  font-size: var(--fs-xs);
   line-height: 1.3;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1106,7 +1107,7 @@ kbd {
   background: var(--input-bg);
   color: var(--text-primary);
   font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
+  font-size: var(--fs-xs);
 }
 .sr-only {
   position: absolute;
