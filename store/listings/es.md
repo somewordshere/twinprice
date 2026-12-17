@@ -19,7 +19,7 @@ QUÉ PUEDES CONVERTIR
 
 MONEDAS
 - Más de 160 monedas de destino, con búsqueda por código o nombre
-- 88 monedas detectadas automáticamente en la página
+- 113 monedas detectadas automáticamente en la página
 - Formatos correctos, como el yen sin decimales y el dinar con tres
 
 HECHO PARA TIENDAS REALES

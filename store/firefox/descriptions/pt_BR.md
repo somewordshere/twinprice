@@ -13,7 +13,7 @@ Funciona no Firefox para Windows, macOS e Linux, e no **Firefox para Android**.
 **Moedas**
 
 - Mais de 160 moedas de destino, com busca por código ou nome
-- 88 moedas detectadas automaticamente na página
+- 113 moedas detectadas automaticamente na página
 - Formatos corretos, como o iene sem casas decimais e o dinar com três
 
 **Feito para lojas de verdade**

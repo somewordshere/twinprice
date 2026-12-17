@@ -19,7 +19,7 @@ O QUE VOCÊ PODE CONVERTER
 
 MOEDAS
 - Mais de 160 moedas de destino, com busca por código ou nome
-- 88 moedas detectadas automaticamente na página
+- 113 moedas detectadas automaticamente na página
 - Formatos corretos, como o iene sem casas decimais e o dinar com três
 
 FEITO PARA LOJAS DE VERDADE

@@ -19,7 +19,7 @@ NELERİ ÇEVİREBİLİRSİN
 
 PARA BİRİMLERİ
 - Çevirebileceğin 160'tan fazla para birimi; koda veya ada göre aranabilir
-- Sayfadan otomatik algılanan 88 para birimi
+- Sayfadan otomatik algılanan 113 para birimi
 - Doğru biçimler: ondalıksız yen, üç ondalıklı dinar gibi
 
 GERÇEK MAĞAZALAR İÇİN YAPILDI

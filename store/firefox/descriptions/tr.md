@@ -13,7 +13,7 @@ Windows, macOS ve Linux'ta Firefox'ta ve **Android için Firefox**'ta çalışı
 **Para birimleri**
 
 - Çevirebileceğin 160'tan fazla para birimi; koda veya ada göre aranabilir
-- Sayfadan otomatik algılanan 88 para birimi
+- Sayfadan otomatik algılanan 113 para birimi
 - Doğru biçimler: ondalıksız yen, üç ondalıklı dinar gibi
 
 **Gerçek mağazalar için yapıldı**

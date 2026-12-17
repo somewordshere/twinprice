@@ -685,10 +685,11 @@ const DETECTION_CASES = [
     minConfidence: "medium",
     converts: {
       "¥29.9": "CNY:29.9", "￥ 1,299": "CNY:1299", "9.9元": "CNY:9.9", "1.5万元": "CNY:15000",
+      // A unit straight after an amount with a sign before it sizes it too.
+      "¥1.5万": "CNY:15000", "¥5亿": "CNY:500000000",
       "¥99起": "CNY:99", "到手价¥199": "CNY:199"
     },
-    // "¥1.5万" is 15,000 yuan, never 1.5; the count unit is only read before 元.
-    inert: ["¥1.5万", "iPhone15元"]
+    inert: ["iPhone15元"]
   },
   {
     name: "zh-Hans names the yuan (Huawei Vmall, Pinduoduo)",
@@ -1129,7 +1130,10 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
         }
         return metas
           .filter((meta) => selector.split(",").includes(meta.selector))
-          .map((meta) => ({ getAttribute: (name) => (name === "content" ? meta.content : null), textContent: "" }));
+          .map((meta) => ({
+            getAttribute: (name) => (meta.attributes ? meta.attributes[name] ?? null : name === "content" ? meta.content : null),
+            textContent: ""
+          }));
       },
       querySelector(selector) {
         const meta = metas.find((candidate) => candidate.selector === selector);
@@ -1404,7 +1408,28 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
   assert.equal(read("1百万円", "JPY"), "1百万円=1000000");
   assert.equal(read("3억 5천만원", "KRW"), "3억 5천만원=350000000");
   assert.equal(read("1만5000원", "KRW"), "1만5000원=15000");
-  assert.equal(read("¥5千", "JPY"), "", "a unit after a prefix symbol is still left alone");
+  // A unit after an amount with a sign before it, and grouped parts between units.
+  assert.equal(read("¥5千", "JPY"), "¥5千=5000");
+  assert.equal(read("¥3万", "JPY"), "¥3万=30000");
+  assert.equal(read("$68萬", "TWD"), "$68萬=680000");
+  assert.equal(read("$1,288萬", "TWD"), "$1,288萬=12880000");
+  assert.equal(read("₩5만", "KRW"), "₩5만=50000");
+  assert.equal(read("1億2,000万円", "JPY"), "1億2,000万円=120000000");
+  assert.equal(read("3억 5,000만원", "KRW"), "3억 5,000만원=350000000");
+  // Won, yen and yuan only after the amount: these are words.
+  for (const [text, currency] of [
+    ["회원 1,234명", "KRW"], ["병원 24시간", "KRW"], ["직원 50명", "KRW"], ["半円3つ", "JPY"],
+    ["楕円 2個セット", "JPY"], ["関東一円 5店舗", "JPY"], ["公元2026年", "CNY"], ["单元 3 室", "CNY"],
+    ["公元525年", "TWD"]
+  ]) assert.equal(read(text, currency), "", text);
+  // Japanese shops end a price with a dash; a hyphen into a word still ends nothing.
+  assert.equal(read("¥1,298-", "JPY"), "¥1,298=1298");
+  assert.equal(read("$5-ish", "USD"), "");
+  assert.equal(read("$5-$10", "USD"), "$5=5 | $10=10");
+  // A hyphen after a symbol in letters is a dash; one after a word joins it.
+  assert.equal(read("in Rs-299 / box", "PKR"), "Rs-299=299");
+  assert.equal(read("Yamaha YZF-R1", "ZAR"), "");
+  assert.equal(read("USD -10.00", "EUR"), "USD -10.00=-10");
   // No amount starts with a zero followed by more digits.
   assert.equal(read("Call £ 0800 123 456", "GBP"), "");
   assert.equal(read("£ 020 7946 0958", "GBP"), "");
@@ -1419,6 +1444,155 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
   assert.equal(read("USD29 deal", "EUR"), "");
   assert.equal(read("PLN46.19", "EUR"), "PLN46.19=46.19");
   assert.equal(read("BHD837", "BHD"), "BHD837=837");
+}
+
+// The second detection audit (2026-12-17).
+{
+  const detector = detectorForDocument({ hostname: "www.example.com" });
+  const read = (text, currency) => detector.findCurrencyMatches(text, { pageDetection: { currency, confidence: "high" } })
+    .map(({ raw, amount, currency: found }) => `${raw.trim()}=${found}:${amount}`)
+    .join(" | ");
+
+  // Size words and letters set off by a space, in many languages.
+  for (const [text, currency, expected] of [
+    ["₹ 85 L", "INR", "₹ 85 L=INR:8500000"],
+    ["Rs 50 L", "PKR", "Rs 50 L=PKR:5000000"],
+    ["₹ 2 Arab", "INR", "₹ 2 Arab=INR:2000000000"],
+    ["₹ 25 हज़ार", "INR", "₹ 25 हज़ार=INR:25000"],
+    ["฿ 3.5 ล้าน", "THB", "฿ 3.5 ล้าน=THB:3500000"],
+    ["$5 bln", "AUD", "$5 bln=AUD:5000000000"],
+    ["$2.5 tn", "AUD", "$2.5 tn=AUD:2500000000000"],
+    ["$5 M", "AUD", "$5 M=AUD:5000000"],
+    ["£30 K", "GBP", "£30 K=GBP:30000"],
+    ["Rp 1,5 M", "IDR", "Rp 1,5 M=IDR:1500000000"],
+    ["R$ 5 bi", "BRL", "R$ 5 bi=BRL:5000000000"],
+    ["R$ 300 mi", "BRL", "R$ 300 mi=BRL:300000000"],
+    ["R$ 1,2 tri", "BRL", "R$ 1,2 tri=BRL:1200000000000"],
+    ["$1.5 mdp", "MXN", "$1.5 mdp=MXN:1500000"],
+    ["€5 εκατ.", "EUR", "€5 εκατ.=EUR:5000000"],
+    ["€5 mds", "EUR", "€5 mds=EUR:5000000000"],
+    ["500 e Ft", "HUF", "500 e Ft=HUF:500000"],
+    ["15 tr ₫", "VND", "15 tr ₫=VND:15000000"],
+    ["$5.000 MM", "COP", "$5.000 MM=COP:5000000000"],
+    ["1,5 million d'euros", "EUR", "1,5 million d'euros=EUR:1500000"],
+    // "MN" and "M.N." after a peso price are moneda nacional, not millions.
+    ["$1,299 MN", "MXN", "$1,299 MN=MXN:1299"],
+    ["$1,299 M.N.", "MXN", "$1,299 M.N.=MXN:1299"],
+    // Clothing sizes, sweets and millimetres are not sizes of the amount.
+    ["$19.99 M L XL", "USD", "$19.99=USD:19.99"],
+    ["$5 M&Ms", "USD", "$5=USD:5"],
+    ["$5 mm", "AUD", ""],
+    ["Bohrer 5 mm € 2,99", "EUR", "€ 2,99=EUR:2.99"]
+  ]) assert.equal(read(text, currency), expected, text);
+
+  // Dinars with three decimals: a comma groups thousands, except in Tunisia.
+  assert.equal(read("JD 12,500", "JOD"), "JD 12,500=JOD:12500");
+  assert.equal(read("45,900 DT", "TND"), "45,900 DT=TND:45.9");
+  assert.equal(read("KD 49.5", "KWD"), "KD 49.5=KWD:49.5");
+
+  // Codes that are also words, abbreviations or events.
+  for (const [text, currency, expected] of [
+    ["RON 95 octane", "MYR", ""],
+    ["Super RON 95: 1,72 €", "EUR", "1,72 €=EUR:1.72"],
+    ["100 RON", "RON", "100 RON=RON:100"],
+    ["CNY 2026 Collection", "SGD", ""],
+    ["AMD 760 chipset", "AMD", ""],
+    ["INR 500 per month", "INR", "INR 500=INR:500"],
+    ["ZOLL AED 3 Defibrillator £1,895", "GBP", "£1,895=GBP:1895"],
+    ["COP16 en Cali", "COP", ""],
+    ["la COP 16", "COP", ""],
+    ["USD/JPY 155.23", "USD", ""],
+    ["NOK 4.65 +0.02 (+0.43%)", "USD", ""],
+    ["Gel 2 Stück 3,99 €", "EUR", "3,99 €=EUR:3.99"],
+    ["Chf 2 Probe 5 €", "EUR", "5 €=EUR:5"]
+  ]) assert.equal(read(text, currency), expected, text);
+
+  // Symbols spelled in capitals that also name models.
+  assert.equal(read("Audi R8", "ZAR"), "");
+  assert.equal(read("BMW R 1250 GS", "ZAR"), "");
+  assert.equal(read("Nike KD17", "KWD"), "");
+  assert.equal(read("R99", "ZAR"), "R99=ZAR:99");
+  assert.equal(read("KD 17.500", "KWD"), "KD 17.500=KWD:17.5");
+
+  // A dollar code beside "$" names the dollar on any page; "$" after a letter is
+  // another spelling, not the page's dollar.
+  for (const [text, currency, expected] of [
+    ["$49.99 USD", "CAD", "$49.99 USD=USD:49.99"],
+    ["AUD $49.99", "USD", "AUD $49.99=AUD:49.99"],
+    ["29,99 $ US", "CAD", "29,99 $ US=USD:29.99"],
+    ["CDN$ 79.99", "USD", "CDN$ 79.99=CAD:79.99"],
+    ["Mex$ 1,399", "USD", "Mex$ 1,399=MXN:1399"],
+    ["$29.99 Dlls", "MXN", "$29.99 Dlls=USD:29.99"],
+    ["美金$100", "TWD", "美金$100=USD:100"],
+    ["USD$1,290", "TWD", "USD$1,290=USD:1290"],
+    ["Z$ 1,000", "USD", ""],
+    ["L＄ 500", "USD", ""],
+    ["＄1,290", "TWD", "＄1,290=TWD:1290"],
+    ["￦29,900", "KRW", "￦29,900=KRW:29900"],
+    ["$1,299", "KHR", "$1,299=USD:1299"],
+    ["B$50", "BSD", "B$50=BSD:50"],
+    ["B$50", "USD", "B$50=BND:50"],
+    ["ZiG 350.00", "USD", "ZiG 350.00=ZWG:350"]
+  ]) assert.equal(read(text, currency), expected, text);
+
+  // Digits of other scripts, and the dot after a rupee sign written in one.
+  for (const [text, currency, expected] of [
+    ["₹१,२९९", "INR", "₹१,२९९=INR:1299"],
+    ["৳১,২৯৯", "BDT", "৳১,২৯৯=BDT:1299"],
+    ["১২০৳", "BDT", "১২০৳=BDT:120"],
+    ["฿๑,๒๙๙", "THB", "฿๑,๒๙๙=THB:1299"],
+    ["रु. १२,९९९", "NPR", "रु. १२,९९९=NPR:12999"],
+    ["ரூ. 49,000", "LKR", "ரூ. 49,000=LKR:49000"],
+    ["රු. 49,000", "LKR", "රු. 49,000=LKR:49000"]
+  ]) assert.equal(read(text, currency), expected, text);
+
+  // Characters that take no room are read as spaces, and the badge keeps the page's text.
+  const [wrapped] = detector.findCurrencyMatches("1\u200b299,99 €", { pageDetection: { currency: "EUR", confidence: "high" } });
+  assert.equal(wrapped.raw, "1\u200b299,99 €");
+  assert.equal(wrapped.amount, 1299.99);
+  assert.equal(read("29\u00ad,99 €", "EUR"), "", "a soft hyphen never leaves 0.99");
+  assert.equal(read("\u0662\u0669\u0669\u200f ر.س", "SAR"), "\u0662\u0669\u0669\u200f ر.س=SAR:299");
+
+  // Local words and endings.
+  for (const [text, currency, expected] of [
+    ["1299 ლ", "GEL", "1299 ლ=GEL:1299"],
+    ["5 ლიტრი", "GEL", ""],
+    ["129,000 دينار", "IQD", "129,000 دينار=IQD:129000"],
+    ["129,000 دينار", "USD", ""],
+    ["1 299,-", "PLN", "1 299,-=PLN:1299"],
+    ["Rp. 1.299.000", "IDR", "Rp. 1.299.000=IDR:1299000"],
+    ["29.99 US dollars", "EUR", "29.99 US dollars=USD:29.99"]
+  ]) assert.equal(read(text, currency), expected, text);
+}
+
+// Page signals from the second audit.
+{
+  const detected = (page) => detectorForDocument(page).getPageCurrencyDetection();
+  // Country codes and old codes some sites write as the page language.
+  for (const [lang, currency] of [["kr", "KRW"], ["jp", "JPY"], ["ua", "UAH"], ["iw", "ILS"], ["cn", "CNY"], ["bn", "BDT"]]) {
+    assert.equal(detected({ lang, hostname: "shop.example.com" }).currency, currency, lang);
+  }
+  for (const [hostname, currency] of [
+    ["www.example.fo", "DKK"], ["www.example.com.na", "NAD"], ["www.example.co.zw", "USD"], ["www.example.bt", "BTN"]
+  ]) assert.equal(detected({ hostname }).currency, currency, hostname);
+  // Shops' own names for currencies in their product data.
+  for (const [content, currency] of [["RMB", "CNY"], ["NTD", "TWD"], ["TL", "TRY"]]) {
+    const page = { hostname: "shop.example.com", metas: [{ selector: "meta[itemprop='priceCurrency']", content }] };
+    assert.equal(detected(page).currency, currency, content);
+  }
+  // A currency switcher's choices and a header's list of codes name no currency.
+  const switcher = detected({
+    hostname: "shop.example.com",
+    lang: "en",
+    bodyText: "Sale $49.99",
+    metas: ["NZD", "AUD", "USD", "EUR", "GBP"].map((code) => ({ selector: "[data-currency]", attributes: { "data-currency": code } }))
+  });
+  assert.ok(!switcher.signals.includes("structured metadata"), JSON.stringify(switcher));
+  const listed = detected({ hostname: "shop.example.com", lang: "en", bodyText: "USD EUR GBP AUD NZD CAD Sale $49.95" });
+  assert.ok(!listed.signals.includes("visible currency code"), JSON.stringify(listed));
+  // Fuel octane in a page about fuel is not a page in lei.
+  const octane = detected({ hostname: "en.wikipedia.org", lang: "en", bodyText: "92 RON, 95 RON, 98 RON and 100 RON fuel" });
+  assert.notEqual(octane.currency, "RON");
 }
 
 console.log("detector tests passed");

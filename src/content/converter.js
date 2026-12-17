@@ -4,6 +4,10 @@
     "SCRIPT", "STYLE", "NOSCRIPT", "TEXTAREA", "INPUT", "SELECT", "OPTION",
     "CODE", "PRE", "SVG", "CANVAS"
   ]);
+  // Elements inside an SVG keep their lowercase names ("text", "tspan"), so
+  // SKIP_TAGS never matched them: a chart's "79,99 €" label got a badge drawn
+  // over the chart.
+  const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
   const OWNED_SELECTOR = "ccp-conversion[data-ccp-owned='true']";
   const UI_SELECTOR = ".ccp-toast, .ccp-selection-popup, .ccp-page-prompt";
   const MAX_TEXT_NODES_PER_SCAN = 5000;
@@ -14,7 +18,7 @@
   const DOM_WRITE_BATCH_SIZE = 200;
   const MAX_DISCOVERY_TEXT_NODES = 6000;
   const MAX_DISCOVERY_PRICE_ELEMENTS = 300;
-  const POSSIBLE_PRICE_TEXT_PATTERN = /[0-9０-９٠-٩۰-۹]/;
+  const POSSIBLE_PRICE_TEXT_PATTERN = new RegExp(CurrencyNumberParser.DIGIT);
   const QUICK_CURRENCY_MARKER_PATTERN = new RegExp(
     [...new Set(Object.entries(CurrencyCatalog.CURRENCY_META).flatMap(([currency, meta]) =>
       [currency, ...(meta.codeSpellings || []), ...meta.symbols, ...(meta.aliases || []), ...(meta.sharedSymbols || [])]
@@ -42,7 +46,10 @@
     "[data-testid*='price' i]",
     "[aria-label*='price' i]"
   ].join(",");
-  const SPLIT_INTEGER_PATTERN = /^\d+(?:[\s .']\d{3})*$/u;
+  const SPLIT_INTEGER_PATTERN = /^\d+(?:[\s .']\d{3})*[.,]?$/u;
+  // The integer at the very end of a text node, right before its raised cents:
+  // "89" in "89<sup>99</sup> Lei", "1389." in "пцд 1389.<sup>00</sup> €".
+  const SPLIT_TEXT_INTEGER_PATTERN = /(?<![\d.,'])\d+(?:[ .'\u00a0\u202f]\d{3})*[.,]?$/u;
   const SPLIT_FRACTION_START_PATTERN = /^\s*\d{2}(?!\d)/u;
   const SPLIT_PART_CLASS_PATTERN =
     /(?:^|[-_\s])(?:major|minor|int|integer|dec|decimal|whole|fraction|frac|cents?)(?=$|[-_\s])/i;
@@ -379,6 +386,7 @@
     prioritizeViewportElements(prioritizedPriceElements);
     for (const element of prioritizedPriceElements) {
       if (
+        element.namespaceURI === SVG_NAMESPACE ||
         element.closest("[hidden], [inert], [aria-hidden='true'], template") ||
         element.isContentEditable ||
         !isRendered(element) ||
@@ -566,7 +574,7 @@
     const nodeText = node.nodeValue || "";
     if (
       !node.parentElement ||
-      SKIP_TAGS.has(node.parentElement.tagName) ||
+      isSkippedElement(node.parentElement) ||
       !QUICK_CURRENCY_MARKER_PATTERN.test(nodeText)
     ) return;
     if (CurrencyDetector.findCurrencyMatches(nodeText, {
@@ -597,7 +605,7 @@
     const parent = node.parentElement;
     if (
       !parent ||
-      SKIP_TAGS.has(parent.tagName) ||
+      isSkippedElement(parent) ||
       (!QUICK_CURRENCY_MARKER_PATTERN.test(node.nodeValue) && !CurrencyDetector.isLikelyPriceElement(parent)) ||
       parent.isContentEditable ||
       parent.closest(PRICE_FRAGMENT_SELECTOR) ||
@@ -634,6 +642,7 @@
     for (const element of [...elements].reverse().sort((a, b) => elementDepth(b) - elementDepth(a))) {
       if (
         !holdsSplitPrice(element) ||
+        element.namespaceURI === SVG_NAMESPACE ||
         element.matches(PRICE_FRAGMENT_SELECTOR) ||
         element.closest("[hidden], [inert], [aria-hidden='true'], template") ||
         element.isContentEditable ||
@@ -685,7 +694,11 @@
     while (walker.nextNode()) {
       const value = walker.currentNode.nodeValue || "";
       if (isSplitPriceFraction(walker.currentNode)) {
-        joined = `${joined.trimEnd()}.${value.trimStart()}`;
+        // "1389." already has its point; "1.389" groups with dots, so its cents
+        // follow a comma.
+        const before = joined.trimEnd();
+        const separator = /[.,]$/.test(before) ? "" : /\d\.\d{3}$/.test(before) ? "," : ".";
+        joined = `${before}${separator}${value.trimStart()}`;
         found = true;
       } else {
         joined += value;
@@ -698,21 +711,35 @@
   // the bare integer in the element just before it. Both parts must be named as
   // price parts (major/minor, int/dec, whole/fraction), so "2" items beside
   // "99 zł" is not read as 2.99 zł.
+  //
+  // Cents raised in a <sup> are always a fraction, and so are cents named as
+  // such right after the integer's own text: ozone.bg's "1389.<sup>00</sup> €"
+  // and trendyol's "131,<span class="decimal-part">83</span> zł".
   function isSplitPriceFraction(node) {
     const fraction = node.parentElement;
     if (!fraction || !SPLIT_FRACTION_START_PATTERN.test(node.nodeValue || "")) return false;
     for (let sibling = node.previousSibling; sibling; sibling = sibling.previousSibling) {
       if (sibling.nodeType !== Node.TEXT_NODE || sibling.nodeValue?.trim()) return false;
     }
-    let integer = fraction.previousSibling;
+    const fractionClass = fraction.getAttribute("class") || "";
+    const raised = fraction.tagName === "SUP";
+    const glued = fraction.previousSibling;
+    if (glued?.nodeType === Node.TEXT_NODE && glued.nodeValue?.trim()) {
+      return SPLIT_TEXT_INTEGER_PATTERN.test(glued.nodeValue) &&
+        (raised || SPLIT_PART_CLASS_PATTERN.test(fractionClass));
+    }
+    let integer = glued;
     while (integer?.nodeType === Node.TEXT_NODE && !integer.nodeValue?.trim()) {
       integer = integer.previousSibling;
     }
     if (integer?.nodeType !== Node.ELEMENT_NODE) return false;
     if (!SPLIT_INTEGER_PATTERN.test(integer.textContent?.trim() || "")) return false;
-    return SPLIT_PART_CLASS_PATTERN.test(
-      `${integer.getAttribute("class") || ""} ${fraction.getAttribute("class") || ""}`
-    );
+    return raised ||
+      SPLIT_PART_CLASS_PATTERN.test(`${integer.getAttribute("class") || ""} ${fractionClass}`);
+  }
+
+  function isSkippedElement(element) {
+    return SKIP_TAGS.has(element.tagName) || element.namespaceURI === SVG_NAMESPACE;
   }
 
   // Whether the element's text is spread over more than one node, so no single

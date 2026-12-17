@@ -19,7 +19,7 @@ CE QUE VOUS POUVEZ CONVERTIR
 
 DEVISES
 - Plus de 160 devises de destination, avec recherche par code ou par nom
-- 88 devises détectées automatiquement sur la page
+- 113 devises détectées automatiquement sur la page
 - Formats corrects, comme le yen sans décimales et le dinar avec trois
 
 PENSÉ POUR DE VRAIES BOUTIQUES

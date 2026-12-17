@@ -1,5 +1,16 @@
 (function initializeNumberParser(global) {
-  const digit = "[0-9０-９٠-٩۰-۹]";
+  // The zero of each set of decimal digits shops write besides 0-9: Arabic-Indic,
+  // Persian, Devanagari, Bengali, Gurmukhi, Gujarati, Odia, Tamil, Telugu, Kannada,
+  // Malayalam, Thai, Lao, Myanmar, Khmer and full-width.
+  const DIGIT_ZEROS = [
+    0x0660, 0x06f0, 0x0966, 0x09e6, 0x0a66, 0x0ae6, 0x0b66, 0x0be6, 0x0c66, 0x0ce6,
+    0x0d66, 0x0e50, 0x0ed0, 0x1040, 0x17e0, 0xff10
+  ];
+  const digitRanges = DIGIT_ZEROS
+    .map((zero) => `\\u${zero.toString(16).padStart(4, "0")}-\\u${(zero + 9).toString(16).padStart(4, "0")}`)
+    .join("");
+  const digit = `[0-9${digitRanges}]`;
+  const OTHER_DIGIT = new RegExp(`[${digitRanges}]`, "g");
   const thousandsSeparator = "[.,，．'’\\s\\u00a0\\u202f\\u066b\\u066c]";
   const decimalSeparator = "[.,，．\\u066b]";
   const dash = "[\\-–—−]";
@@ -8,7 +19,7 @@
   const integer = `(?:${indianGroupedInteger}|${westernGroupedInteger}|${digit}+)`;
   const capture = `([+\\-−]?(?:${integer}(?:${decimalSeparator}${digit}{1,3}|${decimalSeparator}${dash})?|${decimalSeparator}${digit}{1,3}))`;
 
-  function parseLocaleNumber(value, { allowThreeDecimals = false } = {}) {
+  function parseLocaleNumber(value, { allowThreeDecimals = false, threeDecimalComma = allowThreeDecimals } = {}) {
     const input = normalizeDigits(value).trim().replace(/−/g, "-")
       .replace(/[，٬]/g, ",").replace(/[．٫]/g, ".");
     // Validate the whole input before removing grouping marks. parseFloat would
@@ -31,7 +42,7 @@
         : compact.replace(/\./g, "").replace(",", ".");
     } else if (lastComma > -1) {
       const decimals = compact.length - lastComma - 1;
-      normalized = (decimals <= 2 || (allowThreeDecimals && compact.indexOf(",") === lastComma))
+      normalized = (decimals <= 2 || (allowThreeDecimals && threeDecimalComma && compact.indexOf(",") === lastComma))
         ? compact.replace(/\./g, "").replace(",", ".")
         : compact.replace(/,/g, "");
     } else {
@@ -46,10 +57,11 @@
   }
 
   function normalizeDigits(value) {
-    return value
-      .replace(/[０-９]/g, (character) => String.fromCharCode(character.charCodeAt(0) - 0xfee0))
-      .replace(/[٠-٩]/g, (character) => String(character.charCodeAt(0) - 0x0660))
-      .replace(/[۰-۹]/g, (character) => String(character.charCodeAt(0) - 0x06f0));
+    return value.replace(OTHER_DIGIT, (character) => {
+      const code = character.charCodeAt(0);
+      const zero = DIGIT_ZEROS.find((start) => code >= start && code <= start + 9);
+      return String(code - zero);
+    });
   }
 
   function escapeRegex(value) {
@@ -59,10 +71,10 @@
   // Letters of scripts that put spaces between words. A marker spelled in one must
   // not start or end inside a word: "Rp" is not in "Rpm", nor the dinar's "дин" in
   // "один" (one). Chinese, Japanese, Korean and Thai attach words to amounts and
-  // are left out.
-  const spacedLetter = "[\\p{sc=Latin}\\p{sc=Cyrillic}\\p{sc=Greek}\\p{sc=Armenian}" +
+  // are left out. A script's own digits are not letters: "৳১২০" is 120 taka.
+  const spacedLetter = "(?:(?!\\p{N})[\\p{sc=Latin}\\p{sc=Cyrillic}\\p{sc=Greek}\\p{sc=Armenian}" +
     "\\p{sc=Georgian}\\p{sc=Hebrew}\\p{sc=Arabic}\\p{sc=Ethiopic}\\p{sc=Devanagari}" +
-    "\\p{sc=Bengali}\\p{sc=Sinhala}]";
+    "\\p{sc=Bengali}\\p{sc=Sinhala}])";
   const spacedLetterAtStart = new RegExp(`^${spacedLetter}`, "u");
   const spacedLetterOrDotAtEnd = new RegExp(`(?:${spacedLetter}|\\.)$`, "u");
 
@@ -76,6 +88,7 @@
 
   global.CurrencyNumberParser = Object.freeze({
     NUMBER_CAPTURE: capture,
+    DIGIT: digit,
     parseLocaleNumber,
     normalizeDigits,
     buildMarkerPattern

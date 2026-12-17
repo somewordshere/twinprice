@@ -13,7 +13,7 @@ Works in Firefox on Windows, macOS and Linux, and in **Firefox for Android**.
 **Currencies**
 
 - Over 160 currencies to convert into, searchable by code or name
-- 88 currencies detected automatically from the page
+- 113 currencies detected automatically from the page
 - Correct formats, including yen with no decimals and dinar with three
 
 **Made for real shops**

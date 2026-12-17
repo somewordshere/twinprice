@@ -81,6 +81,10 @@ test("conversion controls cannot trigger the shop's delegated navigation handler
   const timeOrigin = await shop.evaluate(() => performance.timeOrigin);
   await shop.locator(".ccp-page-prompt-action").click();
   await expect(shop.locator(".ccp-badge")).toContainText("90,00");
+  // The badge is drawn before the conversion call returns, and the button turns
+  // into "restore" only then. A key press never waits for a disabled button, so
+  // pressing as soon as the badge showed could land on the busy one.
+  await expect(shop.locator(".ccp-page-prompt")).toHaveAttribute("data-state", "success");
   await shop.locator(".ccp-page-prompt-action").press("Enter");
   await expect(shop.locator(".ccp-badge")).toHaveCount(0);
   await runPageCommand(extensionWorker, "RUN_SITE_CONVERSION");

@@ -19,7 +19,7 @@ WAS DU UMRECHNEN KANNST
 
 WÄHRUNGEN
 - Über 160 Zielwährungen, durchsuchbar nach Code oder Name
-- 88 Währungen werden auf der Seite automatisch erkannt
+- 113 Währungen werden auf der Seite automatisch erkannt
 - Richtige Formate, z. B. Yen ohne Nachkommastellen und Dinar mit drei
 
 GEMACHT FÜR ECHTE SHOPS

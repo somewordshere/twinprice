@@ -13,7 +13,7 @@ Działa w Firefoksie na Windowsie, macOS i Linuksie oraz w **Firefoksie na Andro
 **Waluty**
 
 - Ponad 160 walut docelowych, z wyszukiwaniem po kodzie lub nazwie
-- 88 walut rozpoznawanych automatycznie na stronie
+- 113 walut rozpoznawanych automatycznie na stronie
 - Poprawny format, np. jen bez groszy i dinar z trzema miejscami po przecinku
 
 **Dla prawdziwych sklepów**

@@ -13,7 +13,7 @@ Funguje ve Firefoxu ve Windows, macOS a Linuxu a také ve **Firefoxu pro Android
 **Měny**
 
 - Převod do více než 160 měn s hledáním podle kódu nebo názvu
-- 88 měn rozpoznaných automaticky přímo ze stránky
+- 113 měn rozpoznaných automaticky přímo ze stránky
 - Správné formáty včetně jenu bez desetinných míst a dináru se třemi
 
 **Pro skutečné obchody**

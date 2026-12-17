@@ -590,6 +590,25 @@ for (const shop of [
     </body></html>`,
     badges: { "#split": "≈ 34,99 €" },
     none: ["#model"]
+  },
+  // From the second audit: cents in <sup> got a badge of their own ("1389.<sup>00</sup>"
+  // showed "≈ $0.00" on ozone.bg), a price with its decimals in a span got two
+  // (trendyol), a price drawn in an SVG chart got one, and "1<wbr>299,99" read as 299.99.
+  {
+    name: "A Romanian shop's prices with their cents raised or in a span",
+    currency: "RON",
+    rate: 0.2,
+    url: "https://www.example.ro/",
+    html: `<html lang="ro-RO"><body>
+      <p class="price" id="sup">89<sup>99</sup> Lei</p>
+      <p class="price" id="dot">1389.<sup>00</sup> lei</p>
+      <div class="prc-box" id="span">131,<span class="decimal-part">83</span> lei</div>
+      <p id="wbr">1<wbr>299,99 lei</p>
+      <svg width="200" height="40"><text id="chart" x="0" y="20">79,99 lei</text></svg>
+    </body></html>`,
+    badges: { "#sup": "≈ 18,00 €", "#dot": "≈ 277,80 €", "#span": "≈ 26,37 €", "#wbr": "≈ 260,00 €" },
+    none: ["#sup sup", "#dot sup", "#span .decimal-part", "#chart"],
+    count: { "#span .ccp-badge": 1, "#dot .ccp-badge": 1, "#wbr .ccp-badge": 1 }
   }
 ]) {
   test(`${shop.name} convert`, async ({ context, extensionWorker }) => {
@@ -612,6 +631,9 @@ for (const shop of [
     }
     for (const selector of shop.none || []) {
       await expect(page.locator(`${selector} .ccp-badge`)).toHaveCount(0);
+    }
+    for (const [selector, expected] of Object.entries(shop.count || {})) {
+      await expect(page.locator(selector)).toHaveCount(expected);
     }
   });
 }

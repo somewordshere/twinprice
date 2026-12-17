@@ -13,7 +13,7 @@ Funziona in Firefox su Windows, macOS e Linux, e in **Firefox per Android**.
 **Valute**
 
 - Oltre 160 valute in cui convertire, con ricerca per codice o nome
-- 88 valute rilevate automaticamente dalla pagina
+- 113 valute rilevate automaticamente dalla pagina
 - Formati corretti, come lo yen senza decimali e il dinaro con tre
 
 **Pensato per i negozi veri**
