@@ -555,9 +555,11 @@ const DETECTION_CASES = [
     currency: "PEN",
     minConfidence: "medium",
     converts: {
-      "S/ 49.90": "PEN:49.9", "S/. 1,299.00": "PEN:1299", "S/.50": "PEN:50", "PEN 50": "PEN:50"
+      "S/ 49.90": "PEN:49.9", "S/. 1,299.00": "PEN:1299", "S/.50": "PEN:50", "PEN 50": "PEN:50",
+      // The sol is never written "$": a "$" price on a page in soles is in US dollars.
+      "$129.00": "USD:129"
     },
-    inert: ["$129.00", "Gel pen 4.99"]
+    inert: ["Gel pen 4.99"]
   },
   {
     // CLP is also a printer range and an EU regulation, COP and PEN are words.
@@ -1117,7 +1119,7 @@ for (const pageDetection of [
 
 // Audit 2026-12-17: pages in currencies Twinprice did not know, and local
 // spellings of ones it did. Each row is a page as its shop writes it.
-function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "", metas = [], scripts = [] }) {
+function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "", metas = [], scripts = [], jsonLd = [] }) {
   const pageContext = vm.createContext({
     console,
     URL,
@@ -1127,6 +1129,9 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
       querySelectorAll(selector) {
         if (selector === "script:not([type='application/ld+json'])") {
           return scripts.map((textContent) => ({ textContent }));
+        }
+        if (selector === "script[type='application/ld+json']") {
+          return jsonLd.map((data) => ({ textContent: JSON.stringify(data) }));
         }
         return metas
           .filter((meta) => selector.split(",").includes(meta.selector))
@@ -1550,7 +1555,9 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
   const [wrapped] = detector.findCurrencyMatches("1\u200b299,99 €", { pageDetection: { currency: "EUR", confidence: "high" } });
   assert.equal(wrapped.raw, "1\u200b299,99 €");
   assert.equal(wrapped.amount, 1299.99);
-  assert.equal(read("29\u00ad,99 €", "EUR"), "", "a soft hyphen never leaves 0.99");
+  // Inside a number one joins it: never 0.99, and the badge keeps the page's text.
+  assert.equal(read("29\u00ad,99 €", "EUR"), "29\u00ad,99 €=EUR:29.99", "a soft hyphen never leaves 0.99");
+  assert.equal(read("1\u200b299\u200b,99 € und 5 €", "EUR"), "1\u200b299\u200b,99 €=EUR:1299.99 | 5 €=EUR:5");
   assert.equal(read("\u0662\u0669\u0669\u200f ر.س", "SAR"), "\u0662\u0669\u0669\u200f ر.س=SAR:299");
 
   // Local words and endings.
@@ -1593,6 +1600,295 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
   // Fuel octane in a page about fuel is not a page in lei.
   const octane = detected({ hostname: "en.wikipedia.org", lang: "en", bodyText: "92 RON, 95 RON, 98 RON and 100 RON fuel" });
   assert.notEqual(octane.currency, "RON");
+}
+
+// Fixes from the second audit's rerun on 49e2cfd (2026-12-17).
+{
+  const readOn = (page, text, currency) => detectorForDocument(page)
+    .findCurrencyMatches(text, { pageDetection: { currency, confidence: "high" } })
+    .map(({ raw, amount, currency: found }) => `${raw.trim()}=${found}:${amount}`)
+    .join(" | ");
+
+  // Three-decimal dinars: a comma groups thousands the English way, but after
+  // thousands grouped with spaces, after four digits or on a page that writes
+  // decimals with a comma it is the decimal point.
+  const kuwait = { lang: "ar-KW", hostname: "shop.example.com.kw" };
+  for (const [text, currency, expected] of [
+    ["KD 1,250", "KWD", "KD 1,250=KWD:1250"],
+    ["JD 12,500", "JOD", "JD 12,500=JOD:12500"],
+    ["1,875 JD", "JOD", "1,875 JD=JOD:1875"],
+    ["KD 12.500", "KWD", "KD 12.500=KWD:12.5"],
+    ["1 299,990 KWD", "KWD", "1 299,990 KWD=KWD:1299.99"],
+    ["1\u202f234\u202f567,500 BHD", "BHD", "1\u202f234\u202f567,500 BHD=BHD:1234567.5"],
+    ["1299,990 OMR", "OMR", "1299,990 OMR=OMR:1299.99"],
+    ["49,000 KWD", "KWD", "49,000 KWD=KWD:49000"]
+  ]) assert.equal(readOn(kuwait, text, currency), expected, text);
+  for (const lang of ["fr-FR", "es", "de"]) {
+    assert.equal(readOn({ lang, hostname: "www.example.com" }, "49,000 KWD", "KWD"), "49,000 KWD=KWD:49", lang);
+    assert.equal(readOn({ lang, hostname: "www.example.com" }, "1,299.990 KWD", "KWD"), "1,299.990 KWD=KWD:1299.99", lang);
+  }
+  assert.equal(readOn({ lang: "en", hostname: "www.example.com" }, "49,000 KWD", "KWD"), "49,000 KWD=KWD:49000");
+
+  const page = { lang: "en", hostname: "www.example.com" };
+  for (const [text, currency, expected] of [
+    // Quotes, dates and versions.
+    ["395.20USD/INR", "USD", ""],
+    ["JPY16/12", "JPY", ""],
+    ["$ 2.0 beta", "GBP", ""],
+    // "Euro" as an emission class, "L" as a size.
+    ["Petron Blaze 100 Euro 4M", "PHP", ""],
+    ["Euro 6 diesel", "EUR", ""],
+    ["₹ 299 L size T-shirt", "INR", "₹ 299=INR:299"],
+    // Lebanese pounds, and dollars in economies that price in US dollars.
+    ["L£1,300", "LBP", "L£1,300=LBP:1300"],
+    ["$1,299", "LBP", "$1,299=USD:1299"],
+    ["＄12.99", "JPY", "＄12.99=USD:12.99"],
+    // The new currencies' own symbols, and look-alikes that stay unread.
+    ["12,000 K", "MMK", "12,000 K=MMK:12000"],
+    ["12,000 Kyats", "MMK", "12,000 Kyats=MMK:12000"],
+    ["4K TV", "MMK", ""],
+    ["K129.00", "PGK", "K129.00=PGK:129"],
+    ["K 1,299.00", "ZMW", "K 1,299.00=ZMW:1299"],
+    ["P 49.00", "BWP", "P 49.00=BWP:49"],
+    ["P1,299.00", "PHP", "P1,299.00=PHP:1299"],
+    ["L 1,299.00", "HNL", "L 1,299.00=HNL:1299"],
+    ["L. 450.00", "HNL", "L. 450.00=HNL:450"],
+    ["1.299,99 L", "MDL", "1.299,99 L=MDL:1299.99"],
+    ["1.000 L", "MDL", ""],
+    ["499 леев", "MDL", "499 леев=MDL:499"],
+    ["RF 1.300", "RWF", "RF 1.300=RWF:1300"],
+    ["रू 1,299", "NPR", "रू 1,299=NPR:1299"],
+    ["Nu 450", "BTN", "Nu 450=BTN:450"],
+    ["1.299,00 MT", "MZN", "1.299,00 MT=MZN:1299"],
+    ["1 299 сом", "KGS", "1 299 сом=KGS:1299"],
+    ["؋1,300", "AFN", "؋1,300=AFN:1300"],
+    ["1 299,99 gourdes", "HTG", "1 299,99 gourdes=HTG:1299.99"],
+    ["Bs.S 1.299,00", "VES", "Bs.S 1.299,00=VES:1299"],
+    ["۱۲,۹۹۹,۰۰۰ تومان", "IRR", "۱۲,۹۹۹,۰۰۰ تومان=IRR:129990000"],
+    // Model names, roads and age ratings.
+    ["Nike KD 16", "KWD", ""],
+    ["Polo S/36", "PEN", ""],
+    ["Take the R21 to OR Tambo", "ZAR", ""],
+    ["Age restriction: R18", "ZAR", ""],
+    ["only R8 per km", "ZAR", "R8=ZAR:8"],
+    // Octane after a fuel word, on a page in lei.
+    ["Benzină 95 RON, 7,49 lei/litru", "RON", "7,49 lei=RON:7.49"],
+    // Sizes carried by the sign.
+    ["k€ 45", "EUR", "k€ 45=EUR:45000"],
+    ["45 k€", "EUR", "45 k€=EUR:45000"],
+    ["MM$ 5.000", "CLP", "MM$ 5.000=CLP:5000000000"],
+    ["1,5 M$", "CAD", "1,5 M$=CAD:1500000"],
+    ["2 G$", "CAD", "2 G$=CAD:2000000000"],
+    ["45 k$", "CAD", "45 k$=CAD:45000"],
+    ["G$ 5,000", "GYD", "G$ 5,000=GYD:5000"],
+    ["₹ 50 L - 1 Cr", "INR", "₹ 50 L=INR:5000000 | 1 Cr=INR:10000000"],
+    // Kanji numerals, dollar and cent words.
+    ["五千円", "JPY", "五千円=JPY:5000"],
+    ["一万円", "JPY", "一万円=JPY:10000"],
+    ["三千五百円", "JPY", "三千五百円=JPY:3500"],
+    ["一元化", "CNY", ""],
+    ["29.99 dollars", "USD", "29.99 dollars=USD:29.99"],
+    ["29.99 dollars", "EUR", "29.99 dollars=USD:29.99"],
+    ["99 cents", "USD", "99 cents=USD:0.99"],
+    // A price that ends a sentence or a list, but not a day number.
+    ["It costs $71,000.", "USD", "$71,000=USD:71000"],
+    ["$1,299, $999", "USD", "$1,299=USD:1299 | $999=USD:999"],
+    ["fra kr. 3. december", "DKK", ""]
+  ]) assert.equal(readOn(page, text, currency), expected, `${text} on a ${currency} page`);
+
+  // Codes beside a duration, a maker's name or a fund's name are not prices.
+  const none = { currency: null, confidence: "low" };
+  const readPlain = (text) => detectorForDocument(page).findCurrencyMatches(text, { pageDetection: none })
+    .map(({ raw, amount, currency }) => `${raw.trim()}=${currency}:${amount}`).join(" | ");
+  assert.equal(readPlain("CHF 3 months after MI"), "");
+  assert.equal(readPlain("ZOLL AED 3"), "");
+  assert.equal(readPlain("USD 52.10 (ProShares Ultra Semiconductors)"), "");
+  assert.equal(readPlain("USD 52.10 (incl. VAT)"), "USD 52.10=USD:52.1");
+  assert.equal(readPlain("CHF 3"), "CHF 3=CHF:3");
+  // Malaysian ringgit on a .org, when written as a price; "rm" alone is a command.
+  assert.equal(readPlain("priced from RM71,000"), "RM71,000=MYR:71000");
+  assert.equal(readPlain("RM2.05 per litre"), "RM2.05=MYR:2.05");
+  assert.equal(readPlain("rm -rf 5"), "");
+  assert.equal(readPlain("RM89"), "");
+
+  // Country domains and languages for the new currencies.
+  for (const [hostname, lang, currency] of [
+    ["shop.example.bz", "en", "BZD"], ["shop.example.lr", "en", "LRD"], ["shop.example.com.lb", "en", "LBP"],
+    ["shop.example.la", "lo", "LAK"], ["shop.example.ws", "sm", "WST"], ["shop.example.to", "to", "TOP"],
+    ["shop.example.ir", "fa", "IRR"], ["shop.example.kg", "ky", "KGS"], ["shop.example.co.zm", "en", "ZMW"],
+    ["shop.example.co.mz", "pt", "MZN"], ["shop.example.com.ve", "es", "VES"], ["shop.example.ht", "fr", "HTG"],
+    ["shop.example.af", "ps", "AFN"]
+  ]) {
+    assert.equal(detectorForDocument({ hostname, lang }).getPageCurrencyDetection().currency, currency, hostname);
+  }
+  // .la, .ws, .to and .bz are also words: a page whose language names another region is not local.
+  assert.notEqual(detectorForDocument({ hostname: "www.example.la", lang: "en-US" }).getPageCurrencyDetection().currency, "LAK");
+
+  // Sites that name their own dollar, or price a .com in pesos.
+  for (const [hostname, lang, bodyText, currency] of [
+    ["www.jamaicaobserver.com", "en-US", "Profits rose to $5.73 billion. The bank raised US$40 million. Shares closed at $12.50.", "JMD"],
+    ["trinidadexpress.com", "en", "Revenue of $745.2 million. A loan of US$300 million.", "TTD"],
+    ["www.alkosto.com", "es", "Televisor $ 1.299.900 Nevera $ 459.900", "COP"],
+    ["ayoubcomputers.com", "en", "Laptop $599.00 Phone $1,249.00", "USD"]
+  ]) {
+    assert.equal(detectorForDocument({ hostname, lang, bodyText }).getPageCurrencyDetection().currency, currency, hostname);
+  }
+
+  // Product data that gives the currency as "$" names the US dollar, or the one the page names.
+  const dollarData = [{ "@type": "Product", offers: { "@type": "Offer", price: 49.99, priceCurrency: "$" } }];
+  assert.equal(detectorForDocument({ hostname: "shop.example.com", lang: "en", jsonLd: dollarData }).getPageCurrencyDetection().currency, "USD");
+  assert.equal(detectorForDocument({ hostname: "shop.example.com.au", lang: "en", jsonLd: dollarData }).getPageCurrencyDetection().currency, "AUD");
+}
+
+// Detection audit, round 3 (2026-12-17). Each row is text as a page writes it,
+// read on a page in that currency.
+{
+  const pages = new Map();
+  const pageFor = (hostname, lang) => {
+    const key = `${hostname} ${lang}`;
+    if (!pages.has(key)) pages.set(key, detectorForDocument({ hostname, lang }));
+    return pages.get(key);
+  };
+  const read = ([hostname, lang, currency], text) => pageFor(hostname, lang)
+    .findCurrencyMatches(text, { pageDetection: { currency, confidence: "high" } })
+    .map((match) => `${match.amount} ${match.currency}`)
+    .join("; ");
+  const us = ["www.example.com", "en-US", "USD"];
+  const de = ["www.example.de", "de-DE", "EUR"];
+  const nl = ["www.example.nl", "nl-NL", "EUR"];
+  const uk = ["www.example.co.uk", "en-GB", "GBP"];
+  const au = ["www.example.com.au", "en-AU", "AUD"];
+  const india = ["www.example.in", "en-IN", "INR"];
+  const saudi = ["www.example.sa", "en-SA", "SAR"];
+  const egypt = ["www.example.eg", "en-EG", "EGP"];
+  const guatemala = ["www.example.gt", "es-GT", "GTQ"];
+  const paraguay = ["www.example.com.py", "es-PY", "PYG"];
+  for (const [page, text, expected] of [
+    // A price before a full stop, a comma or a plus sign.
+    [us, "Tickets are $25. Parking is $10.", "25 USD; 10 USD"],
+    [us, "It costs $5, then $7 after March.", "5 USD; 7 USD"],
+    [us, "The new phone is $1,299.99.", "1299.99 USD"],
+    [de, "Es kostet €5. Danach €7,50.", "5 EUR; 7.5 EUR"],
+    [us, "$59.99$23.99+", "59.99 USD; 23.99 USD"],
+    [us, "Spend $50+ for free shipping", "50 USD"],
+    [us, "$5+3", ""],
+    // A number after a price is not more of it.
+    [us, "Cheeseburger $2.39 300 Cal", "2.39 USD"],
+    [us, "$1,299 500 pcs", "1299 USD"],
+    [de, "€2,99 250 g", "2.99 EUR"],
+    [india, "₹ 99.00 500 g", "99 INR"],
+    [us, "$1 299 999", "1299999 USD"],
+    [de, "1 299,99 €", "1299.99 EUR"],
+    // Three decimals in a unit price, after a zero, before a size word, or after a
+    // comma on a page that writes decimals with one.
+    [us, "Regular $3.499/gal", "3.499 USD"],
+    [us, "$0.165 per kWh", "0.165 USD"],
+    [uk, "£1.459 per litre", "1.459 GBP"],
+    [de, "Super E10 1,789 €", "1.789 EUR"],
+    [de, "0,289 €/kWh", "0.289 EUR"],
+    [nl, "€ 2,335", "2.335 EUR"],
+    [de, "1.299 €", "1299 EUR"],
+    [["www.example.de", "de-DE", "EUR"], "Das iPhone kostet $1,299", "1299 USD"],
+    [us, "Exports $3.430 trillion", "3430000000000 USD"],
+    [us, "$2,345.678", "2345.678 USD"],
+    // Exchange rates and coins.
+    [us, "$1.0842", "1.0842 USD"],
+    [us, "SHIB $0.00001234", "0.00001234 USD"],
+    [us, "BTC $97,123.4567", "97123.4567 USD"],
+    [de, "0,2516 €/kWh", "0.2516 EUR"],
+    // Ranges with a word between the ends, or a size letter on the far end.
+    [us, "from $110 to $170 million", "110000000 USD; 170000000 USD"],
+    [us, "$5 to 10 people", "5 USD"],
+    [us, "Salary $80–100k", "80000 USD; 100000 USD"],
+    // Words that end like a foreign dollar's prefix.
+    [us, "Basic $9/mo", "9 USD"],
+    [us, "Africa $25", "25 USD"],
+    [au, "Plus $9.99", "9.99 AUD"],
+    [us, "C $5", "5 CAD"],
+    // Bank statements, salaries and crores.
+    [india, "Balance ₹ 12,345.67 Cr", "12345.67 INR"],
+    [india, "INR 12,345.67 CR", "12345.67 INR"],
+    [india, "₹ 1.13 Cr", "11300000 INR"],
+    [india, "₹ 1,200 Cr", "12000000000 INR"],
+    [india, "₹12 LPA", "1200000 INR"],
+    [india, "₹ 8.5 LPA", "850000 INR"],
+    // Model names.
+    [india, "Audi RS5 price", ""],
+    [india, "RS232 Cable Rs. 450", "450 INR"],
+    [india, "Rs.499", "499 INR"],
+    [saudi, "Yamaha SR400", ""],
+    [saudi, "Lego SR-71 Blackbird", ""],
+    [saudi, "SR 400", "400 SAR"],
+    [egypt, "Toyota Corolla LE 2024", ""],
+    [egypt, "LE 2,500", "2500 EGP"],
+    [guatemala, "Infiniti Q50 2024", ""],
+    [guatemala, "Q 150 Q 200", "150 GTQ; 200 GTQ"],
+    [paraguay, "BMW R 1250 GS Adventure", ""],
+    [paraguay, "150.000 Gs", "150000 PYG"],
+    // Airports, scores, frame rates and TeX.
+    [us, "18:20 HKD – 21:05 HND", ""],
+    [us, "PKR 12:10", ""],
+    [us, "ARS 2 - 1 CHE", ""],
+    [us, "Standings: ARS 86 pts", ""],
+    [us, "SAR +1.234", ""],
+    [de, "Super RON 95: 1,72 €", "1.72 EUR"],
+    [uk, "It records 4K 60p and 8K 30p RAW, and 1080/50p.", ""],
+    [uk, "Milk 60p", "0.6 GBP"],
+    [us, "Let $n = 3$", ""],
+    [us, "$x^2 + 5$", ""],
+    [us, "$3$ apples cost $5", "5 USD"],
+    // Unit prices in pence and cents.
+    [uk, "145.9p/litre", "1.459 GBP"],
+    [us, "16.5¢/kWh", "0.165 USD"],
+    [au, "Unleaded 191.9c/L", "1.919 AUD"],
+    [de, "28,9 ct/kWh", "0.289 EUR"],
+    [us, "5c", ""],
+    // Rents, salaries and sizes.
+    [uk, "£1,200pcm", "1200 GBP"],
+    [uk, "£35kpa", "35000 GBP"],
+    [uk, "£5pads", ""],
+    [de, "60–70 T€", "60000 EUR; 70000 EUR"],
+    [de, "45-55k €", "45000 EUR; 55000 EUR"],
+    [us, "$45-60/hr", "45 USD; 60 USD"],
+    [us, "$5 - 10 apples", "5 USD"],
+    [india, "₹ 25,000 - 35,000 a month", "25000 INR; 35000 INR"],
+    [india, "₹ 99 500 g", "99 INR"],
+    [["www.example.co.za", "en-ZA", "ZAR"], "R 1,299", "1299 ZAR"],
+    [["www.example.ht", "fr-HT", "HTG"], "HTG 1,500", "1500 HTG"],
+    // The year prices are measured in.
+    [us, "Real GDP (in 2009 dollars)", ""],
+    [us, "in constant 2015 USD", ""],
+    [us, "It costs 2000 dollars", "2000 USD"],
+    // Four or more decimals follow only the page's own decimal mark: eMAG's
+    // "1.299<sup>99</sup> Lei" run together is not 1.3 lei.
+    [["www.emag.ro", "ro-RO", "RON"], "1.29999 Lei", ""],
+    [["www.emag.ro", "ro-RO", "RON"], "1.299,99 Lei", "1299.99 RON"],
+    [de, "1.29999 €", ""],
+    [de, "0,0003343 €", "0.0003343 EUR"],
+    [de, "1,0842 €", "1.0842 EUR"],
+    [us, "$1,29999", ""],
+    [us, "BTC $67,000.1234", "67000.1234 USD"],
+    [us, "version 1.29999 $", ""]
+  ]) {
+    assert.equal(read(page, text), expected, `${page[0]}: ${text}`);
+  }
+
+  // The rial sign is the page's riyal or rial, and nothing on a page in neither.
+  assert.equal(read(saudi, "Price ﷼ 21.95"), "21.95 SAR");
+  assert.equal(read(["www.example.ir", "fa-IR", "IRR"], "15,000 ﷼"), "15000 IRR");
+  assert.equal(
+    detectorForDocument({ hostname: "www.example.com", lang: "en" }).findCurrencyMatches("15,000 ﷼").length,
+    0
+  );
+
+  // Facebook's "ar_AR" names no country: it is not Argentina.
+  const arabic = detectorForDocument({
+    hostname: "www.example.net",
+    lang: "ar",
+    metas: [{ selector: "meta[property='og:locale']", content: "ar_AR" }],
+    bodyText: "سعر الهاتف $2,650 والشحن $25.00"
+  }).getPageCurrencyDetection();
+  assert.notEqual(arabic.currency, "ARS");
 }
 
 console.log("detector tests passed");

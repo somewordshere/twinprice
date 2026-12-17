@@ -609,6 +609,39 @@ for (const shop of [
     badges: { "#sup": "≈ 18,00 €", "#dot": "≈ 277,80 €", "#span": "≈ 26,37 €", "#wbr": "≈ 260,00 €" },
     none: ["#sup sup", "#dot sup", "#span .decimal-part", "#chart"],
     count: { "#span .ccp-badge": 1, "#dot .ccp-badge": 1, "#wbr .ccp-badge": 1 }
+  },
+  // From the third audit: IKEA draws its prices in aria-hidden spans beside a copy
+  // for screen readers, with the decimal point in a span of its own, and no IKEA
+  // product price was converted. Wikipedia puts the space before "trillion" in a
+  // span, so "$31.856" read as 31,856 dollars. A price before a full stop was missed.
+  {
+    name: "IKEA prices, a size word in the next element and prices that end a sentence",
+    currency: "USD",
+    rate: 1,
+    url: "https://www.example.com/",
+    html: `<html lang="en-US"><body>
+      <p>Free delivery on large items</p>
+      <span class="pipcom-price" id="ikea"><span aria-hidden="true" class="notranslate" id="shown"><span class="pipcom-price__nowrap"><span class="pipcom-price__currency">$</span><span class="pipcom-price__integer">299</span></span><span class="pipcom-price__decimal"><span class="pipcom-price__separator">.</span>99</span></span><span class="pipcom-price__sr-text" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Price $ 299.99</span></span>
+      <p id="gdp">GDP $31.856<span class="nowrap">&nbsp;</span>trillion (2025)</p>
+      <p id="sentence">Tickets are $25. Parking is $10.</p>
+    </body></html>`,
+    badges: { "#shown": "≈ 299,99 €", "#gdp": "≈ 31.856.000.000.000,00 €" },
+    none: [".pipcom-price__decimal", ".pipcom-price__sr-text"],
+    count: { "#ikea .ccp-badge": 1, "#sentence .ccp-badge": 2 }
+  },
+  {
+    name: "A Saudi shop's rial sign with its cents after a separator of their own",
+    currency: "SAR",
+    rate: 1,
+    url: "https://www.example.sa/",
+    html: `<html lang="ar-SA"><body>
+      <p>توصيل مجاني</p>
+      <span class="price" id="rial"><span class="cur">﷼</span><span class="int">21</span><span class="dec"><span class="sep">.</span>95</span></span>
+      <p class="price">99 ر.س</p>
+    </body></html>`,
+    badges: { "#rial": "≈ 21,95 €" },
+    none: ["#rial .int", "#rial .dec"],
+    count: { "#rial .ccp-badge": 1 }
   }
 ]) {
   test(`${shop.name} convert`, async ({ context, extensionWorker }) => {

@@ -14,17 +14,43 @@
   const thousandsSeparator = "[.,，．'’\\s\\u00a0\\u202f\\u066b\\u066c]";
   const decimalSeparator = "[.,，．\\u066b]";
   const dash = "[\\-–—−]";
-  const westernGroupedInteger = `${digit}{1,3}(?:${thousandsSeparator}${digit}{3})+`;
-  const indianGroupedInteger = `${digit}{1,2}(?:${thousandsSeparator}${digit}{2})+${thousandsSeparator}${digit}{3}`;
+  // A number groups its thousands with one kind of mark throughout. Mixed, they are two
+  // numbers: in "$2.39 300 Cal" and "€2,99 250 g" the second number is calories or
+  // grams, and "$1,299 500 pcs" is not 1,299,500 dollars.
+  const separatorKinds = [",，", ".．", "'’", "\\s\\u00a0\\u202f", "\\u066b\\u066c"];
+  const westernGroupedInteger = `${digit}{1,3}(?:${separatorKinds
+    .map((kind) => `(?:[${kind}]${digit}{3})+`).join("|")})`;
+  const indianGroupedInteger = `${digit}{1,2}(?:${separatorKinds
+    .map((kind) => `(?:[${kind}]${digit}{2})+[${kind}]${digit}{3}`).join("|")})`;
   const integer = `(?:${indianGroupedInteger}|${westernGroupedInteger}|${digit}+)`;
-  const capture = `([+\\-−]?(?:${integer}(?:${decimalSeparator}${digit}{1,3}|${decimalSeparator}${dash})?|${decimalSeparator}${digit}{1,3}))`;
+  // Up to eight decimals: exchange rates and coins are quoted to four or more
+  // ("$1.0842", "$0.0003343"), which no thousands mark can be.
+  const capture = `([+\\-−]?(?:${integer}(?:${decimalSeparator}${digit}{1,8}|${decimalSeparator}${dash})?|${decimalSeparator}${digit}{1,3}))`;
 
-  function parseLocaleNumber(value, { allowThreeDecimals = false, threeDecimalComma = allowThreeDecimals } = {}) {
+  // A single comma before three digits, in a currency with three decimals ("JD
+  // 12,500"), groups thousands where dinars are written the English way. It is the
+  // decimal point where it cannot group them: after thousands grouped with spaces
+  // ("1 299,990 KWD", French) or after more than three digits ("1299,990 KWD",
+  // Spanish), on a page whose language writes decimals with a comma (decimalComma),
+  // and in currencies written the French way (threeDecimalComma: Tunisia).
+  // Four or more decimals follow only the page's own decimal mark (longDecimalMark),
+  // unless the whole part is 0: on a Romanian page "1.29999 Lei" is eMAG's
+  // "1.299<sup>99</sup> Lei" run together, not 1.3 lei, while "$1.0842" on an
+  // English page and "0,0003343 €" anywhere are rates.
+  function parseLocaleNumber(
+    value,
+    {
+      allowThreeDecimals = false,
+      threeDecimalComma = allowThreeDecimals,
+      decimalComma = false,
+      longDecimalMark = null
+    } = {}
+  ) {
     const input = normalizeDigits(value).trim().replace(/−/g, "-")
       .replace(/[，٬]/g, ",").replace(/[．٫]/g, ".");
     // Validate the whole input before removing grouping marks. parseFloat would
     // silently accept a numeric prefix such as "100oops" or "1.2.3".
-    const validNumber = /^[+-]?(?:(?:\d{1,2}(?:[.,'’\s\u00a0\u202f]\d{2})+[.,'’\s\u00a0\u202f]\d{3}|\d{1,3}(?:[.,'’\s\u00a0\u202f]\d{3})+|\d+)(?:[.,]\d{1,3}|[.,][\-–—])?|[.,]\d{1,3})$/u;
+    const validNumber = /^[+-]?(?:(?:\d{1,2}(?:[.,'’\s\u00a0\u202f]\d{2})+[.,'’\s\u00a0\u202f]\d{3}|\d{1,3}(?:[.,'’\s\u00a0\u202f]\d{3})+|\d+)(?:[.,]\d{1,8}|[.,][\-–—])?|[.,]\d{1,3})$/u;
     if (!validNumber.test(input)) return NaN;
     const compact = input
       .replace(/[’']/g, "")
@@ -34,6 +60,14 @@
       .replace(/[.,][\-–—−]$/, "");
     const lastDot = compact.lastIndexOf(".");
     const lastComma = compact.lastIndexOf(",");
+    const lastMark = Math.max(lastDot, lastComma);
+    if (
+      longDecimalMark &&
+      lastMark > -1 &&
+      compact.length - lastMark > 4 &&
+      compact[lastMark] !== longDecimalMark &&
+      Number(compact.slice(0, lastMark).replace(/[^0-9]/g, "")) !== 0
+    ) return NaN;
     let normalized = compact;
 
     if (lastDot > -1 && lastComma > -1) {
@@ -42,13 +76,19 @@
         : compact.replace(/\./g, "").replace(",", ".");
     } else if (lastComma > -1) {
       const decimals = compact.length - lastComma - 1;
-      normalized = (decimals <= 2 || (allowThreeDecimals && threeDecimalComma && compact.indexOf(",") === lastComma))
+      const singleComma = compact.indexOf(",") === lastComma;
+      const commaIsDecimal = allowThreeDecimals && singleComma && (
+        threeDecimalComma || decimalComma ||
+        /[\s  '’]/.test(input.slice(0, input.lastIndexOf(","))) ||
+        compact.replace(/^[+-]/, "").indexOf(",") > 3
+      );
+      normalized = (decimals <= 2 || decimals > 3 || commaIsDecimal)
         ? compact.replace(/\./g, "").replace(",", ".")
         : compact.replace(/,/g, "");
     } else {
       const decimals = compact.length - lastDot - 1;
       if (lastDot > -1 && compact.indexOf(".") !== lastDot && decimals !== 3) return NaN;
-      normalized = lastDot > -1 && (compact.indexOf(".") !== lastDot || decimals > 2 && !allowThreeDecimals)
+      normalized = lastDot > -1 && (compact.indexOf(".") !== lastDot || decimals === 3 && !allowThreeDecimals)
         ? compact.replace(/\./g, "")
         : compact;
     }

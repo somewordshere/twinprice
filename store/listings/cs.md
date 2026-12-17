@@ -22,7 +22,7 @@ CO MŮŽETE PŘEVÉST
 
 MĚNY
 - Převod do více než 160 měn s hledáním podle kódu nebo názvu
-- 113 měn rozpoznaných automaticky přímo ze stránky
+- 120 měn rozpoznaných automaticky přímo ze stránky
 - Správné formáty včetně jenu bez desetinných míst a dináru se třemi
 
 PRO SKUTEČNÉ OBCHODY

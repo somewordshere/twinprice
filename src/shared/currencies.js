@@ -8,15 +8,21 @@
   const CURRENCY_META = {
     // "Dhs" and the word درهم (dirham) are written in the Emirates and in Morocco.
     AED: { symbols: ["د.إ", "DH"], sharedSymbols: ["Dhs", "درهم", "dirhams"], locale: "ar-AE" },
+    // Afghan afghanis: "؋1,299", "Af 1,299", and the word in Dari and Pashto.
+    AFN: { symbols: ["؋"], aliases: ["افغانی", "افغانۍ"], sharedSymbols: ["Af"], locale: "fa-AF" },
     // Albanian shops write "1 200 Lekë", and "Lek" or "Leke" without the ë.
     ALL: { symbols: ["Lekë"], aliases: ["Lek", "Leke"], locale: "sq-AL" },
     // Armenian shops write "129 900 դր." or դրամ (dram).
     AMD: { symbols: ["֏"], aliases: ["դր.", "դրամ"], locale: "hy-AM" },
     // French writes the country after the dollar sign: "29,99 $ AR", "$US", "$ CA".
-    ARS: { symbols: ["AR$"], aliases: ["ARS$", "$AR", "$ AR"], sharedSymbols: ["$"], locale: "es-AR" },
+    // "pesos" names the peso of the page it is on: Argentina's, Mexico's, the
+    // Philippines'.
+    ARS: { symbols: ["AR$"], aliases: ["ARS$", "$AR", "$ AR"], sharedSymbols: ["$", "pesos"], locale: "es-AR" },
     // eBay prints "AU $29.99", with a space, for listings in other currencies.
     AUD: { symbols: ["AU$", "A$"], aliases: ["AU $", "AUD$", "$AU", "$ AU", "澳幣", "澳币", "澳元"], sharedSymbols: ["$"], locale: "en-AU" },
-    AZN: { symbols: ["₼"], aliases: ["manat", "man."], locale: "az-AZ" },
+    // "manat" is also the Turkmen manat, which the catalog lacks: the word counts
+    // only on a page in Azerbaijani manat.
+    AZN: { symbols: ["₼"], aliases: ["man."], sharedSymbols: ["manat"], locale: "az-AZ" },
     // Bosnian convertible marks: "99,00 KM", in Cyrillic "КМ". Only in capitals,
     // since "km" is a kilometre.
     BAM: { symbols: ["KM"], aliases: ["КМ"], locale: "bs-BA" },
@@ -34,9 +40,10 @@
     // "B$" is Brunei's on its own, the Bahamas' on a page in Bahamian dollars.
     BSD: { symbols: [], sharedSymbols: ["$", "B$"], locale: "en-BS" },
     // Bhutanese ngultrum: "Nu. 1,299".
-    BTN: { symbols: ["Nu."], locale: "dz-BT" },
-    // Botswana's pula is written "P", which is too many other things to read.
-    BWP: { symbols: [], locale: "en-BW" },
+    BTN: { symbols: ["Nu.", "Nu"], locale: "dz-BT" },
+    // Botswana's pula is written "P", as is the Philippine peso: only on a page in
+    // either, and only before an amount written as a price (see MARKER_WORD_GUARDS).
+    BWP: { symbols: [], sharedSymbols: ["P"], locale: "en-BW" },
     // Belarus writes roubles as Russia does ("р.", "руб."), and also "Br". 21vek.by
     // draws its rouble sign with its own font, over the letter Ҕ.
     BYN: { symbols: ["Br"], aliases: ["Ҕ"], sharedSymbols: ["руб", "р.", "рублей", "рубля", "рубль"], locale: "be-BY" },
@@ -47,22 +54,25 @@
     CAD: {
       symbols: ["CA$", "C$"],
       aliases: ["C $", "CA $", "CDN$", "Can$", "CAD$", "$CA", "$ CA", "加幣", "加币", "加元"],
-      sharedSymbols: ["$"],
+      // Quebec writes millions, billions and thousands of dollars "1,5 M$", "2 G$",
+      // "45 k$".
+      sharedSymbols: ["$", "M$", "G$", "k$"],
       locale: "en-CA"
     },
     CHF: { symbols: ["CHF", "SFr.", "SFr", "Fr.", "Fr"], locale: "de-CH" },
-    CLP: { symbols: ["CL$", "CLP$"], sharedSymbols: ["$"], locale: "es-CL" },
+    // "MM$ 5.000" is five thousand million pesos.
+    CLP: { symbols: ["CL$", "CLP$"], sharedSymbols: ["$", "pesos", "MM$"], locale: "es-CL" },
     // Chinese shops write "9.9元" as often as "¥9.9". Taiwanese ones write 元 for
     // NT dollars too, so it only counts on a page already read as yuan (or as NT
     // dollars, below).
     // Apple's Chinese store writes "RMB 15,999" (renminbi, the yuan's other name).
     // A Taiwanese page names the yuan 人民幣 ("renminbi").
     CNY: { symbols: ["CN¥", "¥", "￥", "RMB"], aliases: ["人民幣", "人民币"], sharedSymbols: ["元"], locale: "zh-CN" },
-    COP: { symbols: ["COL$", "COP$"], sharedSymbols: ["$"], locale: "es-CO" },
+    COP: { symbols: ["COL$", "COP$"], sharedSymbols: ["$", "pesos", "MM$"], locale: "es-CO" },
     CRC: { symbols: ["₡"], locale: "es-CR" },
     CZK: { symbols: ["Kč"], aliases: ["korun"], locale: "cs-CZ" },
     DKK: { symbols: ["kr"], locale: "da-DK" },
-    DOP: { symbols: ["RD$"], sharedSymbols: ["$"], locale: "es-DO" },
+    DOP: { symbols: ["RD$"], sharedSymbols: ["$", "pesos"], locale: "es-DO" },
     // Algerian dinars: "1 299 DA", in capitals only.
     DZD: { symbols: ["DA", "د.ج"], aliases: ["دج"], sharedSymbols: ["دينار"], locale: "ar-DZ" },
     // Egyptians write "LE 1,299" or "1,299 L.E." (livre égyptienne) and the word
@@ -74,7 +84,8 @@
     // amount: "Euro 2024" is a football championship.
     // Bulgarian, Estonian, Finnish and Greek write евро, eurot, euroa and ευρώ.
     // Lithuanian and Latvian shops write the code "Eur".
-    EUR: { symbols: ["€"], aliases: ["Euro", "Euros", "евро", "eurot", "euroa", "ευρώ", "d'euros", "d’euros"], codeSpellings: ["Eur"], locale: "de-DE" },
+    // French writes thousands of euros "45 k€" and "k€ 45".
+    EUR: { symbols: ["€"], aliases: ["Euro", "Euros", "евро", "eurot", "euroa", "ευρώ", "d'euros", "d’euros", "k€", "T€"], codeSpellings: ["Eur"], locale: "de-DE" },
     FJD: { symbols: ["FJ$"], sharedSymbols: ["$"], locale: "en-FJ" },
     GBP: { symbols: ["£"], locale: "en-GB" },
     GEL: { symbols: ["₾"], aliases: ["ლარი", "ლ"], locale: "ka-GE" },
@@ -87,16 +98,23 @@
     // Guyanese dollars.
     GYD: { symbols: ["GY$"], sharedSymbols: ["$", "G$"], locale: "en-GY" },
     HKD: { symbols: ["HK$"], aliases: ["HK $", "HKD$", "$HK", "$ HK", "港幣", "港币", "港元"], sharedSymbols: ["$"], locale: "zh-HK" },
-    // Honduran lempiras: "Lps. 1,299". The bare "L" is too many other things.
-    HNL: { symbols: ["Lps"], locale: "es-HN" },
+    // Haitian gourdes: "1 299 HTG", "1 299 gourdes".
+    HTG: { symbols: [], sharedSymbols: ["gourdes", "Gdes"], locale: "fr-HT" },
+    // Honduran lempiras: "Lps. 1,299", and "L 1,299.00" or "L. 450.00", which only
+    // count on a page in lempiras, before an amount written as a price.
+    HNL: { symbols: ["Lps"], sharedSymbols: ["L", "L."], locale: "es-HN" },
     HUF: { symbols: ["Ft"], aliases: ["forint"], locale: "hu-HU" },
     IDR: { symbols: ["Rp"], aliases: ["rupiah"], locale: "id-ID" },
     // Israeli shops in English write "NIS 1,290", in Hebrew ש"ח or שקל (shekel).
-    ILS: { symbols: ["₪"], aliases: ["NIS", "ש\"ח", "ש״ח", "שקל", "שקלים"], locale: "he-IL" },
+    ILS: { symbols: ["₪"], aliases: ["NIS", "ש\"ח", "ש״ח", "שקל", "שקלים", "شيكل", "شيقل"], locale: "he-IL" },
     // Indian shops write "Rs. 1,299" and, in Hindi, रु, as Pakistan, Sri Lanka, Nepal
     // and Mauritius do.
     // Sri Lanka and Tamil Nadu both write ரூ.
     INR: { symbols: ["₹"], sharedSymbols: ["Rs", "रु", "₨", "ரூ"], locale: "en-IN" },
+    // Iranian rials, and tomans of ten rials, in which most Iranian shops price:
+    // "۱۲,۹۹۹,۰۰۰ تومان" is 129,990,000 rials. The rial sign ﷼ is also written in
+    // Saudi, Omani, Qatari and Yemeni shops, so it counts only on a page in one of them.
+    IRR: { symbols: [], aliases: ["ریال", "تومان", "Toman", "Tomans"], sharedSymbols: ["﷼"], locale: "fa-IR" },
     // Iraqi dinars: "129,000 د.ع".
     IQD: { symbols: ["د.ع"], aliases: ["ع.د"], sharedSymbols: ["دينار"], locale: "ar-IQ" },
     // Icelandic krónur: "29.995 kr.", like the Nordic kroner.
@@ -111,29 +129,38 @@
     KWD: { symbols: ["د.ك", "KD"], sharedSymbols: ["دينار"], locale: "ar-KW" },
     // Cayman Islands dollars.
     KYD: { symbols: ["CI$"], sharedSymbols: ["$"], locale: "en-KY" },
+    // Kyrgyz soms: "1 299 сом", the som sign (2021), and "som" in Latin letters.
+    // Сом is also a catfish, so the words need a page in soms.
+    KGS: { symbols: ["сом", "\u20c0"], aliases: ["som"], locale: "ky-KG" },
     // Kazakh shops also write "тг" and тенге.
     KZT: { symbols: ["₸"], aliases: ["тг", "тенге"], locale: "kk-KZ" },
     // Lao kip: "₭ 1,299,000" or the word ກີບ.
     LAK: { symbols: ["₭"], aliases: ["ກີບ"], locale: "lo-LA" },
     // Lebanese pounds: "ل.ل. 89,500", in Latin letters "L.L.".
-    LBP: { symbols: ["ل.ل."], aliases: ["L.L."], locale: "ar-LB" },
+    // "L£1,300" is Lebanese too: the "£" in it is not the British pound.
+    LBP: { symbols: ["ل.ل."], aliases: ["L.L.", "L£"], locale: "ar-LB" },
     LKR: { symbols: ["LKR", "රු", "Rs"], sharedSymbols: ["₨", "ரூ"], locale: "si-LK" },
     // Liberian dollars. "L$" is also Second Life's Linden dollar, so it only counts
     // on a Liberian page.
     LRD: { symbols: ["LD$"], sharedSymbols: ["$", "L$"], locale: "en-LR" },
     MAD: { symbols: ["د.م.", "DH"], sharedSymbols: ["Dhs", "درهم", "dirhams"], locale: "ar-MA" },
-    // Moldovan lei are written like Romanian ones.
-    MDL: { symbols: ["lei"], locale: "ro-MD" },
+    // Moldovan lei are written like Romanian ones, "L" after an amount with its
+    // bani, and леев or лей in Russian.
+    MDL: { symbols: ["lei"], sharedSymbols: ["L", "леев", "лей"], locale: "ro-MD" },
     // Macedonian denars: "1.299 ден" or "den".
     MKD: { symbols: ["ден"], aliases: ["den"], locale: "mk-MK" },
-    // Myanmar kyat: "12,000 Ks" or the word ကျပ်.
-    MMK: { symbols: ["Ks"], aliases: ["ကျပ်"], locale: "my-MM" },
+    // Myanmar kyat: "12,000 Ks", "K 12,000", "12,000 Kyats" or the word ကျပ်. "K" is
+    // also the kina's and the Zambian kwacha's, and a thousand, a kelvin and a size.
+    MMK: { symbols: ["Ks"], aliases: ["ကျပ်", "Kyats", "Kyat"], sharedSymbols: ["K"], locale: "my-MM" },
     MNT: { symbols: ["₮"], aliases: ["төг", "төгрөг"], locale: "mn-MN" },
-    MOP: { symbols: ["MOP$"], sharedSymbols: ["$"], locale: "zh-MO" },
+    MOP: { symbols: ["MOP$"], aliases: ["澳門幣", "澳門元", "澳门元", "patacas", "pataca"], sharedSymbols: ["$"], locale: "zh-MO" },
     MUR: { symbols: ["Rs"], sharedSymbols: ["₨"], locale: "en-MU" },
     // Maldivian rufiyaa: "Rf 1,299" or "MVR 1,299".
     MVR: { symbols: ["Rf", "ރ."], locale: "dv-MV" },
-    MXN: { symbols: ["MX$", "$"], aliases: ["MX $", "Mex$", "MXN$", "$MX", "$ MX"], locale: "es-MX" },
+    MXN: { symbols: ["MX$", "$"], aliases: ["MX $", "Mex$", "MXN$", "$MX", "$ MX"], sharedSymbols: ["pesos"], locale: "es-MX" },
+    // Mozambican meticais: "1.299,00 MT". "MT" is also a metric ton, so only on a
+    // page in meticais, and only before or after an amount written as a price.
+    MZN: { symbols: ["MT"], aliases: ["MTn", "meticais"], locale: "pt-MZ" },
     MYR: { symbols: ["RM"], aliases: ["ringgit"], locale: "ms-MY" },
     // Nigerian shops often write "N12,900" for want of the ₦ key.
     // Namibian dollars.
@@ -142,22 +169,24 @@
     // The córdoba is written "C$", which elsewhere means Canadian dollars.
     NIO: { symbols: [], sharedSymbols: ["C$"], locale: "es-NI" },
     NOK: { symbols: ["kr"], locale: "nb-NO" },
-    NPR: { symbols: ["Rs"], sharedSymbols: ["रु", "₨"], locale: "ne-NP" },
+    // Nepali writes the rupee रू, or नेरू (Nepali rupee).
+    NPR: { symbols: ["Rs"], aliases: ["रू", "नेरू", "ने.रू.", "NRs", "NRs."], sharedSymbols: ["रु", "₨"], locale: "ne-NP" },
     NZD: { symbols: ["NZ$"], aliases: ["NZ $", "NZD$", "$NZ", "$ NZ", "紐幣", "纽币"], sharedSymbols: ["$"], locale: "en-NZ" },
-    OMR: { symbols: ["ر.ع.", "RO"], sharedSymbols: ["ريال"], locale: "ar-OM" },
+    OMR: { symbols: ["ر.ع.", "RO"], sharedSymbols: ["ريال", "﷼"], locale: "ar-OM" },
     // Panama's balboa, at par with the US dollar: "B/. 99.99".
     PAB: { symbols: ["B/."], locale: "es-PA" },
     PEN: { symbols: ["S/", "S/."], locale: "es-PE" },
     // Papua New Guinea's kina is written "K", which is too many other things.
-    PGK: { symbols: [], locale: "en-PG" },
+    PGK: { symbols: [], sharedSymbols: ["K"], locale: "en-PG" },
     // Philippine shops write "Php 1,299" as well as "PHP 1,299" and "₱1,299".
-    PHP: { symbols: ["₱"], codeSpellings: ["Php", "PhP"], locale: "en-PH" },
+    // Lazada and Steam write "P1,299.00" too, and the word "pesos".
+    PHP: { symbols: ["₱"], codeSpellings: ["Php", "PhP"], sharedSymbols: ["P", "pesos"], locale: "en-PH" },
     // Urdu writes روپے (rupees).
     PKR: { symbols: ["PKR", "Rs"], aliases: ["روپے"], sharedSymbols: ["₨"], locale: "en-PK" },
     PLN: { symbols: ["zł"], aliases: ["złotych", "złote", "złoty"], locale: "pl-PL" },
     // Paraguayan guaraníes: "₲ 150.000" or "Gs. 150.000".
     PYG: { symbols: ["₲"], aliases: ["Gs"], locale: "es-PY" },
-    QAR: { symbols: ["ر.ق", "QR"], sharedSymbols: ["ريال"], locale: "ar-QA" },
+    QAR: { symbols: ["ر.ق", "QR"], sharedSymbols: ["ريال", "﷼"], locale: "ar-QA" },
     RON: { symbols: ["lei"], locale: "ro-RO" },
     // Serbian dinars: "1.299 дин." or "din.".
     RSD: { symbols: ["дин"], aliases: ["din"], locale: "sr-RS" },
@@ -165,8 +194,9 @@
     // The word ريال (riyal) is written in Saudi Arabia, Qatar and Oman. Saudi Arabia's
     // own riyal sign (U+20C1, 2025) is read but never shown, since few fonts have it.
     // Rwandan francs: "29,000 FRw".
-    RWF: { symbols: ["FRw"], locale: "rw-RW" },
-    SAR: { symbols: ["ر.س", "SR"], aliases: ["\u20c1"], sharedSymbols: ["ريال"], locale: "ar-SA" },
+    // Also "RF 1.300", which is radio frequency elsewhere.
+    RWF: { symbols: ["FRw"], sharedSymbols: ["RF"], locale: "rw-RW" },
+    SAR: { symbols: ["ر.س", "SR"], aliases: ["\u20c1"], sharedSymbols: ["ريال", "﷼"], locale: "ar-SA" },
     // Solomon Islands dollars.
     SBD: { symbols: ["SI$"], sharedSymbols: ["$"], locale: "en-SB" },
     SEK: { symbols: ["kr"], locale: "sv-SE" },
@@ -178,7 +208,7 @@
     // Tunisian dinars: "1 299 DT", in capitals only.
     TND: { symbols: ["DT", "د.ت"], sharedSymbols: ["دينار"], locale: "ar-TN" },
     // Tongan paʻanga.
-    TOP: { symbols: ["T$"], locale: "to-TO" },
+    TOP: { symbols: ["T$"], aliases: ["pa'anga", "paʻanga", "pa’anga"], sharedSymbols: ["$"], locale: "to-TO" },
     TRY: { symbols: ["₺", "TL"], aliases: ["Türk Lirası"], locale: "tr-TR" },
     TTD: { symbols: ["TT$"], sharedSymbols: ["$"], locale: "en-TT" },
     // Taiwanese shops print "$1,290" and "1,290元" far more often than "NT$1,290":
@@ -201,24 +231,39 @@
       aliases: ["US $", "USD $", "USD$", "U$S", "U$D", "$US", "$ US", "Dlls", "美金", "美金$", "美元", "US dollars", "US dollar", "U.S. dollars"],
       locale: "en-US"
     },
-    UYU: { symbols: ["$U", "UY$"], sharedSymbols: ["$"], locale: "es-UY" },
+    UYU: { symbols: ["$U", "UY$"], sharedSymbols: ["$", "pesos"], locale: "es-UY" },
     // Uzbek sums: "219 000 сум" or "so'm".
     UZS: { symbols: ["сум"], aliases: ["so'm", "so‘m", "soʻm", "сўм"], locale: "uz-UZ" },
+    // Venezuelan bolívares: "Bs. 1.299,00", which Bolivia writes too, "Bs.D" and
+    // "Bs.S".
+    VES: { symbols: [], aliases: ["Bs.D", "Bs.S", "bolívares", "bolivares"], sharedSymbols: ["Bs"], locale: "es-VE" },
     // Vietnamese shops write "199.000đ", "VNĐ" and đồng as often as ₫.
     VND: { symbols: ["₫"], aliases: ["VNĐ", "đồng", "đ"], locale: "vi-VN" },
     // The West and Central African CFA francs are both written "FCFA" or "F CFA", so
     // the country decides which.
     // Samoan tālā.
-    WST: { symbols: ["WS$"], locale: "sm-WS" },
+    // Also "SAT 50", which is Saturday or a test score elsewhere.
+    WST: { symbols: ["WS$"], sharedSymbols: ["SAT", "$"], locale: "sm-WS" },
     XAF: { symbols: ["FCFA", "F CFA", "CFA"], locale: "fr-CM" },
     // The East Caribbean dollar, of eight island countries.
     XCD: { symbols: ["EC$"], sharedSymbols: ["$"], locale: "en-AG" },
     XOF: { symbols: ["F CFA", "FCFA", "CFA"], locale: "fr-SN" },
-    XPF: { symbols: ["CFP"], aliases: ["F CFP", "FCFP"], locale: "fr-PF" },
+    // New Caledonia and French Polynesia also write just "F": "12 990 F".
+    XPF: { symbols: ["CFP"], aliases: ["F CFP", "FCFP", "F.CFP"], sharedSymbols: ["F"], locale: "fr-PF" },
     ZAR: { symbols: ["R"], locale: "en-ZA" },
+    // Zambian kwacha: "K1,299.00", like the kyat and the kina.
+    ZMW: { symbols: [], sharedSymbols: ["K"], locale: "en-ZM" },
     // Zimbabwe Gold, since 2024: "ZiG 350.00".
     ZWG: { symbols: ["ZiG"], locale: "en-ZW" }
   };
+
+  // "29.99 dollars" is in the page's dollar, wherever the dollar is called that.
+  for (const code of [
+    "AUD", "BBD", "BMD", "BND", "BSD", "BZD", "CAD", "FJD", "GYD", "HKD", "JMD", "KYD", "LRD", "NAD", "NZD",
+    "SBD", "SGD", "SRD", "TTD", "TWD", "USD", "XCD"
+  ]) {
+    CURRENCY_META[code].sharedSymbols = [...(CURRENCY_META[code].sharedSymbols || []), "dollars", "dollar"];
+  }
 
   // Chinese, Japanese and Korean text often uses the full-width forms of the
   // dollar, won and pound signs: "＄1,290", "￦29,900". Each counts as the sign it
@@ -252,7 +297,10 @@
     "ush", "ushs", "br", "cfp", "ҕ",
     // "Nu." is Dutch for "now", "Ks" Czech for "pieces", "Rf" radio frequency, "L$"
     // Second Life's money, "man." a man, "L.L." anything.
-    "nu.", "ks", "rf", "l$", "g$", "man.", "l.l.", "₨", "ரூ", "dirhams", "دينار"
+    "nu.", "ks", "rf", "l$", "g$", "man.", "l.l.", "₨", "ரூ", "dirhams", "دينار",
+    // "Nu" is Danish and Swedish for "now", "MT" a metric ton, "сом" a catfish and
+    // "som" Portuguese for sound.
+    "nu", "mt", "mtn", "сом", "som"
   ]);
   // Regions that use the euro but are not the locale recorded against EUR above.
   const EURO_REGIONS = [
@@ -285,7 +333,23 @@
   const currencyFormatters = new Map();
 
   function formatCurrencyAmount(amount, currency) {
+    // A coin priced at $0.0003343 would show as $0.00: below the smallest amount the
+    // currency's own decimals can show, keep three significant digits.
+    if (amount !== 0 && Math.abs(amount) < 0.5 && Math.abs(amount) < 0.5 * 10 ** -currencyFractionDigits(currency)) {
+      return getSmallAmountFormatter(currency).format(amount);
+    }
     return getCurrencyFormatter(currency).format(amount);
+  }
+
+  function getSmallAmountFormatter(currency) {
+    const locale = CURRENCY_META[currency]?.locale || "en-US";
+    const key = `${locale}:${currency}:small`;
+    let formatter = currencyFormatters.get(key);
+    if (!formatter) {
+      formatter = new Intl.NumberFormat(locale, { style: "currency", currency, maximumSignificantDigits: 3 });
+      currencyFormatters.set(key, formatter);
+    }
+    return formatter;
   }
 
   // The detector asks this for every amount it reads, and resolvedOptions() builds

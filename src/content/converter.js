@@ -18,7 +18,8 @@
   const DOM_WRITE_BATCH_SIZE = 200;
   const MAX_DISCOVERY_TEXT_NODES = 6000;
   const MAX_DISCOVERY_PRICE_ELEMENTS = 300;
-  const POSSIBLE_PRICE_TEXT_PATTERN = new RegExp(CurrencyNumberParser.DIGIT);
+  // Digits, or a kanji amount before 円 or 元 ("五千円", "一万円").
+  const POSSIBLE_PRICE_TEXT_PATTERN = new RegExp(`${CurrencyNumberParser.DIGIT}|[十百千万萬億亿][円元]`, "u");
   const QUICK_CURRENCY_MARKER_PATTERN = new RegExp(
     [...new Set(Object.entries(CurrencyCatalog.CURRENCY_META).flatMap(([currency, meta]) =>
       [currency, ...(meta.codeSpellings || []), ...meta.symbols, ...(meta.aliases || []), ...(meta.sharedSymbols || [])]
@@ -27,8 +28,9 @@
       .sort((a, b) => b.length - a.length)
       .join("|") +
       "|(?<![A-Za-z])[A-Z]{3}(?![A-Za-z])" +
-      // Prices with no symbol: "1 390:-", "2 990,-", "29.-", "85p", "99¢".
-      "|[0-9][.,:][-–]|[0-9]p(?![A-Za-z])|¢",
+      // Prices with no symbol: "1 390:-", "2 990,-", "29.-", "85p", "99¢", and unit
+      // prices in cents: "191.9c/L", "28,9 ct/kWh".
+      "|[0-9][.,:][-–]|[0-9]p(?![A-Za-z])|¢|[0-9][\\s\\u00a0]?(?:c|ct|Cent)[\\s\\u00a0]*\\/",
     "u"
   );
   const PRICE_FRAGMENT_SELECTOR = [
@@ -51,8 +53,21 @@
   // "89" in "89<sup>99</sup> Lei", "1389." in "пцд 1389.<sup>00</sup> €".
   const SPLIT_TEXT_INTEGER_PATTERN = /(?<![\d.,'])\d+(?:[ .'\u00a0\u202f]\d{3})*[.,]?$/u;
   const SPLIT_FRACTION_START_PATTERN = /^\s*\d{2}(?!\d)/u;
+  // A table, a list, or a table row with several cells holds several things, so
+  // its text read as one runs them together: a market table's "USD/JPY 155.23" and
+  // "EUR/HUF 395.20" rows became "155.23EUR/HUF 395.20USD/INR", and its 395.20
+  // a price in US dollars. A split price sits inside one cell or item.
+  const MULTI_ITEM_TAGS = new Set(["TABLE", "THEAD", "TBODY", "TFOOT", "UL", "OL", "DL"]);
   const SPLIT_PART_CLASS_PATTERN =
     /(?:^|[-_\s])(?:major|minor|int|integer|dec|decimal|whole|fraction|frac|cents?)(?=$|[-_\s])/i;
+  // A decimal point or comma in an element of its own: IKEA's
+  // <span class="pipcom-price__separator">.</span>.
+  const SEPARATOR_ONLY_PATTERN = /^\s*[.,]\s*$/u;
+  // A copy of a price for screen readers only, beside the copy people see: IKEA's
+  // "pipcom-price__sr-text", "sr-only", "visually-hidden". (Amazon's a-offscreen is
+  // read in its place: see splitPriceText.)
+  const SCREEN_READER_CLASS_PATTERN =
+    /(?:^|[-_\s])(?:sr|sr-only|sr-text|visually-hidden|visuallyhidden|screen-reader-text|screenreader)(?=$|[-_\s])/i;
 
   let settings = null;
   let activeRatesByBase = {};
@@ -210,11 +225,11 @@
       .map((node) => ({
         node,
         originalText: node.nodeValue,
-        matches: CurrencyDetector.findMatchesForContext(
+        matches: withSizeWordAfter(node, CurrencyDetector.findMatchesForContext(
           node.nodeValue,
           node.parentElement,
           settings
-        )
+        ))
       }))
       .filter((plan) => plan.matches.length);
     const splitPlans = collectSplitPricePlans(scanRoots, textScan.splitCandidates);
@@ -387,7 +402,7 @@
     for (const element of prioritizedPriceElements) {
       if (
         element.namespaceURI === SVG_NAMESPACE ||
-        element.closest("[hidden], [inert], [aria-hidden='true'], template") ||
+        isHiddenPriceElement(element) ||
         element.isContentEditable ||
         !isRendered(element) ||
         element.closest(`${OWNED_SELECTOR}, ${UI_SELECTOR}`)
@@ -583,8 +598,9 @@
 
     let element = node.parentElement;
     for (let level = 0; element && level < 3; level += 1, element = element.parentElement) {
+      if (holdsSeveralItems(element)) return;
       const text = element.textContent?.trim();
-      if (!text || text.length > 100) continue;
+      if (!text || text.length > 100 || continuesInNextSibling(element)) continue;
       if (!POSSIBLE_PRICE_TEXT_PATTERN.test(text) || !holdsSplitPrice(element)) continue;
       const matches = CurrencyDetector.findMatchesForContext(text, element, settings);
       if (!matches.some((match) => CurrencyDetector.hasCurrencyMarker(nodeText, match.currency))) {
@@ -613,13 +629,41 @@
       // of that price, and in converted-only mode it is still there, just unseen.
       parent.querySelector(":scope > ccp-conversion[data-ccp-appended='true']") ||
       isSplitPriceFraction(node) ||
-      parent.closest("[hidden], [inert], [aria-hidden='true'], template") ||
+      isSplitPriceInteger(node) ||
+      isHiddenPriceElement(parent) ||
       !isRendered(parent) ||
       parent.closest(`${OWNED_SELECTOR}, ${UI_SELECTOR}`)
     ) {
       return false;
     }
     return true;
+  }
+
+  // Wikipedia writes "$31.856<span class="nowrap">&nbsp;</span>trillion": the size
+  // word is in a text node of its own, and the amount read without it is a
+  // trillionth of itself (and its three decimals read as thousands). The amount at
+  // the end of a text node is read again with the text that follows it in the same
+  // element; the badge stays where it was.
+  function withSizeWordAfter(node, matches) {
+    const value = node.nodeValue || "";
+    const last = matches[matches.length - 1];
+    if (!last || value.slice(last.index + last.raw.length).trim() || !node.parentElement) return matches;
+    const following = followingText(node, 24);
+    if (!/^[\s\u00a0\u202f]*\p{L}/u.test(following)) return matches;
+    const sized = CurrencyDetector.findMatchesForContext(`${value}${following}`, node.parentElement, settings)
+      .find((match) => match.index === last.index && match.index + match.raw.length > value.length);
+    return sized && sized.currency === last.currency
+      ? [...matches.slice(0, -1), { ...last, amount: sized.amount }]
+      : matches;
+  }
+
+  // Up to limit characters of the text after a text node, inside its own element.
+  function followingText(node, limit) {
+    const walker = document.createTreeWalker(node.parentElement, NodeFilter.SHOW_TEXT);
+    walker.currentNode = node;
+    let text = "";
+    while (text.length < limit && walker.nextNode()) text += walker.currentNode.nodeValue || "";
+    return text.slice(0, limit);
   }
 
   function collectSplitPricePlans(roots, discoveredElements = []) {
@@ -642,9 +686,14 @@
     for (const element of [...elements].reverse().sort((a, b) => elementDepth(b) - elementDepth(a))) {
       if (
         !holdsSplitPrice(element) ||
+        holdsSeveralItems(element) ||
         element.namespaceURI === SVG_NAMESPACE ||
         element.matches(PRICE_FRAGMENT_SELECTOR) ||
-        element.closest("[hidden], [inert], [aria-hidden='true'], template") ||
+        isHiddenPriceElement(element) ||
+        // "$299" whose ".99" is in the next element, and that ".99" itself: the
+        // element around both holds the price.
+        continuesInNextSibling(element) ||
+        leadingSplitFraction(element) ||
         element.isContentEditable ||
         !isRendered(element) ||
         element.closest(OWNED_SELECTOR) ||
@@ -663,6 +712,16 @@
       plans.push({ element, originalText: text, matches: [matches[0]] });
     }
     return plans;
+  }
+
+  function holdsSeveralItems(element) {
+    if (MULTI_ITEM_TAGS.has(element.tagName)) return true;
+    if (element.tagName !== "TR") return false;
+    let cells = 0;
+    for (const child of element.children || []) {
+      if ((child.tagName === "TD" || child.tagName === "TH") && (cells += 1) > 1) return true;
+    }
+    return false;
   }
 
   function elementDepth(element) {
@@ -718,11 +777,26 @@
   function isSplitPriceFraction(node) {
     const fraction = node.parentElement;
     if (!fraction || !SPLIT_FRACTION_START_PATTERN.test(node.nodeValue || "")) return false;
+    // IKEA puts the point in an element of its own before the cents:
+    // <span class="decimal"><span class="separator">.</span>99</span>.
+    let separator = null;
     for (let sibling = node.previousSibling; sibling; sibling = sibling.previousSibling) {
-      if (sibling.nodeType !== Node.TEXT_NODE || sibling.nodeValue?.trim()) return false;
+      if (sibling.nodeType === Node.TEXT_NODE && !sibling.nodeValue?.trim()) continue;
+      if (!separator && sibling.nodeType === Node.ELEMENT_NODE && SEPARATOR_ONLY_PATTERN.test(sibling.textContent || "")) {
+        separator = sibling;
+        continue;
+      }
+      return false;
     }
     const fractionClass = fraction.getAttribute("class") || "";
     const raised = fraction.tagName === "SUP";
+    if (separator) {
+      let integer = fraction.previousSibling;
+      while (integer?.nodeType === Node.TEXT_NODE && !integer.nodeValue?.trim()) integer = integer.previousSibling;
+      if (integer?.nodeType !== Node.ELEMENT_NODE) return false;
+      return SPLIT_TEXT_INTEGER_PATTERN.test(integer.textContent?.trim() || "") &&
+        SPLIT_PART_CLASS_PATTERN.test(`${integer.getAttribute("class") || ""} ${fractionClass}`);
+    }
     const glued = fraction.previousSibling;
     if (glued?.nodeType === Node.TEXT_NODE && glued.nodeValue?.trim()) {
       return SPLIT_TEXT_INTEGER_PATTERN.test(glued.nodeValue) &&
@@ -736,6 +810,80 @@
     if (!SPLIT_INTEGER_PATTERN.test(integer.textContent?.trim() || "")) return false;
     return raised ||
       SPLIT_PART_CLASS_PATTERN.test(`${integer.getAttribute("class") || ""} ${fractionClass}`);
+  }
+
+  // The integer of a price whose cents follow in the next element: "299" in IKEA's
+  // <span class="integer">299</span></span><span class="decimal">…99</span>, or "44"
+  // before doz.pl's <span class="price-minor">99 zł</span>. Read alone it is a
+  // whole price, so the text pass leaves it to the element around both.
+  function isSplitPriceInteger(node) {
+    if (!SPLIT_INTEGER_PATTERN.test(node.nodeValue?.trim() || "")) return false;
+    let current = node;
+    for (let level = 0; current && level < 3; level += 1, current = current.parentElement) {
+      const next = nextMeaningfulSibling(current);
+      if (next) return Boolean(next.nodeType === Node.ELEMENT_NODE && leadingSplitFraction(next));
+    }
+    return false;
+  }
+
+  function continuesInNextSibling(element) {
+    const next = nextMeaningfulSibling(element);
+    return Boolean(next?.nodeType === Node.ELEMENT_NODE && leadingSplitFraction(next));
+  }
+
+  function nextMeaningfulSibling(node) {
+    let next = node.nextSibling;
+    while (next?.nodeType === Node.TEXT_NODE && !next.nodeValue?.trim()) next = next.nextSibling;
+    return next;
+  }
+
+  // The split fraction an element starts with, after a separator of its own if any.
+  function leadingSplitFraction(element) {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const value = walker.currentNode.nodeValue || "";
+      if (!value.trim() || SEPARATOR_ONLY_PATTERN.test(value)) continue;
+      return isSplitPriceFraction(walker.currentNode) ? walker.currentNode : null;
+    }
+    return null;
+  }
+
+  // Hidden, or hidden from screen readers only. IKEA draws each price in
+  // aria-hidden="true" spans and gives screen readers a visually hidden copy
+  // beside them ("Price $ 299.99"): there the aria-hidden copy is the one people
+  // see, so it is the one to convert.
+  function isHiddenPriceElement(element) {
+    if (element.closest("[hidden], [inert], template")) return true;
+    const silent = element.closest("[aria-hidden='true']");
+    if (silent) return !hasScreenReaderCopy(silent);
+    return isScreenReaderCopyOfDrawnPrice(element);
+  }
+
+  // That copy for screen readers itself ("Price ﷼ 3539"): the price drawn beside it
+  // gets the badge, and a second one here would count every price twice.
+  function isScreenReaderCopyOfDrawnPrice(element) {
+    let copy = element;
+    for (let level = 0; copy && level < 3; level += 1, copy = copy.parentElement) {
+      if (!SCREEN_READER_CLASS_PATTERN.test(copy.getAttribute("class") || "")) continue;
+      for (const sibling of copy.parentElement?.children || []) {
+        if (sibling !== copy && sibling.getAttribute("aria-hidden") === "true" && /\d/.test(sibling.textContent || "")) return true;
+      }
+      return false;
+    }
+    return false;
+  }
+
+  function hasScreenReaderCopy(silent) {
+    const parent = silent.parentElement;
+    if (!parent || parent.closest("[aria-hidden='true']")) return false;
+    for (const sibling of parent.children) {
+      if (
+        sibling !== silent &&
+        SCREEN_READER_CLASS_PATTERN.test(sibling.getAttribute("class") || "") &&
+        /\d/.test(sibling.textContent || "")
+      ) return true;
+    }
+    return false;
   }
 
   function isSkippedElement(element) {
@@ -763,10 +911,9 @@
   function elementHasCompletePriceNode(element) {
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
-      if (walker.currentNode.parentElement?.closest(
-        `${PRICE_FRAGMENT_SELECTOR}, [hidden], [inert], [aria-hidden='true'], template`
-      )) continue;
-      if (isSplitPriceFraction(walker.currentNode)) continue;
+      const parent = walker.currentNode.parentElement;
+      if (!parent || parent.closest(PRICE_FRAGMENT_SELECTOR) || isHiddenPriceElement(parent)) continue;
+      if (isSplitPriceFraction(walker.currentNode) || isSplitPriceInteger(walker.currentNode)) continue;
       if (CurrencyDetector.findMatchesForContext(
         walker.currentNode.nodeValue || "",
         walker.currentNode.parentElement,
