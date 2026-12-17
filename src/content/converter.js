@@ -17,7 +17,7 @@
   const POSSIBLE_PRICE_TEXT_PATTERN = /[0-9０-９٠-٩۰-۹]/;
   const QUICK_CURRENCY_MARKER_PATTERN = new RegExp(
     [...new Set(Object.entries(CurrencyCatalog.CURRENCY_META).flatMap(([currency, meta]) =>
-      [currency, ...meta.symbols, ...(meta.sharedSymbols || [])]
+      [currency, ...(meta.codeSpellings || []), ...meta.symbols, ...(meta.aliases || []), ...(meta.sharedSymbols || [])]
     ))]
       .map(CurrencyNumberParser.buildMarkerPattern)
       .sort((a, b) => b.length - a.length)

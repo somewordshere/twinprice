@@ -741,6 +741,96 @@ const DETECTION_CASES = [
     bodyText: "Price ¥1,280",
     notCurrency: "CNY",
     inert: ["¥1,280"]
+  },
+  // Taiwanese shops, from the 2026-12-17 detection audit. PChome, momo, books.com.tw,
+  // Ruten and Tsannkuen print "$" and 元 for NT dollars and converted nothing.
+  {
+    name: "Taiwanese shop with $ and 元 prices (PChome, momo, books.com.tw)",
+    lang: "zh-TW",
+    hostname: "24h.pchome.com.tw",
+    bodyText: "限時瘋搶 $8,222 $9,999 $8,690 熱銷排行 優惠價: 79 折, 395 元",
+    currency: "TWD",
+    minConfidence: "medium",
+    converts: {
+      "$8,222": "TWD:8222", "$ 1,990": "TWD:1990", "售價：$990": "TWD:990", "395 元": "TWD:395",
+      "1,290元": "TWD:1290", "NT$1,290": "TWD:1290", "NTD 1,290": "TWD:1290", "NTD$1,290": "TWD:1290",
+      "新台幣1,290": "TWD:1290", "台幣 1,290": "TWD:1290", "TWD 1,290": "TWD:1290"
+    },
+    inert: ["79 折"]
+  },
+  {
+    // zh-Hant names no region, so the domain and the "$" prices decide.
+    name: "Taiwanese marketplace in zh-Hant (Ruten)",
+    lang: "zh-Hant",
+    hostname: "www.ruten.com.tw",
+    bodyText: "熱門商品 $2,700 $5,270 $399 運費",
+    currency: "TWD",
+    minConfidence: "medium",
+    converts: { "$2,700": "TWD:2700" }
+  },
+  {
+    name: "Taiwanese electronics chain on .com with no lang (Tsannkuen)",
+    lang: "",
+    hostname: "www.tk3c.com",
+    bodyText: "燦坤快3網路旗艦店 $3990 $2688 $20900 $18810",
+    currency: "TWD",
+    minConfidence: "medium",
+    converts: { "$3990": "TWD:3990" }
+  },
+  {
+    name: "Hong Kong shop keeps $ as Hong Kong dollars",
+    lang: "zh-HK",
+    hostname: "www.example.com",
+    bodyText: "會員價 $1,290 $990 $2,490",
+    currency: "HKD",
+    minConfidence: "medium",
+    converts: { "$1,290": "HKD:1290" },
+    inert: ["1,290元"]
+  },
+  {
+    // "PHP 8.4" made php.net a peso page; even the year in "19 Nov 2026" converted.
+    name: "PHP documentation is not priced in Philippine pesos",
+    lang: "en",
+    hostname: "www.php.net",
+    bodyText: "PHP 8.4.28 Released! 19 Nov 2026 All PHP 8.4 users are encouraged to upgrade. " +
+      "PHP 8.3.37 Released! All PHP 8.3 users PHP 8.2 users",
+    notCurrency: "PHP",
+    inert: ["All PHP 8.4 users", "PHP 7.4"]
+  },
+  {
+    name: "Philippine shop writing the peso as PHP and Php",
+    lang: "en-PH",
+    hostname: "www.example.com.ph",
+    bodyText: "Sale ₱1,299 PHP 499 Php 2,499",
+    currency: "PHP",
+    minConfidence: "medium",
+    converts: { "PHP 499": "PHP:499", "Php 1,299": "PHP:1299", "₱1,299": "PHP:1299" }
+  },
+  {
+    // A grouped amount is a price even where nothing else names the peso.
+    name: "PHP with a grouped amount on an unknown page",
+    lang: "en",
+    hostname: "www.example.com",
+    bodyText: "Deals of the day",
+    converts: { "PHP 1,299": "PHP:1299" },
+    inert: ["PHP 499"]
+  },
+  {
+    // Moldova writes Romanian but prices in Moldovan lei, which Twinprice does not know.
+    name: "Moldovan page in Romanian is not priced in Romanian lei",
+    lang: "ro-MD",
+    hostname: "www.example.md",
+    bodyText: "Telefoane 1 290 lei 999 lei 4 599 lei",
+    notCurrency: "RON",
+    inert: ["1 290 lei"]
+  },
+  {
+    name: "Croatian page language still names the euro",
+    lang: "hr-HR",
+    hostname: "www.example.com",
+    bodyText: "Košarica 59,90 € 29,90 €",
+    currency: "EUR",
+    minConfidence: "medium"
   }
 ];
 
@@ -875,6 +965,62 @@ for (const testCase of DETECTION_CASES) {
   assert.deepEqual(read("5원3"), [], "a digit may not follow the currency");
 }
 
+// Amounts written with a word for their size. Read without it, "$1.5 million" was
+// $1.50 and a car at "₹ 6.49 lakh" cost six rupees.
+{
+  const read = (text, currency, options = { pageDetection: { currency, confidence: "high" } }) =>
+    JSON.parse(JSON.stringify(detector.findCurrencyMatches(text, options)
+      .map(({ raw, amount, currency: found }) => [raw.trim(), amount, found])));
+  for (const [currency, text, prices] of [
+    ["USD", "$1.5 million", [["$1.5 million", 1500000]]],
+    ["USD", "$1.2 billion", [["$1.2 billion", 1200000000]]],
+    ["USD", "US$3 trillion", [["US$3 trillion", 3000000000000]]],
+    ["USD", "$4.5 mln", [["$4.5 mln", 4500000]]],
+    // The near end of a range takes the far end's size word.
+    ["USD", "$1.2 - 1.5 million", [["$1.2", 1200000], ["1.5 million", 1500000]]],
+    ["USD", "$1.2 - $1.5 million", [["$1.2", 1200000], ["$1.5 million", 1500000]]],
+    ["USD", "$99 - $149", [["$99", 99], ["$149", 149]]],
+    ["INR", "₹ 6.49 Lakh", [["₹ 6.49 Lakh", 649000]]],
+    ["INR", "₹ 6.49 - 9.64 Lakh", [["₹ 6.49", 649000], ["9.64 Lakh", 964000]]],
+    ["INR", "₹1.2 Cr", [["₹1.2 Cr", 12000000]]],
+    ["INR", "INR 1.5 crore", [["INR 1.5 crore", 15000000]]],
+    ["INR", "₹ 2 करोड़", [["₹ 2 करोड़", 20000000]]],
+    ["EUR", "€ 1,5 Mio.", [["€ 1,5 Mio.", 1500000]]],
+    ["EUR", "1,5 Mio. €", [["1,5 Mio. €", 1500000]]],
+    ["EUR", "2 Mrd. €", [["2 Mrd. €", 2000000000]]],
+    ["EUR", "3,5 Tsd. €", [["3,5 Tsd. €", 3500]]],
+    ["BRL", "R$ 15 mil", [["R$ 15 mil", 15000]]],
+    ["BRL", "R$ 2 bilhões", [["R$ 2 bilhões", 2000000000]]],
+    ["CZK", "5 mil. Kč", [["5 mil. Kč", 5000000]]],
+    ["IDR", "Rp 2 juta", [["Rp 2 juta", 2000000]]],
+    ["IDR", "Rp 150 rb", [["Rp 150 rb", 150000]]],
+    ["PLN", "5 tys. zł", [["5 tys. zł", 5000]]],
+    ["TRY", "5 bin TL", [["5 bin TL", 5000]]],
+    // "mil" is a thousand in Spanish and a million in Czech: a dollar or euro amount
+    // with it is dropped rather than guessed.
+    ["USD", "$5 mil", []],
+    ["EUR", "€ 15 mil", []],
+    // A bank statement's "CR" is a credit and "bin" is a word outside Turkish.
+    ["USD", "$500.00 CR", [["$500.00", 500]]],
+    ["USD", "$25 bin", [["$25", 25]]],
+    // Touching words are still left alone, not misread.
+    ["USD", "$2.3M", []]
+  ]) assert.deepEqual(read(text, currency), prices.map(([raw, amount]) => [raw, amount, currency]), text);
+
+  assert.deepEqual(
+    read("6.49 lakh", "INR", { forcedCurrency: "INR", allowBare: true }),
+    [["6.49 lakh", 649000, "INR"]],
+    "a bare amount takes its size word too"
+  );
+
+  // A measurement unit after the number makes it a measurement: GSMArena lists every
+  // phone's specific absorption rate as "SAR 1.26 W/kg".
+  assert.deepEqual(read("SAR 1.26 W/kg (head) 0.64 W/kg (body)", "EUR"), []);
+  assert.deepEqual(read("SHOWER GEL 500 ml", "EUR"), []);
+  assert.deepEqual(read("R 50 cm", "ZAR"), []);
+  assert.deepEqual(read("SAR 1,299", "EUR"), [["SAR 1,299", 1299, "SAR"]]);
+}
+
 // Danish shops write "kr. 99", with the abbreviation's dot before the amount. The same
 // dot can end a sentence, and then the next number is not a price.
 for (const currency of ["DKK", "NOK", "SEK"]) {
@@ -914,10 +1060,11 @@ for (const currency of ["DKK", "NOK", "SEK"]) {
     expectPrices("Fragt 29 kr. 3 stk på lager", [["29 kr", 29]]);
     expectPrices("Fragt 29,- kr. 3 stk på lager", [["29,- kr", 29]]);
     expectPrices("149 kr.5", [["149 kr", 149]]);
+    // "mio." sizes the amount, and its "kr." still ends it: the 3 is not a price.
+    expectPrices("Omsætning 2 mio. kr. 3 ejere", [["2 mio. kr", 2000000]]);
     for (const text of [
       "Fragt 99-149 kr. 3 stk på lager",
       "Fragt 99-149,- kr. 3 stk på lager",
-      "Omsætning 2 mio. kr. 3 ejere",
       "Alle priser er i kr. 2 stk på lager",
       "Spar mange kr. 30 dages returret",
       "kr. 3. december",

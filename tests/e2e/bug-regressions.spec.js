@@ -485,6 +485,52 @@ test("a Japanese shop with no lang does not read its ¥ prices as yuan", async (
   await expect(page.locator("#price .ccp-badge")).toHaveCount(0);
 });
 
+// Found by the detection audit of 2026-12-17: PChome, momo and books.com.tw print NT
+// dollars as "$" and 元 and converted nothing, and a Philippine shop's "Php 1,299"
+// outside a price element never got past the converter's quick look at the text.
+for (const shop of [
+  {
+    name: "A Taiwanese shop's $ and 元 prices",
+    currency: "TWD",
+    url: "https://24h.pchome.com.tw/",
+    html: `<html lang="zh-TW"><body>
+      <p>限時瘋搶 熱銷排行 24h購物</p>
+      <p id="dollar" class="price">$1,290</p>
+      <p id="yuan">優惠價: 79 折, 395 元</p>
+    </body></html>`,
+    badges: { "#dollar": "≈ 129,00 €", "#yuan": "≈ 39,50 €" }
+  },
+  {
+    name: "A Philippine shop's Php and ₱ prices",
+    currency: "PHP",
+    url: "https://www.example.com.ph/",
+    html: `<html lang="en-PH"><body>
+      <p>Free delivery nationwide</p>
+      <p id="code">Php 1,299</p>
+      <p id="sign" class="price">₱2,499</p>
+    </body></html>`,
+    badges: { "#code": "≈ 129,90 €", "#sign": "≈ 249,90 €" }
+  }
+]) {
+  test(`${shop.name} convert`, async ({ context, extensionWorker }) => {
+    await seedExtension(extensionWorker, {
+      settings: { fromCurrency: "AUTO", toCurrency: "EUR", language: "en", showPagePrompt: true },
+      provider: {
+        currencies: [...PROVIDER_CURRENCIES, { code: shop.currency, name: shop.currency }],
+        ratesByBase: { ...RATES_BY_BASE, [shop.currency]: { [shop.currency]: 1, EUR: 0.1 } }
+      }
+    });
+    const page = await context.newPage();
+    await page.route(shop.url, route => route.fulfill({ contentType: "text/html; charset=utf-8", body: shop.html }));
+    await page.goto(shop.url);
+    await expect(page.locator(".ccp-page-prompt-rate")).toContainText(`1 ${shop.currency} =`);
+    await page.locator(".ccp-page-prompt-action").click();
+    for (const [selector, badge] of Object.entries(shop.badges)) {
+      await expect(page.locator(`${selector} .ccp-badge`)).toHaveText(badge);
+    }
+  });
+}
+
 // Suning's homepage prices are in the HTML from the start but have no size until a
 // stylesheet arrives. That changes no node, so before 2.8.3 the page was never
 // looked at again and the prompt never appeared.

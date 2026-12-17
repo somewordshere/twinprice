@@ -2,7 +2,9 @@
   // sharedSymbols are written by a currency's own shops but also by other
   // countries: a New Zealand store prices "$497.00", never "NZ$497.00". They only
   // resolve once the page has been identified as using that currency, and they
-  // are never shown as the currency's symbol.
+  // are never shown as the currency's symbol. aliases name only this currency,
+  // like symbols, but are other spellings of it that are never shown either.
+  // codeSpellings are other ways of writing the ISO code itself, read as the code.
   const CURRENCY_META = {
     AED: { symbols: ["د.إ", "DH"], locale: "ar-AE" },
     AMD: { symbols: ["֏"], locale: "hy-AM" },
@@ -16,7 +18,8 @@
     CHF: { symbols: ["CHF", "SFr.", "SFr", "Fr.", "Fr"], locale: "de-CH" },
     CLP: { symbols: ["CL$", "CLP$"], sharedSymbols: ["$"], locale: "es-CL" },
     // Chinese shops write "9.9元" as often as "¥9.9". Taiwanese ones write 元 for
-    // NT dollars too, so it only counts on a page already read as yuan.
+    // NT dollars too, so it only counts on a page already read as yuan (or as NT
+    // dollars, below).
     // Apple's Chinese store writes "RMB 15,999" (renminbi, the yuan's other name).
     CNY: { symbols: ["CN¥", "¥", "￥", "RMB"], sharedSymbols: ["元"], locale: "zh-CN" },
     COP: { symbols: ["COL$", "COP$"], sharedSymbols: ["$"], locale: "es-CO" },
@@ -46,7 +49,8 @@
     NZD: { symbols: ["NZ$"], sharedSymbols: ["$"], locale: "en-NZ" },
     OMR: { symbols: ["ر.ع.", "RO"], locale: "ar-OM" },
     PEN: { symbols: ["S/", "S/."], locale: "es-PE" },
-    PHP: { symbols: ["₱"], locale: "en-PH" },
+    // Philippine shops write "Php 1,299" as well as "PHP 1,299" and "₱1,299".
+    PHP: { symbols: ["₱"], codeSpellings: ["Php"], locale: "en-PH" },
     PKR: { symbols: ["PKR", "Rs"], locale: "en-PK" },
     PLN: { symbols: ["zł"], locale: "pl-PL" },
     QAR: { symbols: ["ر.ق", "QR"], locale: "ar-QA" },
@@ -56,7 +60,15 @@
     SGD: { symbols: ["S$"], sharedSymbols: ["$"], locale: "en-SG" },
     THB: { symbols: ["฿"], locale: "th-TH" },
     TRY: { symbols: ["₺", "TL"], locale: "tr-TR" },
-    TWD: { symbols: ["NT$"], locale: "zh-TW" },
+    // Taiwanese shops print "$1,290" and "1,290元" far more often than "NT$1,290":
+    // PChome, momo, books.com.tw and Ruten converted nothing before these were
+    // shared. In English they write "NTD 1,290"; in Chinese 新台幣 or 台幣.
+    TWD: {
+      symbols: ["NT$"],
+      sharedSymbols: ["$", "元"],
+      aliases: ["NTD$", "NTD", "新台幣", "新臺幣", "台幣", "臺幣"],
+      locale: "zh-TW"
+    },
     UAH: { symbols: ["₴", "грн"], locale: "uk-UA" },
     USD: { symbols: ["US$", "$"], locale: "en-US" },
     VND: { symbols: ["₫"], locale: "vi-VN" },
