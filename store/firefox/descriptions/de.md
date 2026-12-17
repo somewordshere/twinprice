@@ -13,7 +13,7 @@ Funktioniert in Firefox unter Windows, macOS und Linux sowie in **Firefox für A
 **Währungen**
 
 - Über 160 Zielwährungen, durchsuchbar nach Code oder Name
-- 54 Währungen werden auf der Seite automatisch erkannt
+- 88 Währungen werden auf der Seite automatisch erkannt
 - Richtige Formate, z. B. Yen ohne Nachkommastellen und Dinar mit drei
 
 **Gemacht für echte Shops**

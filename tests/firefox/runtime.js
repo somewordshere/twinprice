@@ -535,6 +535,18 @@ test("Firefox opens its consent window for a website report and sends nothing be
         // The welcome tab opens on install too, so the shop is found by its address.
         const [shop] = await browser.tabs.query({ url: "http://shop.twinprice-fixture.com/*" });
         if (!shop) throw new Error("The shop tab was not found.");
+        // The page's heading can be there before the declared page script is. The
+        // extension asks the script whether it is ready before sending it anything
+        // (ensureContentScripts), and so does this test.
+        for (let attempt = 0; ; attempt += 1) {
+          try {
+            await browser.tabs.sendMessage(shop.id, { type: "CONTENT_READY" });
+            break;
+          } catch (error) {
+            if (attempt >= 50) throw error;
+            await new Promise((resolve) => setTimeout(resolve, 100));
+          }
+        }
         return browser.tabs.sendMessage(shop.id, { type: "RUN_SITE_CONVERSION" });
       })().then(done, (failure) => done({ failure: String(failure?.message || failure) }));
     `);

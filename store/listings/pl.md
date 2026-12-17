@@ -22,7 +22,7 @@ CO MOŻESZ PRZELICZYĆ
 
 WALUTY
 - Ponad 160 walut docelowych, z wyszukiwaniem po kodzie lub nazwie
-- 54 walut rozpoznawanych automatycznie na stronie
+- 88 walut rozpoznawanych automatycznie na stronie
 - Poprawny format, np. jen bez groszy i dinar z trzema miejscami po przecinku
 
 DLA PRAWDZIWYCH SKLEPÓW

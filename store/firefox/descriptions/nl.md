@@ -13,7 +13,7 @@ Werkt in Firefox op Windows, macOS en Linux, en in **Firefox voor Android**.
 **Valuta's**
 
 - Meer dan 160 valuta's om naar om te rekenen, doorzoekbaar op code of naam
-- 54 valuta's die automatisch op de pagina worden herkend
+- 88 valuta's die automatisch op de pagina worden herkend
 - Juiste notatie, ook yen zonder decimalen en dinar met drie
 
 **Gemaakt voor echte winkels**

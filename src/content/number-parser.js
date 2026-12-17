@@ -56,11 +56,22 @@
     return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   }
 
+  // Letters of scripts that put spaces between words. A marker spelled in one must
+  // not start or end inside a word: "Rp" is not in "Rpm", nor the dinar's "дин" in
+  // "один" (one). Chinese, Japanese, Korean and Thai attach words to amounts and
+  // are left out.
+  const spacedLetter = "[\\p{sc=Latin}\\p{sc=Cyrillic}\\p{sc=Greek}\\p{sc=Armenian}" +
+    "\\p{sc=Georgian}\\p{sc=Hebrew}\\p{sc=Arabic}\\p{sc=Ethiopic}\\p{sc=Devanagari}" +
+    "\\p{sc=Bengali}\\p{sc=Sinhala}]";
+  const spacedLetterAtStart = new RegExp(`^${spacedLetter}`, "u");
+  const spacedLetterOrDotAtEnd = new RegExp(`(?:${spacedLetter}|\\.)$`, "u");
+
   function buildMarkerPattern(marker) {
-    const escaped = escapeRegex(marker);
-    const latinStart = /^[A-Za-z]/.test(marker) ? "(?<![A-Za-z])" : "";
-    const latinEnd = /[A-Za-z.]$/.test(marker) ? "(?![A-Za-z])" : "";
-    return `${latinStart}${escaped}${latinEnd}`;
+    // A space inside a marker ("US $", "F CFA") may be any space a page uses.
+    const escaped = escapeRegex(marker).replace(/ /g, "[\\s\\u00a0\\u202f]");
+    const start = spacedLetterAtStart.test(marker) ? `(?<!${spacedLetter})` : "";
+    const end = spacedLetterOrDotAtEnd.test(marker) ? `(?!${spacedLetter})` : "";
+    return `${start}${escaped}${end}`;
   }
 
   global.CurrencyNumberParser = Object.freeze({

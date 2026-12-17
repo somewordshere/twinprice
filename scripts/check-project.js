@@ -354,6 +354,22 @@ for (const entry of fs.readdirSync(path.join(root, "release"), { withFileTypes: 
   }
 }
 
+// Every store description says how many currencies are detected from the page.
+// The number must be the catalog's.
+{
+  const vm = require("node:vm");
+  const catalogContext = vm.createContext({});
+  vm.runInContext(fs.readFileSync(path.join(root, "src/shared/currencies.js"), "utf8"), catalogContext);
+  const count = catalogContext.CurrencyCatalog.CURRENCY_CODES.length;
+  for (const folder of ["store/listings", "store/firefox/descriptions"]) {
+    for (const file of fs.readdirSync(path.join(root, folder)).filter((name) => name.endsWith(".md"))) {
+      const text = fs.readFileSync(path.join(root, folder, file), "utf8");
+      const counts = [...text.matchAll(/^- .*?(?<![0-9])([0-9]{2,3})(?![0-9])/gm)].map((match) => Number(match[1]));
+      assert.ok(counts.includes(count), `${folder}/${file} must say ${count} currencies are detected`);
+    }
+  }
+}
+
 console.log("project checks passed");
 
 function readJson(relativePath) {

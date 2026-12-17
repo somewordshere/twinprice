@@ -21,7 +21,10 @@
     ))]
       .map(CurrencyNumberParser.buildMarkerPattern)
       .sort((a, b) => b.length - a.length)
-      .join("|") + "|(?<![A-Za-z])[A-Z]{3}(?![A-Za-z])",
+      .join("|") +
+      "|(?<![A-Za-z])[A-Z]{3}(?![A-Za-z])" +
+      // Prices with no symbol: "1 390:-", "2 990,-", "29.-", "85p", "99¢".
+      "|[0-9][.,:][-–]|[0-9]p(?![A-Za-z])|¢",
     "u"
   );
   const PRICE_FRAGMENT_SELECTOR = [
@@ -623,8 +626,12 @@
       if (elements.size >= MAX_SPLIT_CANDIDATES_PER_SCAN) break;
     }
 
+    // The innermost candidates first. Neptun's price block holds "29.999 ден.",
+    // "21.999 ден." and "48 x haPPy рата 565 ден." in separate blocks whose text
+    // runs together ("ден.48"), so planned as one it read as 0.48 denars. Each
+    // inner block holds one price, and planning it first keeps the outer one out.
     const plans = [];
-    for (const element of [...elements].reverse()) {
+    for (const element of [...elements].reverse().sort((a, b) => elementDepth(b) - elementDepth(a))) {
       if (
         !holdsSplitPrice(element) ||
         element.matches(PRICE_FRAGMENT_SELECTOR) ||
@@ -647,6 +654,12 @@
       plans.push({ element, originalText: text, matches: [matches[0]] });
     }
     return plans;
+  }
+
+  function elementDepth(element) {
+    let depth = 0;
+    for (let node = element.parentNode; node; node = node.parentNode) depth += 1;
+    return depth;
   }
 
   // Amazon writes each price twice in one element: a screen-reader copy

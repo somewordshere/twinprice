@@ -19,7 +19,7 @@ COSA PUOI CONVERTIRE
 
 VALUTE
 - Oltre 160 valute in cui convertire, con ricerca per codice o nome
-- 54 valute rilevate automaticamente dalla pagina
+- 88 valute rilevate automaticamente dalla pagina
 - Formati corretti, come lo yen senza decimali e il dinaro con tre
 
 PENSATO PER I NEGOZI VERI

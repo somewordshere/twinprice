@@ -510,14 +510,96 @@ for (const shop of [
       <p id="sign" class="price">₱2,499</p>
     </body></html>`,
     badges: { "#code": "≈ 129,90 €", "#sign": "≈ 249,90 €" }
+  },
+  // Audit 2026-12-17: prices with no symbol of their own, and spellings that
+  // are a single letter or not Latin, outside any price element.
+  {
+    name: "A Swedish shop's 1 390:- prices",
+    currency: "SEK",
+    url: "https://www.example.se/",
+    html: `<html lang="sv-SE"><body>
+      <p>Fri frakt över 499 kr</p>
+      <p class="price">499 kr</p>
+      <p id="colon">Hörlurar 1 390:-</p>
+      <p id="comma">Kabel 99,-</p>
+    </body></html>`,
+    badges: { "#colon": "≈ 139,00 €", "#comma": "≈ 9,90 €" }
+  },
+  {
+    name: "A Russian shop's ₽ and руб. prices",
+    currency: "RUB",
+    url: "https://www.example.ru/",
+    html: `<html lang="ru-RU"><body>
+      <p>Бесплатная доставка</p>
+      <p id="sign" class="price">999 ₽</p>
+      <p id="word">Чехол 1 299 руб.</p>
+    </body></html>`,
+    badges: { "#sign": "≈ 99,90 €", "#word": "≈ 129,90 €" }
+  },
+  {
+    name: "A Nigerian shop's N prices",
+    currency: "NGN",
+    rate: 0.001,
+    url: "https://www.example.com.ng/",
+    html: `<html lang="en-NG"><body>
+      <p>Pay on delivery</p>
+      <p class="price">₦ 49,900</p>
+      <p id="letter">Earbuds N129,900</p>
+      <p id="mask">N95 mask, pack of 5</p>
+    </body></html>`,
+    badges: { "#letter": "≈ 129,90 €" },
+    none: ["#mask"]
+  },
+  {
+    name: "A British shop's prices in pence",
+    currency: "GBP",
+    rate: 1,
+    url: "https://www.example.co.uk/",
+    html: `<html lang="en-GB"><body>
+      <p class="price">£1.45</p>
+      <p class="price">£2.10</p>
+      <p id="pence">Bananas 85p each</p>
+    </body></html>`,
+    badges: { "#pence": "≈ 0,85 €" }
+  },
+  // Neptun's price block holds several prices in blocks whose text runs together
+  // ("ден.48"). Planned as one, it read as 0.48 denars.
+  {
+    name: "A Macedonian shop's price block with an instalment line",
+    currency: "MKD",
+    rate: 0.01,
+    url: "https://www.example.mk/",
+    html: `<html lang="mk-MK"><body>
+      <p>Бесплатна достава</p>
+      <div class="priceSpacer" id="block"><div><div><span>Редовна цена</span></div><div id="regular"><span>29.999</span> <span><span>ден.</span></span></div></div><div><div><span>HaPPy цена</span></div><div id="happy"><span>21.999</span> <span><span>ден.</span></span></div></div><div id="instalment"><span>48</span> <span>x</span> <span>haPPy рата</span> <span>565</span> <span>ден.</span></div></div>
+    </body></html>`,
+    badges: { "#regular": "≈ 299,99 €", "#happy": "≈ 219,99 €", "#instalment": "≈ 5,65 €" },
+    none: ["#block > ccp-conversion"]
+  },
+  // 21vek.by writes the roubles and the kopecks in two elements, and the kopecks
+  // alone (",00 Ҕ") read as 0. A code on a model number is not a price either.
+  {
+    name: "A Belarusian shop's prices split before the kopecks",
+    currency: "BYN",
+    rate: 0.01,
+    url: "https://www.example.by/",
+    html: `<html lang="ru-BY"><body>
+      <h2 id="model">Фен Philips BHD837/10</h2>
+      <span class="price" itemprop="price" id="split"><span>3 499</span><span>,00 Ҕ</span></span>
+      <p class="price">129,90 р.</p>
+    </body></html>`,
+    badges: { "#split": "≈ 34,99 €" },
+    none: ["#model"]
   }
 ]) {
   test(`${shop.name} convert`, async ({ context, extensionWorker }) => {
     await seedExtension(extensionWorker, {
       settings: { fromCurrency: "AUTO", toCurrency: "EUR", language: "en", showPagePrompt: true },
       provider: {
-        currencies: [...PROVIDER_CURRENCIES, { code: shop.currency, name: shop.currency }],
-        ratesByBase: { ...RATES_BY_BASE, [shop.currency]: { [shop.currency]: 1, EUR: 0.1 } }
+        currencies: PROVIDER_CURRENCIES.some((currency) => currency.code === shop.currency)
+          ? PROVIDER_CURRENCIES
+          : [...PROVIDER_CURRENCIES, { code: shop.currency, name: shop.currency }],
+        ratesByBase: { ...RATES_BY_BASE, [shop.currency]: { [shop.currency]: 1, EUR: shop.rate ?? 0.1 } }
       }
     });
     const page = await context.newPage();
@@ -527,6 +609,9 @@ for (const shop of [
     await page.locator(".ccp-page-prompt-action").click();
     for (const [selector, badge] of Object.entries(shop.badges)) {
       await expect(page.locator(`${selector} .ccp-badge`)).toHaveText(badge);
+    }
+    for (const selector of shop.none || []) {
+      await expect(page.locator(`${selector} .ccp-badge`)).toHaveCount(0);
     }
   });
 }

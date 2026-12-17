@@ -21,7 +21,7 @@ WHAT YOU CAN CONVERT
 
 CURRENCIES
 - Over 160 currencies to convert into, searchable by code or name
-- 54 currencies detected automatically from the page
+- 88 currencies detected automatically from the page
 - Correct formats, including yen with no decimals and dinar with three
 
 MADE FOR REAL SHOPS
