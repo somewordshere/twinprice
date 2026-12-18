@@ -19,7 +19,7 @@ GitHub's automatically generated source archives contain the tagged commit's sou
 The tag annotations record this distinction. Other release tags identify source
 whose `package.json` declares the release version.
 
-## Unreleased
+## 2.9.0 - 2026-12-18
 
 ### Currency detection audit (2026-12-17): wrong conversions and Taiwan
 
