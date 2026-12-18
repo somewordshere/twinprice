@@ -1890,5 +1890,157 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
   }).getPageCurrencyDetection();
   assert.notEqual(arabic.currency, "ARS");
 }
+// Detection bugs found after round 3 (2026-12-18).
+{
+  const pages = new Map();
+  const pageFor = (hostname, lang) => {
+    const key = `${hostname} ${lang}`;
+    if (!pages.has(key)) pages.set(key, detectorForDocument({ hostname, lang }));
+    return pages.get(key);
+  };
+  const read = ([hostname, lang, currency], text) => pageFor(hostname, lang)
+    .findCurrencyMatches(text, { pageDetection: { currency, confidence: "high" } })
+    .map((match) => `${match.amount} ${match.currency}`)
+    .join("; ");
+  const us = ["www.example.com", "en-US", "USD"];
+  const de = ["www.example.de", "de-DE", "EUR"];
+  const nl = ["www.example.nl", "nl-NL", "EUR"];
+  const fr = ["www.example.fr", "fr-FR", "EUR"];
+  const uk = ["www.example.co.uk", "en-GB", "GBP"];
+  const ch = ["www.example.ch", "de-CH", "CHF"];
+  const india = ["www.example.in", "en-IN", "INR"];
+  const brazil = ["www.example.com.br", "pt-BR", "BRL"];
+  const argentina = ["www.example.com.ar", "es-AR", "ARS"];
+  const honduras = ["www.example.hn", "es-HN", "HNL"];
+  const japan = ["www.example.jp", "ja-JP", "JPY"];
+  const china = ["www.example.cn", "zh-CN", "CNY"];
+  for (const [page, text, expected] of [
+    // A count, size or article number before a symbol written before its own amount.
+    [nl, "Set van 2 € 9,99", "9.99 EUR"],
+    [brazil, "Leve 3 R$ 10,00", "10 BRL"],
+    [india, "Pack of 2 ₹ 499", "499 INR"],
+    [india, "Set of 4 Rs 1,299", "1299 INR"],
+    [argentina, "Zapatillas talle 42 $ 25.990", "25990 ARS"],
+    [de, "Größe 36-38 € 19,99", "19.99 EUR"],
+    [us, "Pack of 2 $ 9.99", "9.99 USD"],
+    [nl, "Melk 1 l € 1,29", "1.29 EUR"],
+    [nl, "Art. 0123 € 19,99", "19.99 EUR"],
+    [nl, "Vertrek 10:45 € 12,99", "12.99 EUR"],
+    [de, "Modell 2024 € 1.299", "1299 EUR"],
+    [de, "19,99 € 24,99 €", "19.99 EUR; 24.99 EUR"],
+    [de, "99 € 79 €", "99 EUR; 79 EUR"],
+    [de, "2 € 50", "2 EUR"],
+    [de, "Preis: 5 € 10 Stück", "5 EUR"],
+    [de, "100 USD 92.50 EUR", "100 USD; 92.5 EUR"],
+    // A unit letter before such a symbol.
+    [de, "Kabel 5 m € 9,99", "9.99 EUR"],
+    [de, "Stoff 2,50 m € 12,99", "12.99 EUR"],
+    [de, "1,5 Mio. €", "1500000 EUR"],
+    // Words that start with a size word.
+    [us, "$50 bi-weekly", "50 USD"],
+    [us, "Pay $50 bi weekly", "50 USD"],
+    [us, "$1,200 bi-annual", "1200 USD"],
+    [us, "$30 tri-fold wallet", "30 USD"],
+    [us, "$150 MD visit", "150 USD"],
+    [us, "$500 TN sales tax", "500 USD"],
+    [us, "$1.2 tn", "1200000000000 USD"],
+    [brazil, "R$ 5 bi", "5000000000 BRL"],
+    [brazil, "US$ 1,2 bi", "1200000000 USD"],
+    [brazil, "R$ 50 bi-semanal", "50 BRL"],
+    [fr, "2 Md€", "2000000000 EUR"],
+    [fr, "1,5 Mds €", "1500000000 EUR"],
+    // A near end above the far one keeps its own size.
+    [us, "$500 to $10K", "500 USD; 10000 USD"],
+    [us, "$900 - $1.2M", "900 USD; 1200000 USD"],
+    [us, "$300 - 1.5K", "300 USD; 1500 USD"],
+    [us, "$110 to $170 million", "110000000 USD; 170000000 USD"],
+    [us, "$80–100k", "80000 USD; 100000 USD"],
+    [de, "500 - 10k €", "500 EUR; 10000 EUR"],
+    // Price notes in brackets, not fund names.
+    [ch, "CHF 49.90 (Inkl. MwSt.)", "49.9 CHF"],
+    [us, "USD 49.99 (Sale Price)", "49.99 USD"],
+    [fr, "EUR 29,99 (Prix TTC)", "29.99 EUR"],
+    [uk, "GBP 25 (Gift Card)", "25 GBP"],
+    // A count after a code price is not a quote table; more rates or a league table are.
+    [de, "EUR 19,99 2 Stück", "19.99 EUR"],
+    [de, "1.299,00 EUR 2 Stück", "1299 EUR"],
+    [de, "19,99 USD 24,99 USD", "19.99 USD; 24.99 USD"],
+    [us, "JPY 161.25 165.30", ""],
+    [uk, "ARS 38 26 8 4 91 29 +62 86", ""],
+    // Several, a dozen-odd or how many tens of thousands.
+    [japan, "十数万円", ""],
+    [japan, "数十万円", ""],
+    [japan, "何万円もする", ""],
+    [china, "几千元", ""],
+    [japan, "十万円", "100000 JPY"],
+    // SFR and LPS in capitals.
+    [fr, "Forfait SFR 100 Go", ""],
+    [fr, "Les clients SFR 2 mois offerts", ""],
+    [de, "LPS 50 Test", ""],
+    [ch, "SFr. 49.90", "49.9 CHF"],
+    [ch, "sFr. 49.90", "49.9 CHF"],
+    [honduras, "Lps. 1,299", "1299 HNL"],
+    [honduras, "LPS 1,299", "1299 HNL"],
+    // Words after a "$" price that start with a dollar code.
+    [us, "$9.99 TOP SELLER", "9.99 USD"],
+    [us, "$20 TOP-UP", "20 USD"],
+    [us, "$499 NAD amplifier", "499 USD"],
+    [us, "$1,200 NAD per night", "1200 NAD"],
+    [us, "$49.99 CAD Free shipping", "49.99 CAD"]
+  ]) {
+    assert.equal(read(page, text), expected, `${page[0]}: ${text}`);
+  }
+
+  // Abbreviations between words do not name the page's dollar; a picker, "in CAD" and
+  // a code beside an amount still do.
+  const detected = (options) => detectorForDocument(options).getPageCurrencyDetection();
+  for (const [hostname, lang, bodyText, expected] of [
+    ["health.example.com", "en-US", "Coronary artery disease (CAD). CAD patients pay $1,200 for a stress test. Untreated CAD.", "USD"],
+    ["blog.example.com", "en", "Best CAD software 2026. Free CAD tools. CAD for beginners. Fusion 360 costs $680 per year.", null],
+    ["rehab.example.com", "en-US", "Alcohol use disorder (AUD) is common. AUD treatment works. People with AUD pay $1,500.", "USD"],
+    ["blog.example.com", "en", "SGD vs Adam. Tuning SGD. Momentum SGD. An RTX 4090 costs $1,599.", null],
+    ["fans.example.com", "en-US", "TWD season 11. TWD comics. Best TWD merch: the bat replica is $49.99.", "USD"],
+    ["finance.example.com", "en-AU", "IRR explained. A project's IRR vs NPV. Compute IRR. Fee: $49.", "AUD"],
+    ["shop.example.com", "en", "CAD ▾\nShop all\n$49.99\n$59.99", "CAD"],
+    ["shop.example.com", "en", "All prices in CAD. $49.99 $59.99", "CAD"],
+    ["shop.example.com", "en", "Jacket $49.99 CAD\nBoots $129.99 CAD", "CAD"]
+  ]) assert.equal(detected({ hostname, lang, bodyText }).currency, expected, bodyText);
+  // Three times "IRR" (an internal rate of return) left an Australian page too unsure
+  // to read its "$".
+  assert.notEqual(
+    detected({ hostname: "finance.example.com", lang: "en-AU", bodyText: "IRR explained. A project's IRR vs NPV. Compute IRR. Fee: $49." }).confidence,
+    "low"
+  );
+
+  // A label in the address that is the page's own language is not a country, nor
+  // "na" (North America); one whose language names the same currency still counts.
+  assert.notEqual(detected({ hostname: "sr.wikipedia.org", lang: "sr", bodyText: "Цена $1,299. Карта $25." }).currency, "SRD");
+  assert.notEqual(detected({ hostname: "example.com", pathname: "/sr/proizvod", lang: "sr", bodyText: "Цена $1,299." }).currency, "SRD");
+  assert.notEqual(detected({ hostname: "ky.wikipedia.org", lang: "ky", bodyText: "Баасы $1,299 болгон." }).currency, "KYD");
+  assert.notEqual(detected({ hostname: "na.example.com", lang: "en", bodyText: "Skins $9.99" }).currency, "NAD");
+  const polish = detected({ hostname: "pl.example.com", lang: "pl", bodyText: "Cena 49,99 zł" });
+  assert.equal(polish.currency, "PLN");
+  assert.ok(polish.signals.includes("country in address"), polish.signals.join());
+
+  // A bare number in a "total" or "amount" element is a count when a count word
+  // follows it or a quantity label comes before it.
+  const euroPage = detectorForDocument({
+    hostname: "www.example.de",
+    lang: "de-DE",
+    bodyText: "Jacke 49,99 € Schuhe 79,99 €",
+    jsonLd: [{ "@type": "Product", offers: { "@type": "Offer", price: 49.99, priceCurrency: "EUR" } }]
+  });
+  assert.equal(euroPage.getPageCurrencyDetection().confidence, "high");
+  const bare = (className, text, parentText) => euroPage.findMatchesForContext(
+    text,
+    element(className, text, element("", parentText)),
+    { fromCurrency: "AUTO", toCurrency: "USD" }
+  ).map((match) => `${match.amount} ${match.currency}`).join("; ");
+  assert.equal(bare("total-count", "128", "128 Ergebnisse"), "");
+  assert.equal(bare("search-results__total", "1.234", "1.234 Produkte gefunden"), "");
+  assert.equal(bare("total", "3", "3 Artikel im Warenkorb"), "");
+  assert.equal(bare("product-amount", "2", "Menge: 2 Stück"), "");
+  assert.equal(bare("total", "49,99", "Summe 49,99"), "49.99 EUR");
+}
 
 console.log("detector tests passed");

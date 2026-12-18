@@ -59,7 +59,7 @@
       sharedSymbols: ["$", "M$", "G$", "k$"],
       locale: "en-CA"
     },
-    CHF: { symbols: ["CHF", "SFr.", "SFr", "Fr.", "Fr"], locale: "de-CH" },
+    CHF: { symbols: ["CHF", "SFr.", "SFr", "sFr.", "sFr", "Fr.", "Fr"], locale: "de-CH" },
     // "MM$ 5.000" is five thousand million pesos.
     CLP: { symbols: ["CL$", "CLP$"], sharedSymbols: ["$", "pesos", "MM$"], locale: "es-CL" },
     // Chinese shops write "9.9元" as often as "¥9.9". Taiwanese ones write 元 for
