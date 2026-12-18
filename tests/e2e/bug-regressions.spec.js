@@ -562,30 +562,31 @@ for (const shop of [
     </body></html>`,
     badges: { "#pence": "≈ 0,85 €" }
   },
-  // Neptun's price block holds several prices in blocks whose text runs together
-  // ("ден.48"). Planned as one, it read as 0.48 denars.
+  // A price block that holds several prices in blocks whose text runs together
+  // ("руб.48"), as Neptun's did with denars. Planned as one, it read as 0.48.
   {
-    name: "A Macedonian shop's price block with an instalment line",
-    currency: "MKD",
+    name: "A Russian shop's price block with an instalment line",
+    currency: "RUB",
     rate: 0.01,
-    url: "https://www.example.mk/",
-    html: `<html lang="mk-MK"><body>
-      <p>Бесплатна достава</p>
-      <div class="priceSpacer" id="block"><div><div><span>Редовна цена</span></div><div id="regular"><span>29.999</span> <span><span>ден.</span></span></div></div><div><div><span>HaPPy цена</span></div><div id="happy"><span>21.999</span> <span><span>ден.</span></span></div></div><div id="instalment"><span>48</span> <span>x</span> <span>haPPy рата</span> <span>565</span> <span>ден.</span></div></div>
+    url: "https://www.example.ru/",
+    html: `<html lang="ru-RU"><body>
+      <p>Бесплатная доставка</p>
+      <div class="priceSpacer" id="block"><div><div><span>Обычная цена</span></div><div id="regular"><span>29.999</span> <span><span>руб.</span></span></div></div><div><div><span>Цена по акции</span></div><div id="happy"><span>21.999</span> <span><span>руб.</span></span></div></div><div id="instalment"><span>48</span> <span>x</span> <span>платёж</span> <span>565</span> <span>руб.</span></div></div>
     </body></html>`,
     badges: { "#regular": "≈ 299,99 €", "#happy": "≈ 219,99 €", "#instalment": "≈ 5,65 €" },
     none: ["#block > ccp-conversion"]
   },
-  // 21vek.by writes the roubles and the kopecks in two elements, and the kopecks
-  // alone (",00 Ҕ") read as 0. A code on a model number is not a price either.
+  // A shop that writes the roubles and the kopecks in two elements, as 21vek.by
+  // does: the kopecks alone (",00 ₽") read as 0. A code on a model number is not a
+  // price either.
   {
-    name: "A Belarusian shop's prices split before the kopecks",
-    currency: "BYN",
+    name: "A Russian shop's prices split before the kopecks",
+    currency: "RUB",
     rate: 0.01,
-    url: "https://www.example.by/",
-    html: `<html lang="ru-BY"><body>
+    url: "https://www.example.ru/",
+    html: `<html lang="ru-RU"><body>
       <h2 id="model">Фен Philips BHD837/10</h2>
-      <span class="price" itemprop="price" id="split"><span>3 499</span><span>,00 Ҕ</span></span>
+      <span class="price" itemprop="price" id="split"><span>3 499</span><span>,00 ₽</span></span>
       <p class="price">129,90 р.</p>
     </body></html>`,
     badges: { "#split": "≈ 34,99 €" },

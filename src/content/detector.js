@@ -11,14 +11,15 @@
     normalizeDigits,
     buildMarkerPattern
   } = global.CurrencyNumberParser;
-  // Markers that are only a currency in capitals: "KM" is a Bosnian mark but "km" a
-  // kilometre, "DT" a Tunisian dinar but "dt" anything. N and Q are the naira and the
-  // quetzal only before an amount that looks like a price (see MARKER_WORD_GUARDS).
+  const ANY_DIGIT = new RegExp(DIGIT, "u");
+  // Markers that are only a currency in capitals: "DA" is an Algerian dinar but "da"
+  // anything, "LE" an Egyptian pound but "le" a French word. N and P are the naira
+  // and the Philippine peso only before an amount that looks like a price (see
+  // MARKER_WORD_GUARDS).
   const EXACT_CASE_MARKERS = new Set([
-    "KM", "КМ", "DT", "DA", "Q", "N", "LE", "L.E.", "Br", "Ks", "Rf", "Nu.", "L.L.", "ZiG",
-    "K", "P", "L", "L.", "F", "RF", "Nu", "MT", "MTn", "Af", "SAT",
-    // "SFR" is a French phone network, and "LPS" anything from a lipid to a sensor.
-    "SFr", "SFr.", "sFr", "sFr.", "Lps", "Lps."
+    "DA", "N", "LE", "L.E.", "P",
+    // "SFR" is a French phone network.
+    "SFr", "SFr.", "sFr", "sFr."
   ]);
   const SYMBOL_GROUPS = createSymbolGroups();
   const PRICE_MARKER_PATTERNS = new Map();
@@ -39,23 +40,13 @@
     `(?<![A-Za-z])(${CURRENCY_CODES.join("|")})(?![A-Za-z])`,
     "g"
   );
-  // Also "SHOP ALL 24", a floor MOP, "BAM!", "BOB" the name, CRC checksums, "MNT"
-  // for mount, NIO cars, a dry RUB, GHS hazard labels, NPR the radio and "MUR"
-  // (French for wall): these codes count only on a page already in their currency.
-  const WORD_LIKE_CURRENCY_CODES = new Set([
-    "AMD", "MAD", "TRY", "ALL", "MOP", "BAM", "BOB", "CRC", "MNT", "NIO", "RUB", "GHS", "NPR", "MUR", "TOP"
-  ]);
+  // Also a dry RUB: these codes count only on a page already in their currency.
+  const WORD_LIKE_CURRENCY_CODES = new Set(["AMD", "MAD", "TRY", "RUB"]);
   // Codes that are also product words: gel pens, "Beverly Hills Cop 2", Samsung
   // CLP-320 printers, the EU's "CLP 1272/2008" chemical labelling rules, and the
   // PHP programming language, whose "PHP 8.4" made php.net a page priced in
   // Philippine pesos (the year in "19 Nov 2026" converted too).
   const PRODUCT_WORD_CURRENCY_CODES = new Set(["CLP", "COP", "PEN", "PHP"]);
-  // Dinars with three decimals: Jordan, Kuwait, Bahrain and Oman write them after a
-  // dot ("KD 17.500") and group thousands with a comma ("JD 12,500" is 12,500
-  // dinars). Tunisia writes them after a comma, the French way ("45,900 DT").
-  const COMMA_THREE_DECIMAL_CURRENCIES = new Set(["TND"]);
-  // Lebanese shops have priced in US dollars since the pound's collapse in 2019.
-  const US_DOLLAR_ECONOMIES = new Set(["KHR", "LBP"]);
   // Codes that are also abbreviations seen with numbers: fuel octane ("RON 95"),
   // Chinese New Year ("CNY 2026"), a blood test ("INR 2.5"), a defibrillator ("AED 3"),
   // hair gel, search and rescue, an instrument landing system, optical mark reading
@@ -117,7 +108,7 @@
     .map(([code]) => code));
   // See codeInProse. The US dollar is left out: the shared "$" falls to it anyway
   // when no other dollar is named.
-  const PROSE_ABBREVIATION_CODES = new Set([...DOLLAR_SIGN_CURRENCIES, "IRR"].filter((code) => code !== "USD"));
+  const PROSE_ABBREVIATION_CODES = new Set([...DOLLAR_SIGN_CURRENCIES].filter((code) => code !== "USD"));
   const DOLLAR_MARKERS = new Set(["$", "＄", "dollars", "dollar"]);
   const DOLLAR_CODE_AFTER = /^[\s\u00a0\u202f]*(?:([A-Z]{3})|(Dlls\.?|DLLS|dlls))(?![A-Za-z])/;
   const DOLLAR_CODE_BEFORE = /(?<![A-Za-z])([A-Z]{3})[\s\u00a0\u202f]*$/;
@@ -125,10 +116,17 @@
   // Second-level domains of .co that belong to Colombia. Plain .co is also sold as a
   // short ".com" to shops anywhere.
   const COLOMBIAN_SECOND_LEVEL_DOMAINS = new Set(["com", "net", "org", "edu", "gov", "nom", "mil"]);
-  // Country domains also sold abroad as words: .bz for "business", .la for Los
-  // Angeles, .ws for "website", .to as in "go.to". They name their country's
-  // currency only when the page language names no other country.
-  const WORD_COUNTRY_DOMAINS = new Set(["bz", "la", "ws", "to"]);
+  // Countries whose own money Twinprice does not read. A page on one of their domains
+  // is not priced in the currency its language alone would name: a Belarusian shop
+  // in Russian prices in Belarusian roubles and a Moldovan one in Romanian in
+  // Moldovan lei, written as Russia and Romania write theirs.
+  const UNREAD_COUNTRY_DOMAINS = new Set([
+    "af", "ag", "al", "ba", "bb", "bm", "bn", "bo", "bs", "bt", "bw", "by", "cr", "dm",
+    "et", "fj", "gd", "gh", "gt", "gy", "hn", "ht", "ir", "is", "jm", "kg", "kh", "kn",
+    "ky", "lb", "lc", "lr", "md", "mk", "mm", "mn", "mo", "mu", "mv", "mz", "na", "nc",
+    "ni", "np", "pf", "pg", "py", "rs", "rw", "sb", "sr", "tn", "tt", "tz", "ug", "uy",
+    "uz", "ve", "wf", "zm"
+  ]);
   // Country domains used far more as words than by their country: .tv, .fm (radio),
   // .nu ("now" in Swedish and Dutch), .pw, .as. They name a currency only beside a
   // page language of that same country.
@@ -149,10 +147,6 @@
     "alkosto.com": "COP",
     // Ayoub Computers, a Lebanese shop on a .com, prices in US dollars.
     "ayoubcomputers.com": "USD",
-    // News sites on a .com whose "$" is their own country's dollar ("US$" is the US one).
-    "jamaica-gleaner.com": "JMD",
-    "jamaicaobserver.com": "JMD",
-    "trinidadexpress.com": "TTD",
     "1688.com": "CNY",
     "dangdang.com": "CNY",
     "dewu.com": "CNY",
@@ -194,7 +188,7 @@
     `([${EAST_ASIAN_UNITS}](?:[\\s\\u00a0\\u202f]*${EAST_ASIAN_PART}?[\\s\\u00a0\\u202f]*[${EAST_ASIAN_UNITS}])*` +
     `(?:[\\s\\u00a0\\u202f]*(?:[0-9０-９]{1,3}(?:,[0-9０-９]{3})+|[0-9０-９]+)(?![0-9０-９.,]))?)`;
   const EAST_ASIAN_TOKEN = new RegExp(`${EAST_ASIAN_PART}|[${EAST_ASIAN_UNITS}]`, "gu");
-  const SOUTH_ASIAN_CURRENCIES = ["INR", "PKR", "LKR", "BDT", "NPR"];
+  const SOUTH_ASIAN_CURRENCIES = ["INR", "PKR", "LKR", "BDT"];
   // Other languages write the size of an amount as a word after it: "$1.5 million",
   // "₹ 6.49 lakh", "R$ 15 mil", "€ 1,5 Mio.", "2 Mrd. €". Read without that word,
   // the price was a millionth of itself. "mil" is a thousand in Spanish and
@@ -350,11 +344,10 @@
   // Currencies written before the amount with a space: in "Galaxy S23 $ 3.999.000" or
   // "Pack x 2 S/ 50.00" the symbol belongs to the number after it.
   const LEADING_SYMBOL_CURRENCIES = new Set(["CLP", "COP", "PEN"]);
-  // Markers that carry a size of their own: a toman is ten rials, "k€ 45" is
-  // 45,000 euros, Chile's and Colombia's "MM$ 5.000" five thousand million pesos,
-  // Quebec's "1,5 M$" and "2 G$" 1.5 million and 2 billion dollars, "45 k$" 45,000.
+  // Markers that carry a size of their own: "k€ 45" is 45,000 euros, Chile's and
+  // Colombia's "MM$ 5.000" five thousand million pesos, Quebec's "1,5 M$" and "2 G$"
+  // 1.5 million and 2 billion dollars, "45 k$" 45,000.
   const MARKER_SCALES = Object.freeze([
-    { currency: "IRR", pattern: /تومان|toman/iu, value: 10 },
     { currency: "EUR", pattern: /k€/iu, value: 1e3 },
     // German writes thousands of euros "T€": "60–70 T€" for a salary.
     { currency: "EUR", pattern: /T€/u, value: 1e3 },
@@ -385,31 +378,19 @@
   const LEADING_SYMBOL_END = "(?![\\s\\u00a0\\u202f]*\\p{N})";
   // Words that begin with a currency character after a number: 3원칙 is "three
   // principles" and 2원리 "two principles", not prices in won.
-  // The naira's "N" and the quetzal's "Q" only before an amount written as a price:
-  // "N12,900" and "Q1,299.00" are prices, "N95" a mask and "Q3" a quarter.
-  // Single letters that are also a thousand, a kelvin, a litre, a size, a ton or a
-  // grade ("4K", "L", "500 MT") count only beside an amount written as a price:
-  // grouped, or with its cents. After the amount, those that are also units need
-  // the cents: "1.000 L" is a tank, "1.299,99 L" a price in Moldovan lei.
+  // The naira's "N" only before an amount written as a price: "N12,900" is a price,
+  // "N95" a mask.
+  // The Philippine peso's "P", also a size or a grade, counts only beside an amount
+  // written as a price: before one grouped or with its cents, after one with cents.
   const PRICE_SHAPED_AFTER_MARKER =
     "[\\s\\u00a0\\u202f]*(?:[0-9]{1,3}(?:[.,\\s\\u00a0\\u202f][0-9]{3})+(?:[.,][0-9]{2})?|[0-9]+[.,][0-9]{2})(?![0-9])";
-  const GROUPED_OR_CENTS_BEFORE = "(?:[0-9]{1,3}(?:[.,\\s\\u00a0\\u202f][0-9]{3})+|[0-9][.,][0-9]{2})";
   const CENTS_BEFORE = "[0-9][.,][0-9]{2}";
   const priceShapedGuard = (marker, before) =>
     `(?:(?=${PRICE_SHAPED_AFTER_MARKER})|(?<=${before}[\\s\\u00a0\\u202f]*${marker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}))`;
   const MARKER_WORD_GUARDS = Object.freeze({
-    "K": priceShapedGuard("K", GROUPED_OR_CENTS_BEFORE),
-    "RF": priceShapedGuard("RF", GROUPED_OR_CENTS_BEFORE),
     "P": priceShapedGuard("P", CENTS_BEFORE),
-    "L": priceShapedGuard("L", CENTS_BEFORE),
-    "L.": priceShapedGuard("L.", CENTS_BEFORE),
-    "F": priceShapedGuard("F", CENTS_BEFORE),
-    "MT": priceShapedGuard("MT", CENTS_BEFORE),
-    // "SAT 10:00" is a Saturday.
-    "SAT": "(?![\\s\\u00a0\\u202f]*[0-9]{1,2}:[0-9]{2})",
     "원": "(?![칙리])",
     "N": "(?=[\\s\\u00a0\\u202f]*(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+\\.[0-9]{2}(?![0-9])))",
-    "Q": "(?=[\\s\\u00a0\\u202f]*(?:[0-9]{1,3}(?:[.,][0-9]{3})+|[0-9]+[.,][0-9]{2}(?![0-9])|[0-9]{2,}))",
     // An emission class after "Euro" names a standard, not the euro: Petron's fuel
     // "Blaze 100 Euro 4M", an engine "Euro 6d", "Euro VI".
     "Euro": "(?![\\s\\u00a0\\u202f]+(?:[1-7][A-Za-z]{1,2}|I{1,3}|IV|VI?)(?![\\p{L}\\p{N}]))"
@@ -425,24 +406,17 @@
   // Peruvian shops write both "S/ 50" and "S/. 50". The dot must not leave "S/" in
   // front of it, or "S/.50" becomes 0.50.
   // Abbreviations written with a dot before the amount: "Rs. 1,299", "Rs.1,299/-",
-  // "Tk. 999", "Gs. 150.000", "Bs. 1.299". The dot belongs to the marker, so it is
+  // "Tk. 999". The dot belongs to the marker, so it is
   // never read as a decimal point.
   const LEADING_ZERO_PATTERN = new RegExp(`^[+\\-−]?[0０٠۰०০੦૦୦௦౦೦൦๐໐၀០]${DIGIT}`, "u");
   const ABBREVIATION_DOT = "(?:\\.(?!\\p{L})|(?!\\.))";
   const PREFIX_MARKER_ENDINGS = Object.freeze({
     "Rs": ABBREVIATION_DOT,
     "Tk": ABBREVIATION_DOT,
-    "Gs": ABBREVIATION_DOT,
-    "Bs": ABBREVIATION_DOT,
     "Dhs": ABBREVIATION_DOT,
     "Kshs": ABBREVIATION_DOT,
     "KShs": ABBREVIATION_DOT,
     "Rp": ABBREVIATION_DOT,
-    "Rf": ABBREVIATION_DOT,
-    "Lps": ABBREVIATION_DOT,
-    "रू": ABBREVIATION_DOT,
-    // "Nu." has its own marker; read alone, "Nu" left ".450" to read as 0.45.
-    "Nu": "(?!\\.)",
     // Rupees in Devanagari, Tamil and Sinhala: "रु. १२,९९९", "ரூ. 49,000", "රු. 49,000".
     "रु": ABBREVIATION_DOT,
     "ரூ": ABBREVIATION_DOT,
@@ -471,7 +445,7 @@
   // Endings that close a price instead of a symbol, by the currency whose shops
   // write them.
   const DASH_PRICE_ENDINGS = Object.freeze({
-    SEK: [":-", ",-"], NOK: [",-"], DKK: [",-"], ISK: [",-"], THB: [".-"], CHF: [".-"],
+    SEK: [":-", ",-"], NOK: [",-"], DKK: [",-"], THB: [".-"], CHF: [".-"],
     CZK: [",-"], EUR: [",-"], HUF: [",-"], PLN: [",-"]
   });
   const DASH_PRICE_PATTERN = new RegExp(
@@ -559,7 +533,9 @@
     const allowThreeDecimals = CurrencyCatalog.currencyFractionDigits(currency) === 3;
     return {
       allowThreeDecimals,
-      threeDecimalComma: COMMA_THREE_DECIMAL_CURRENCIES.has(currency),
+      // Dinars with three decimals are written after a dot ("KD 17.500"), and a
+      // comma groups their thousands ("JD 12,500").
+      threeDecimalComma: false,
       decimalComma: allowThreeDecimals && pageWritesDecimalComma(),
       longDecimalMark: pageWritesDecimalComma() ? "," : "."
     };
@@ -765,10 +741,18 @@
     }
 
     const matches = [];
-    const upperText = text.toUpperCase();
-    const lowerText = text.toLocaleLowerCase();
+    // Every marker pattern reads an amount in digits, so text with none is not run
+    // through them: its words alone started dozens ("form" the ringgit's "RM",
+    // "Europe" the euro's "Euro"). Kanji amounts are read below, without digits.
+    const hasDigit = ANY_DIGIT.test(text);
+    const upperText = hasDigit ? text.toUpperCase() : "";
+    const lowerText = hasDigit ? text.toLocaleLowerCase() : "";
     // Only the codes and symbols the text holds, in the catalog's order.
     for (const currency of [...codesIn(upperText)].sort(byCodeOrder)) {
+      // A code counts only as written (writesCodeExactly), so one the text never
+      // writes is not looked for: "made" and "try" ran the patterns for MAD and TRY
+      // on every text node that held them.
+      if (!codeSpellingsOf(currency).some((spelling) => text.includes(spelling))) continue;
       const found = findMatchesWithMarkers(text, [currency], currency, "code")
         .filter((match) =>
           writesCodeExactly(match) &&
@@ -798,20 +782,20 @@
         currency = pageDetection.currency;
       }
 
-      // "C$" is Canadian unless the page is in Nicaraguan córdobas.
+      // A symbol one currency owns and others only share is the owner's, unless the
+      // page is in one of the others.
       if (!currency && group.owner && !needsContext) currency = group.owner;
 
       const shapedCurrency = !currency ? shapedCurrencyOf(group) : null;
       if (shapedCurrency) currency = shapedCurrency;
 
-      // Cambodian and Lebanese shops price most goods in US dollars beside their own
-      // money, so "$" on a riel or pound page is the US dollar. So it is on any page
-      // in a currency never written with "$": "$12.99" on a Japanese or German page.
-      // Likewise "29.99 dollars" on a page whose currency is not a dollar.
+      // "$" on a page in a currency never written with "$" is the US dollar: "$12.99"
+      // on a Japanese or German page. Likewise "29.99 dollars" on a page whose
+      // currency is not a dollar.
       const dollarGroup = group.markers.some((marker) => DOLLAR_MARKERS.has(marker));
       if (
         !currency && dollarGroup && pageDetection.currency && pageDetection.confidence !== "low" &&
-        (US_DOLLAR_ECONOMIES.has(pageDetection.currency) || !DOLLAR_SIGN_CURRENCIES.has(pageDetection.currency))
+        !DOLLAR_SIGN_CURRENCIES.has(pageDetection.currency)
       ) currency = "USD";
 
       // A dollar code beside a "$" price names its dollar wherever the page is:
@@ -860,7 +844,11 @@
   // A code counts only in capitals ("Gel 2", "usd 5" are words), or as one of its
   // own spellings ("Php 1,299").
   function writesCodeExactly({ raw, currency }) {
-    return [currency, ...(CURRENCY_META[currency]?.codeSpellings || [])].some((spelling) => raw.includes(spelling));
+    return codeSpellingsOf(currency).some((spelling) => raw.includes(spelling));
+  }
+
+  function codeSpellingsOf(currency) {
+    return [currency, ...(CURRENCY_META[currency]?.codeSpellings || [])];
   }
 
   // Exchange rates and stock quotes: "USD/JPY 155.23", "JPY 161.25 165.30" (buy and
@@ -987,7 +975,7 @@
   // A "$" price with a dollar code just before or after it, or Mexico's "Dlls",
   // as that dollar. Null when no such code is there.
   // A code after a "$" price that starts a word or a phrase is not the price's
-  // dollar: "$20 TOP-UP", "$9.99 TOP SELLER", "$499 NAD amplifier". The dollars
+  // dollar: "$15 COP costume", "$20 COP-CAR toy". The dollars
   // shops price in most may still be followed by words: "$49.99 USD Free shipping".
   const MAJOR_DOLLAR_CODES = new Set(["USD", "CAD", "AUD", "NZD", "SGD", "HKD"]);
   const PRICE_WORD_AFTER_CODE =
@@ -1019,7 +1007,7 @@
 
   // "CAD 2024 course" is computer-aided design in 2024. A year after a code, written
   // as a bare four-digit number, is a price only on a page in that currency, and
-  // after a code that is also a word ("BAM 2024 tour") not even there.
+  // after a code that is also a word ("AMD 2024 roadmap") not even there.
   function isYearAfterCode({ raw, amount, currency }, pageDetection) {
     const digits = raw.replace(/[^0-9]/g, "");
     return (pageDetection.currency !== currency || WORD_LIKE_CURRENCY_CODES.has(currency) || currency === "CNY") &&
@@ -1037,14 +1025,14 @@
   }
 
   // A match through a capitals-only marker must have been written in capitals:
-  // "99,00 KM" is in Bosnian marks, "5 km" is a distance.
-  // A group may hold several such spellings ("Rf" for the rufiyaa, "RF" for the
-  // Rwandan franc): one of those the text contains must be written exactly.
-  // "LPS 1,299" and "SFR 49.90" in capitals are lempiras and francs on a page
-  // already priced in them, not elsewhere (see EXACT_CASE_MARKERS).
+  // "1 299 DA" is in Algerian dinars, "1 299 da" is not.
+  // A group may hold several such spellings ("LE" and "L.E." for the Egyptian
+  // pound): one of those the text contains must be written exactly.
+  // "SFR 49.90" in capitals is in francs on a page already priced in them, not
+  // elsewhere (see EXACT_CASE_MARKERS).
   function capitalsOnOwnPage({ raw, currency }, pageDetection) {
     return currency === pageDetection.currency && pageDetection.confidence !== "low" &&
-      /(?<![A-Za-z])(?:SFR|LPS)(?![A-Za-z])/.test(raw);
+      /(?<![A-Za-z])SFR(?![A-Za-z])/.test(raw);
   }
 
   function writesMarkerExactly(match, markers) {
@@ -1141,13 +1129,19 @@
     return [...(meta?.symbols || []), ...(meta?.aliases || []), ...(meta?.sharedSymbols || [])];
   }
 
+  // Built once per currency: the converter asks this for every text node that may
+  // be part of a split price, and building the dollar's pattern took about 2 ms.
+  const CURRENCY_MARKER_TESTS = new Map();
   function hasCurrencyMarker(text, currency) {
-    const markers = [currency, ...priceSymbols(CURRENCY_META[currency])];
-    const markerPattern = [...new Set(markers)]
-      .map(buildMarkerPattern)
-      .sort((a, b) => b.length - a.length)
-      .join("|");
-    return Boolean(markerPattern && new RegExp(`(?:${markerPattern})`, "iu").test(text || ""));
+    if (!CURRENCY_MARKER_TESTS.has(currency)) {
+      const markers = [currency, ...priceSymbols(CURRENCY_META[currency])];
+      const markerPattern = [...new Set(markers)]
+        .map(buildMarkerPattern)
+        .sort((a, b) => b.length - a.length)
+        .join("|");
+      CURRENCY_MARKER_TESTS.set(currency, markerPattern ? new RegExp(`(?:${markerPattern})`, "iu") : null);
+    }
+    return Boolean(CURRENCY_MARKER_TESTS.get(currency)?.test(text || ""));
   }
 
   function findMatchesWithMarkers(text, markers, currency, strength) {
@@ -1195,7 +1189,7 @@
         regex.lastIndex = found.index + short.length;
         continue;
       }
-      // A clock time: "HKD 18:20" and "10:45 MDL" on a departures board are airports.
+      // A clock time: "HKD 18:20" and "10:45 PEN" on a departures board are airports.
       if (prefixed && CLOCK_AFTER.test(after)) continue;
       if (!prefixed && /^[0-5][0-9]$/.test(amountText) && CLOCK_BEFORE.test(text.slice(0, found.index + found[0].length - found[0].trimStart().length))) continue;
       if (
@@ -1350,8 +1344,8 @@
     // Petrol in a table, "1,789 €": a comma before three digits is a decimal comma for
     // an amount under ten euros or reais written with its symbol, on a page in a
     // language other than English. "$1,299" quoted on a German page is still a
-    // thousand dollars, "R 1,299" on a South African page 1,299 rand, and "HTG 1,500"
-    // 1,500 gourdes.
+    // thousand dollars, "R 1,299" on a South African page 1,299 rand, and "RUB 1,500"
+    // 1,500 roubles.
     if (separator === ",") {
       return strength !== "code" && COMMA_DECIMAL_PRICE_CURRENCIES.has(currency) && /^[+\-−]?[1-9]$/.test(whole) &&
         !/^en(?:[-_]|$)/i.test(global.document?.documentElement?.lang?.trim() || "") ? value : null;
@@ -1712,8 +1706,7 @@
       if (isWord && !scores[visibleCode[1]]) continue;
       // A dollar code between words is often an abbreviation: coronary artery
       // disease and computer-aided design (CAD), alcohol use disorder (AUD),
-      // stochastic gradient descent (SGD), The Walking Dead (TWD), and an internal
-      // rate of return (IRR). It would then pick the dollar every "$" on the page is
+      // stochastic gradient descent (SGD) and The Walking Dead (TWD). It would then pick the dollar every "$" on the page is
       // read as. Away from a page in its currency it counts beside an amount, alone
       // (a currency picker's "CAD ▾") or after "in" ("prices in CAD").
       if (
@@ -1831,11 +1824,13 @@
   function addVisiblePriceMarkerSignals(bodyText, scores, add) {
     if (!bodyText) return;
     const lowerBodyText = bodyText.toLocaleLowerCase();
-    for (const { currency, needsContext, lowerMarkers, pattern } of SINGLE_CURRENCY_MARKER_PATTERNS) {
+    for (const markers of SINGLE_CURRENCY_MARKER_PATTERNS) {
+      const { currency, needsContext, lowerMarkers } = markers;
       if (needsContext && !scores[currency]) continue;
       // A substring test first: without it every currency absent from the page
-      // still costs a full regex pass over the body text.
+      // still costs a full regex pass over the body text, and its pattern is built.
       if (!lowerMarkers.some((marker) => lowerBodyText.includes(marker))) continue;
+      const { pattern } = markers;
       pattern.lastIndex = 0;
       let count = 0;
       while (count < MAX_COUNTED_PRICE_MARKERS && pattern.exec(bodyText) !== null) count += 1;
@@ -1854,10 +1849,9 @@
     // amazon.com, whose only other evidence is lang="en-us", stayed at low confidence
     // and none of its "$" prices converted. Only a currency that exactly one other
     // signal named is corroborated, so the symbol never picks between candidates.
-    // A symbol one currency owns and others share, like "C$", names its owner when
-    // nothing named any of them, as an unambiguous symbol would. A site known to
-    // price in one of them (SITE_CURRENCIES) settles it: the Jamaica Observer's
-    // "$" is the Jamaican dollar even under lang="en-US".
+    // A symbol one currency owns and others share names its owner when nothing named
+    // any of them, as an unambiguous symbol would. A site known to price in one of
+    // them (SITE_CURRENCIES) settles it: Alkosto's "$" is the Colombian peso.
     const namedScores = { ...scores };
     const siteCurrency = siteCurrencyFor(window.location.hostname);
     for (const group of SHARED_MARKER_GROUPS) {
@@ -1894,15 +1888,24 @@
     return pattern;
   }
 
+  // Each pattern is built the first time a page shows one of its markers. Built
+  // for all of them at once, the hundreds of patterns took about 140 ms on every
+  // page load in Chrome, for the few currencies any page mentions.
   function createSingleCurrencyMarkerPatterns() {
     return SYMBOL_GROUPS
       .filter((group) => group.currencies.length === 1)
-      .map((group) => ({
-        currency: group.currencies[0],
-        needsContext: group.needsContext,
-        lowerMarkers: group.lowerMarkers,
-        pattern: buildPriceMarkerPattern(group.markers)
-      }));
+      .map((group) => {
+        let pattern = null;
+        return {
+          currency: group.currencies[0],
+          needsContext: group.needsContext,
+          lowerMarkers: group.lowerMarkers,
+          get pattern() {
+            pattern ||= buildPriceMarkerPattern(group.markers);
+            return pattern;
+          }
+        };
+      });
   }
 
   function buildPriceMarkerPattern(markers) {
@@ -1930,23 +1933,13 @@
     sa: "SAR", ar: "ARS", cl: "CLP", co: "COP", pe: "PEN",
     // Ecuador, El Salvador, Panama and Puerto Rico price in US dollars.
     ec: "USD", sv: "USD", pa: "USD", pr: "USD",
-    is: "ISK", ru: "RUB", by: "BYN", uz: "UZS", uy: "UYU", cr: "CRC", do: "DOP",
-    gt: "GTQ", bo: "BOB", py: "PYG", rs: "RSD", mk: "MKD", ba: "BAM", al: "ALL",
-    md: "MDL", mn: "MNT", kh: "KHR", mo: "MOP", gh: "GHS", tn: "TND", dz: "DZD",
-    tz: "TZS", ug: "UGX", et: "ETB", jm: "JMD", tt: "TTD", fj: "FJD", bn: "BND",
+    ru: "RUB", do: "DOP", dz: "DZD", iq: "IQD",
     // The Faroe Islands and Greenland use the Danish krone; Zimbabwe prices mostly in
-    // US dollars, and its own ZiG has a symbol of its own.
+    // US dollars.
     fo: "DKK", gl: "DKK", zw: "USD",
-    mu: "MUR", np: "NPR", ni: "NIO",
-    bb: "BBD", bm: "BMD", bs: "BSD", bt: "BTN", bw: "BWP", gy: "GYD", hn: "HNL", iq: "IQD",
-    ky: "KYD", mm: "MMK", mv: "MVR", na: "NAD", pg: "PGK", rw: "RWF", sb: "SBD", sr: "SRD",
-    ag: "XCD", dm: "XCD", gd: "XCD", kn: "XCD", lc: "XCD",
-    // The West and Central African CFA francs, and the CFP franc of the Pacific.
+    // The West and Central African CFA francs.
     sn: "XOF", ci: "XOF", ml: "XOF", bf: "XOF", ne: "XOF", tg: "XOF", bj: "XOF", gw: "XOF",
     cm: "XAF", ga: "XAF", cg: "XAF", td: "XAF", cf: "XAF", gq: "XAF",
-    pf: "XPF", nc: "XPF", wf: "XPF",
-    bz: "BZD", lr: "LRD", lb: "LBP", la: "LAK", ws: "WST", to: "TOP",
-    af: "AFN", ht: "HTG", ir: "IRR", kg: "KGS", mz: "MZN", ve: "VES", zm: "ZMW",
     // Territories and small states that use another country's money: the US dollar,
     // the New Zealand and Australian dollars, and the Norwegian krone on Svalbard.
     tl: "USD", fm: "USD", mh: "USD", pw: "USD", gu: "USD", as: "USD", mp: "USD", vg: "USD",
@@ -1967,11 +1960,8 @@
     ja: "JPY", ko: "KRW", pl: "PLN", cs: "CZK", tr: "TRY", uk: "UAH",
     ro: "RON", hu: "HUF", he: "ILS", th: "THB", id: "IDR", ms: "MYR",
     vi: "VND", ka: "GEL", hy: "AMD", az: "AZN", kk: "KZT", hr: "EUR", bg: "EUR",
-    sv: "SEK", da: "DKK", nb: "NOK", nn: "NOK", no: "NOK", is: "ISK",
-    ru: "RUB", be: "BYN", uz: "UZS", sr: "RSD", mk: "MKD", sq: "ALL", bs: "BAM",
-    mn: "MNT", km: "KHR", ne: "NPR", si: "LKR", am: "ETB", bn: "BDT", fo: "DKK", kl: "DKK",
-    my: "MMK", lo: "LAK", dv: "MVR", dz: "BTN", rw: "RWF", to: "TOP", sm: "WST",
-    fa: "IRR", ky: "KGS", ps: "AFN", ht: "HTG",
+    sv: "SEK", da: "DKK", nb: "NOK", nn: "NOK", no: "NOK",
+    ru: "RUB", si: "LKR", bn: "BDT", fo: "DKK", kl: "DKK",
     // Not language codes, but written as the page language by sites that confuse
     // them with countries: lang="cn".
     cn: "CNY",
@@ -1983,12 +1973,9 @@
     ukr: "uk", ron: "ro", rum: "ro", hun: "hu", tha: "th", ind: "id", msa: "ms",
     may: "ms", vie: "vi", kat: "ka", geo: "ka", hye: "hy", arm: "hy", aze: "az",
     kaz: "kk", hrv: "hr", bul: "bg", swe: "sv", dan: "da", nor: "no", nob: "nb",
-    nno: "nn", isl: "is", ice: "is", rus: "ru", srp: "sr", est: "et", lav: "lv",
+    nno: "nn", rus: "ru", est: "et", lav: "lv",
     lit: "lt", slk: "sk", slo: "sk", slv: "sl", ell: "el", gre: "el", fin: "fi",
-    mlt: "mt", bel: "be", uzb: "uz", mkd: "mk", mac: "mk", sqi: "sq", alb: "sq",
-    bos: "bs", mon: "mn", khm: "km", nep: "ne", sin: "si", amh: "am", zho: "zh", chi: "zh",
-    mya: "my", bur: "my", lao: "lo", div: "dv", dzo: "dz", kin: "rw", ton: "to", smo: "sm",
-    fas: "fa", per: "fa", kir: "ky", pus: "ps", hat: "ht",
+    mlt: "mt", sin: "si", zho: "zh", chi: "zh",
     // Country codes some sites write as the page language (lang="jp", "kr", "ua"),
     // and the old codes for Hebrew and Indonesian.
     jp: "ja", kr: "ko", ua: "uk", cz: "cs", dk: "da", se: "sv", vn: "vi", gr: "el",
@@ -2025,7 +2012,6 @@
       !/^es(?:-419|-co)?$/.test(language)
     ) return null;
     const region = LANGUAGE_REGION_PATTERN.exec(language || "")?.[1];
-    if (WORD_COUNTRY_DOMAINS.has(tld) && region && region !== tld) return null;
     if (GLOBAL_WORD_DOMAINS.has(tld) && region !== tld) return null;
     return countryCurrency(tld) || null;
   }
@@ -2033,9 +2019,7 @@
   // A country named in the address of a site on a generic domain: nz.iherb.com,
   // nike.com/nz/, lego.com/zh-tw/, clasohlson.com/se/.
   // A label that is the page's own language is that language, unless the language
-  // names the same currency: sr.wikipedia.org (lang="sr") is in Serbian, not from
-  // Suriname, and ky.wikipedia.org in Kyrgyz, not from the Cayman Islands. On
-  // pl.example.com in Polish, both say złoty.
+  // names the same currency: on pl.example.com in Polish, both say złoty.
   function addressCountryCurrency(host, pathname, languageCode = "") {
     const countryOf = (label) => {
       if (AMBIGUOUS_COUNTRY_LABELS.has(label)) return null;
@@ -2107,8 +2091,10 @@
     // The language alone names a currency only where it is spoken at home or no
     // region is given: Moldova writes Romanian ("ro-MD") but prices in Moldovan lei,
     // and Brunei writes Malay ("ms-BN") but prices in Brunei dollars. A country
-    // domain outranks it: a Russian-language page on .kz prices in tenge.
-    if (!languageCurrency && (!region || region === languageCode)) {
+    // domain outranks it: a Russian-language page on .kz prices in tenge, and one on
+    // .by in Belarusian roubles (UNREAD_COUNTRY_DOMAINS).
+    const unreadCountry = UNREAD_COUNTRY_DOMAINS.has(currentHost?.toLowerCase().split(".").pop());
+    if (!languageCurrency && (!region || region === languageCode) && !unreadCountry) {
       const spoken = LANGUAGE_CURRENCIES[languageCode];
       if (spoken && (!domainCurrency || domainCurrency === spoken)) languageCurrency = spoken;
     }
@@ -2307,9 +2293,8 @@
         groups.set(key, group);
       }
     }
-    // The owner of a symbol others only share: "C$" is the Canadian dollar's own
-    // symbol and Nicaragua's shared one.
-    // A symbol only shared, by one currency or several, needs the page ("L$", "₨").
+    // The owner of a symbol others only share decides it when the page does not.
+    // A symbol only shared, by one currency or several, needs the page ("G$", "₨").
     return [...groups.values()].map((group, order) => ({
       ...group,
       order,

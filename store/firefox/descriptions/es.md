@@ -13,7 +13,7 @@ Funciona en Firefox para Windows, macOS y Linux, y en **Firefox para Android**.
 **Monedas**
 
 - Más de 160 monedas de destino, con búsqueda por código o nombre
-- 120 monedas detectadas automáticamente en la página
+- 60 monedas detectadas automáticamente en la página
 - Formatos correctos, como el yen sin decimales y el dinar con tres
 
 **Hecho para tiendas reales**

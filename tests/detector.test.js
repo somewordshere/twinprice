@@ -820,15 +820,41 @@ const DETECTION_CASES = [
   },
   {
     // Moldova writes Romanian but prices in Moldovan lei, about a quarter of a
-    // Romanian leu each.
-    name: "Moldovan page in Romanian is priced in Moldovan lei",
+    // Romanian leu each. Twinprice does not read Moldovan lei, so they stay as written.
+    name: "Moldovan page in Romanian is not read as Romanian lei",
     lang: "ro-MD",
     hostname: "www.example.md",
     bodyText: "Telefoane 1 290 lei 999 lei 4 599 lei",
-    currency: "MDL",
-    minConfidence: "medium",
     notCurrency: "RON",
-    converts: { "1 290 lei": "MDL:1290" }
+    inert: ["1 290 lei"]
+  },
+  {
+    // The same in Romanian with no region: the .md domain outranks the language.
+    name: "Moldovan page with lang=\"ro\" is not read as Romanian lei",
+    lang: "ro",
+    hostname: "www.example.md",
+    bodyText: "Telefoane 1 290 lei 999 lei 4 599 lei",
+    notCurrency: "RON",
+    inert: ["1 290 lei"]
+  },
+  {
+    // Belarus writes its roubles as Russia does, often under lang="ru".
+    name: "Belarusian page in Russian is not read as Russian roubles",
+    lang: "ru",
+    hostname: "www.21vek.by",
+    bodyText: "Холодильник 1 299,00 р. Чайник 89,90 руб.",
+    notCurrency: "RUB",
+    inert: ["1 299,00 р.", "89,90 руб."]
+  },
+  {
+    // A Russian page on a domain of no other country is still in roubles.
+    name: "Russian page on a .com is priced in roubles",
+    lang: "ru",
+    hostname: "www.example.com",
+    bodyText: "Холодильник 41 299 руб. Чайник 2 890 руб.",
+    currency: "RUB",
+    minConfidence: "medium",
+    converts: { "41 299 руб.": "RUB:41299" }
   },
   {
     name: "Croatian page language still names the euro",
@@ -1164,70 +1190,15 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
   for (const [name, page, currency, converts] of [
     ["Russia", { lang: "ru-RU", hostname: "www.mvideo.ru", bodyText: "Смартфон 89 999 ₽ Наушники 4 999 ₽" }, "RUB",
       { "89 999 ₽": "89 999 ₽=RUB:89999", "1 299 руб.": "1 299 руб=RUB:1299", "от 999 р.": "999 р.=RUB:999", "Один дин": "" }],
-    ["Belarus", { lang: "ru-BY", hostname: "www.21vek.by", bodyText: "Холодильник 1 299,00 р. Чайник 89,90 р." }, "BYN",
-      { "1 299,00 р.": "1 299,00 р.=BYN:1299", "129 Br": "129 Br=BYN:129" }],
-    ["Iceland", { lang: "is-IS", hostname: "elko.is", bodyText: "Sjónvarp 129.995 kr. Heyrnartól 19.995 kr." }, "ISK",
-      { "129.995 kr.": "129.995 kr=ISK:129995" }],
-    ["Uzbekistan", { lang: "uz-UZ", hostname: "uzum.uz", bodyText: "Smartfon 2 199 000 so'm Quloqchin 219 000 so'm" }, "UZS",
-      { "2 199 000 so'm": "2 199 000 so'm=UZS:2199000", "219 000 сум": "219 000 сум=UZS:219000" }],
-    ["Uruguay", { lang: "es-UY", hostname: "www.tiendainglesa.com.uy", bodyText: "Televisor $ 12.990 Heladera $ 29.990" }, "UYU",
-      { "$ 12.990": "$ 12.990=UYU:12990", "US$ 199": "US$ 199=USD:199" }],
-    ["Costa Rica", { lang: "es-CR", hostname: "www.monge.cr", bodyText: "Refrigeradora ₡349.900 Lavadora ₡229.900" }, "CRC",
-      { "₡349.900": "₡349.900=CRC:349900" }],
     ["Dominican Republic", { lang: "es-DO", hostname: "www.plazalama.com.do", bodyText: "Arroz RD$ 125.00 Aceite RD$ 389.00" }, "DOP",
       { "RD$ 125.00": "RD$ 125.00=DOP:125", "$ 95.00": "$ 95.00=DOP:95" }],
-    ["Guatemala", { lang: "es-GT", hostname: "www.max.com.gt", bodyText: "Televisor Q3,499.00 Celular Q1,299.00" }, "GTQ",
-      { "Q3,499.00": "Q3,499.00=GTQ:3499", "Q3 2026": "", "Q1": "" }],
-    ["Bolivia", { lang: "es-BO", hostname: "www.example.com.bo", bodyText: "Celular Bs. 1.299 Audífonos Bs 149" }, "BOB",
-      { "Bs. 1.299": "Bs. 1.299=BOB:1299", "Bs. 49,90": "Bs. 49,90=BOB:49.9" }],
-    ["Paraguay", { lang: "es-PY", hostname: "www.tupi.com.py", bodyText: "Heladera ₲ 3.590.000 Microondas Gs. 890.000" }, "PYG",
-      { "₲ 3.590.000": "₲ 3.590.000=PYG:3590000", "Gs. 890.000": "Gs. 890.000=PYG:890000" }],
-    ["Serbia", { lang: "sr-RS", hostname: "www.gigatron.rs", bodyText: "Телевизор 49.999 дин. Слушалице 2.999 дин." }, "RSD",
-      { "49.999 дин.": "49.999 дин=RSD:49999", "1.299 din.": "1.299 din=RSD:1299" }],
-    ["North Macedonia", { lang: "mk-MK", hostname: "www.neptun.mk", bodyText: "Телевизор 29.999 ден Слушалки 1.999 ден" }, "MKD",
-      { "29.999 ден": "29.999 ден=MKD:29999" }],
-    ["Bosnia", { lang: "bs-BA", hostname: "www.example.ba", bodyText: "Televizor 899,00 KM Slušalice 49,90 KM" }, "BAM",
-      { "899,00 KM": "899,00 KM=BAM:899", "5 km": "" }],
-    ["Albania", { lang: "sq-AL", hostname: "www.neptun.al", bodyText: "Televizor 59 900 Lekë Kufje 2 990 Lekë" }, "ALL",
-      { "59 900 Lekë": "59 900 Lekë=ALL:59900", "2 990 Lek": "2 990 Lek=ALL:2990" }],
-    ["Mongolia", { lang: "mn-MN", hostname: "www.example.mn", bodyText: "Утас 1,299,000₮ Чихэвч 89,000₮" }, "MNT",
-      { "1,299,000₮": "1,299,000₮=MNT:1299000" }],
-    ["Cambodia", { lang: "km-KH", hostname: "www.example.com.kh", bodyText: "តម្លៃ 40,000៛ 12,000៛" }, "KHR", {}],
-    ["Macau", { lang: "zh-MO", hostname: "www.example.com.mo", bodyText: "手機 MOP$ 6,999 耳機 MOP$ 899" }, "MOP",
-      { "MOP$ 6,999": "MOP$ 6,999=MOP:6999", "$ 99": "$ 99=MOP:99" }],
-    ["Ghana", { lang: "en-GH", hostname: "www.jumia.com.gh", bodyText: "Phone GH₵ 1,299.00 Earbuds GH₵ 199.00" }, "GHS",
-      { "GH¢ 50": "GH¢ 50=GHS:50" }],
     ["Senegal", { lang: "fr-SN", hostname: "www.example.sn", bodyText: "Téléphone 89 900 FCFA Écouteurs 9 900 FCFA" }, "XOF",
       { "9 900 F CFA": "9 900 F CFA=XOF:9900" }],
     ["Ivory Coast", { lang: "fr", hostname: "www.jumia.ci", bodyText: "Téléphone 89 900 FCFA Écouteurs 9 900 FCFA" }, "XOF", {}],
     ["Cameroon", { lang: "fr-CM", hostname: "www.example.cm", bodyText: "Téléphone 89 900 FCFA Écouteurs 9 900 FCFA" }, "XAF",
       { "89 900 FCFA": "89 900 FCFA=XAF:89900" }],
-    ["Tunisia", { lang: "fr-TN", hostname: "www.mytek.tn", bodyText: "PC portable 1 899,000 DT Souris 29,900 DT" }, "TND",
-      { "1 899,000 DT": "1 899,000 DT=TND:1899", "5 dt": "" }],
     ["Algeria", { lang: "fr-DZ", hostname: "www.example.dz", bodyText: "Téléphone 45 000 DA Écouteurs 2 500 DA" }, "DZD",
       { "45 000 DA": "45 000 DA=DZD:45000" }],
-    ["Tanzania", { lang: "en-TZ", hostname: "www.example.co.tz", bodyText: "Phone TSh 450,000 Earbuds TSh 35,000" }, "TZS",
-      { "TShs 35,000": "TShs 35,000=TZS:35000" }],
-    ["Uganda", { lang: "en-UG", hostname: "www.jumia.ug", bodyText: "Phone USh 650,000 Earbuds USh 45,000" }, "UGX",
-      { "USh 650,000": "USh 650,000=UGX:650000" }],
-    ["Ethiopia", { lang: "am-ET", hostname: "www.example.et", bodyText: "ስልክ 12,999 ብር ጆሮ 1,299 ብር" }, "ETB",
-      { "12,999 ብር": "12,999 ብር=ETB:12999" }],
-    ["Jamaica", { lang: "en-JM", hostname: "www.example.com.jm", bodyText: "Phone J$45,999 Charger J$2,499" }, "JMD",
-      { "$999": "$999=JMD:999" }],
-    ["Trinidad", { lang: "en-TT", hostname: "www.example.co.tt", bodyText: "Phone TT$2,999.00 Charger TT$199.00" }, "TTD", {}],
-    ["Fiji", { lang: "en-FJ", hostname: "www.example.com.fj", bodyText: "Phone FJ$899.00 Charger FJ$49.00" }, "FJD",
-      { "$19.00": "$19.00=FJD:19" }],
-    ["French Polynesia", { lang: "fr-PF", hostname: "www.example.pf", bodyText: "Téléphone 89 900 CFP Écouteurs 9 900 XPF" }, "XPF",
-      { "9 900 F CFP": "9 900 F CFP=XPF:9900" }],
-    ["Brunei", { lang: "ms-BN", hostname: "www.example.com.bn", bodyText: "Telefon B$899.00 Pengecas B$29.00" }, "BND",
-      { "$9.90": "$9.90=BND:9.9" }],
-    ["Mauritius", { lang: "en-MU", hostname: "www.galaxy.mu", bodyText: "Phone Rs 24,990 Earbuds Rs 1,990" }, "MUR",
-      { "Rs. 1,990": "Rs. 1,990=MUR:1990" }],
-    ["Nepal", { lang: "ne-NP", hostname: "www.daraz.com.np", bodyText: "मोबाइल रु 24,999 हेडफोन रु 1,999" }, "NPR",
-      { "Rs. 1,999": "Rs. 1,999=NPR:1999" }],
-    ["Nicaragua", { lang: "es-NI", hostname: "www.example.com.ni", bodyText: "Celular C$ 8,999 Audífonos C$ 899" }, "NIO",
-      { "C$ 8,999": "C$ 8,999=NIO:8999" }],
-    ["Moldova", { lang: "ro-MD", hostname: "www.example.md", bodyText: "Telefon 4 599 lei Căști 299 lei" }, "MDL", {}],
     // Local spellings of currencies Twinprice already knew.
     ["India", { lang: "en-IN", hostname: "www.cardekho.com", bodyText: "Swift Rs. 6.49 Lakh Baleno Rs. 6.66 Lakh" }, "INR",
       { "Rs. 6.49 Lakh": "Rs. 6.49 Lakh=INR:649000", "Rs.1,299/-": "Rs.1,299=INR:1299" }],
@@ -1295,7 +1266,7 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
     "5 lek", "Den 5", "Gs 5", "EUR 2024"
   ]) assert.equal(pageDetector.findCurrencyMatches(text).length, 0, text);
   // Codes that are words count only on a page in their currency.
-  for (const text of ["MNT 3", "SHOP ALL 24", "BOB 3", "CRC 32", "RUB 5", "MUR 2"]) {
+  for (const text of ["RUB 5", "MAD 2"]) {
     assert.equal(
       pageDetector.findMatchesForContext(text, element("", text), { fromCurrency: "AUTO", toCurrency: "EUR" }).length,
       0,
@@ -1318,11 +1289,11 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
     "CAD:2024",
     "on a page in Canadian dollars a code before a year-like number is still a price"
   );
-  const bosnian = detectorForDocument({ lang: "bs-BA", hostname: "www.example.ba", bodyText: "Televizor 899,00 KM Kabl 19,90 KM" });
-  assert.equal(bosnian.findCurrencyMatches("BAM 2024 tour").length, 0, "a code that is a word, before a year");
+  const russian = detectorForDocument({ lang: "ru-RU", hostname: "www.example.ru", bodyText: "Телевизор 89 999 ₽ Кабель 1 999 ₽" });
+  assert.equal(russian.findCurrencyMatches("RUB 2024 tour").length, 0, "a code that is a word, before a year");
   assert.equal(
-    bosnian.findCurrencyMatches("BAM 2.024").map((match) => `${match.currency}:${match.amount}`).join(),
-    "BAM:2024"
+    russian.findCurrencyMatches("RUB 2.024").map((match) => `${match.currency}:${match.amount}`).join(),
+    "RUB:2024"
   );
 }
 
@@ -1341,9 +1312,9 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
   }).split("/")[0], "NZD");
   assert.equal(detect({
     hostname: "www.example.com",
-    scripts: ['Shopify.currency = {"active":"GHS","rate":"1.0"};'],
-    bodyText: "Phone GH₵1,299.00"
-  }).split("/")[0], "GHS");
+    scripts: ['Shopify.currency = {"active":"KES","rate":"1.0"};'],
+    bodyText: "Phone KSh1,299.00"
+  }).split("/")[0], "KES");
   assert.equal(detect({
     hostname: "www.example.com",
     scripts: ["gtag('event', 'view_item', {currency: 'TWD', value: 1290});"],
@@ -1438,14 +1409,14 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
   // No amount starts with a zero followed by more digits.
   assert.equal(read("Call £ 0800 123 456", "GBP"), "");
   assert.equal(read("£ 020 7946 0958", "GBP"), "");
-  assert.equal(read("00 Ҕ", "BYN"), "", "the cents of a split price");
+  assert.equal(read("00 ₽", "RUB"), "", "the cents of a split price");
   assert.equal(read("£0.99", "GBP"), "£0.99=0.99");
   // Nor, before a symbol, with its decimal separator: the kopecks of a split price.
-  assert.equal(read(",00 Ҕ", "BYN"), "");
-  assert.equal(read("3 499,00 Ҕ", "BYN"), "3 499,00 Ҕ=3499");
+  assert.equal(read(",00 ₽", "RUB"), "");
+  assert.equal(read("3 499,00 ₽", "RUB"), "3 499,00 ₽=3499");
   assert.equal(read("$.50", "USD"), "$.50=0.5");
   // A code written onto a whole number is a model name, except on a page in that currency.
-  assert.equal(read("PHILIPS BHD837/10", "ALL"), "");
+  assert.equal(read("PHILIPS BHD837/10", "RUB"), "");
   assert.equal(read("USD29 deal", "EUR"), "");
   assert.equal(read("PLN46.19", "EUR"), "PLN46.19=46.19");
   assert.equal(read("BHD837", "BHD"), "BHD837=837");
@@ -1490,9 +1461,8 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
     ["Bohrer 5 mm € 2,99", "EUR", "€ 2,99=EUR:2.99"]
   ]) assert.equal(read(text, currency), expected, text);
 
-  // Dinars with three decimals: a comma groups thousands, except in Tunisia.
+  // Dinars with three decimals: a comma groups thousands.
   assert.equal(read("JD 12,500", "JOD"), "JD 12,500=JOD:12500");
-  assert.equal(read("45,900 DT", "TND"), "45,900 DT=TND:45.9");
   assert.equal(read("KD 49.5", "KWD"), "KD 49.5=KWD:49.5");
 
   // Codes that are also words, abbreviations or events.
@@ -1533,11 +1503,7 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
     ["Z$ 1,000", "USD", ""],
     ["L＄ 500", "USD", ""],
     ["＄1,290", "TWD", "＄1,290=TWD:1290"],
-    ["￦29,900", "KRW", "￦29,900=KRW:29900"],
-    ["$1,299", "KHR", "$1,299=USD:1299"],
-    ["B$50", "BSD", "B$50=BSD:50"],
-    ["B$50", "USD", "B$50=BND:50"],
-    ["ZiG 350.00", "USD", "ZiG 350.00=ZWG:350"]
+    ["￦29,900", "KRW", "￦29,900=KRW:29900"]
   ]) assert.equal(read(text, currency), expected, text);
 
   // Digits of other scripts, and the dot after a rupee sign written in one.
@@ -1546,7 +1512,7 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
     ["৳১,২৯৯", "BDT", "৳১,২৯৯=BDT:1299"],
     ["১২০৳", "BDT", "১২০৳=BDT:120"],
     ["฿๑,๒๙๙", "THB", "฿๑,๒๙๙=THB:1299"],
-    ["रु. १२,९९९", "NPR", "रु. १२,९९९=NPR:12999"],
+    ["रु. १२,९९९", "INR", "रु. १२,९९९=INR:12999"],
     ["ரூ. 49,000", "LKR", "ரூ. 49,000=LKR:49000"],
     ["රු. 49,000", "LKR", "රු. 49,000=LKR:49000"]
   ]) assert.equal(read(text, currency), expected, text);
@@ -1580,7 +1546,7 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
     assert.equal(detected({ lang, hostname: "shop.example.com" }).currency, currency, lang);
   }
   for (const [hostname, currency] of [
-    ["www.example.fo", "DKK"], ["www.example.com.na", "NAD"], ["www.example.co.zw", "USD"], ["www.example.bt", "BTN"]
+    ["www.example.fo", "DKK"], ["www.example.co.zw", "USD"]
   ]) assert.equal(detected({ hostname }).currency, currency, hostname);
   // Shops' own names for currencies in their product data.
   for (const [content, currency] of [["RMB", "CNY"], ["NTD", "TWD"], ["TL", "TRY"]]) {
@@ -1639,32 +1605,11 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
     ["Petron Blaze 100 Euro 4M", "PHP", ""],
     ["Euro 6 diesel", "EUR", ""],
     ["₹ 299 L size T-shirt", "INR", "₹ 299=INR:299"],
-    // Lebanese pounds, and dollars in economies that price in US dollars.
-    ["L£1,300", "LBP", "L£1,300=LBP:1300"],
-    ["$1,299", "LBP", "$1,299=USD:1299"],
+    // Dollars on a page in a currency never written with "$".
     ["＄12.99", "JPY", "＄12.99=USD:12.99"],
-    // The new currencies' own symbols, and look-alikes that stay unread.
-    ["12,000 K", "MMK", "12,000 K=MMK:12000"],
-    ["12,000 Kyats", "MMK", "12,000 Kyats=MMK:12000"],
-    ["4K TV", "MMK", ""],
-    ["K129.00", "PGK", "K129.00=PGK:129"],
-    ["K 1,299.00", "ZMW", "K 1,299.00=ZMW:1299"],
-    ["P 49.00", "BWP", "P 49.00=BWP:49"],
+    // The Philippine peso's "P" beside an amount written as a price.
+    ["P 49.00", "PHP", "P 49.00=PHP:49"],
     ["P1,299.00", "PHP", "P1,299.00=PHP:1299"],
-    ["L 1,299.00", "HNL", "L 1,299.00=HNL:1299"],
-    ["L. 450.00", "HNL", "L. 450.00=HNL:450"],
-    ["1.299,99 L", "MDL", "1.299,99 L=MDL:1299.99"],
-    ["1.000 L", "MDL", ""],
-    ["499 леев", "MDL", "499 леев=MDL:499"],
-    ["RF 1.300", "RWF", "RF 1.300=RWF:1300"],
-    ["रू 1,299", "NPR", "रू 1,299=NPR:1299"],
-    ["Nu 450", "BTN", "Nu 450=BTN:450"],
-    ["1.299,00 MT", "MZN", "1.299,00 MT=MZN:1299"],
-    ["1 299 сом", "KGS", "1 299 сом=KGS:1299"],
-    ["؋1,300", "AFN", "؋1,300=AFN:1300"],
-    ["1 299,99 gourdes", "HTG", "1 299,99 gourdes=HTG:1299.99"],
-    ["Bs.S 1.299,00", "VES", "Bs.S 1.299,00=VES:1299"],
-    ["۱۲,۹۹۹,۰۰۰ تومان", "IRR", "۱۲,۹۹۹,۰۰۰ تومان=IRR:129990000"],
     // Model names, roads and age ratings.
     ["Nike KD 16", "KWD", ""],
     ["Polo S/36", "PEN", ""],
@@ -1680,7 +1625,6 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
     ["1,5 M$", "CAD", "1,5 M$=CAD:1500000"],
     ["2 G$", "CAD", "2 G$=CAD:2000000000"],
     ["45 k$", "CAD", "45 k$=CAD:45000"],
-    ["G$ 5,000", "GYD", "G$ 5,000=GYD:5000"],
     ["₹ 50 L - 1 Cr", "INR", "₹ 50 L=INR:5000000 | 1 Cr=INR:10000000"],
     // Kanji numerals, dollar and cent words.
     ["五千円", "JPY", "五千円=JPY:5000"],
@@ -1711,23 +1655,8 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
   assert.equal(readPlain("rm -rf 5"), "");
   assert.equal(readPlain("RM89"), "");
 
-  // Country domains and languages for the new currencies.
-  for (const [hostname, lang, currency] of [
-    ["shop.example.bz", "en", "BZD"], ["shop.example.lr", "en", "LRD"], ["shop.example.com.lb", "en", "LBP"],
-    ["shop.example.la", "lo", "LAK"], ["shop.example.ws", "sm", "WST"], ["shop.example.to", "to", "TOP"],
-    ["shop.example.ir", "fa", "IRR"], ["shop.example.kg", "ky", "KGS"], ["shop.example.co.zm", "en", "ZMW"],
-    ["shop.example.co.mz", "pt", "MZN"], ["shop.example.com.ve", "es", "VES"], ["shop.example.ht", "fr", "HTG"],
-    ["shop.example.af", "ps", "AFN"]
-  ]) {
-    assert.equal(detectorForDocument({ hostname, lang }).getPageCurrencyDetection().currency, currency, hostname);
-  }
-  // .la, .ws, .to and .bz are also words: a page whose language names another region is not local.
-  assert.notEqual(detectorForDocument({ hostname: "www.example.la", lang: "en-US" }).getPageCurrencyDetection().currency, "LAK");
-
-  // Sites that name their own dollar, or price a .com in pesos.
+  // Sites that price a .com in pesos or in US dollars.
   for (const [hostname, lang, bodyText, currency] of [
-    ["www.jamaicaobserver.com", "en-US", "Profits rose to $5.73 billion. The bank raised US$40 million. Shares closed at $12.50.", "JMD"],
-    ["trinidadexpress.com", "en", "Revenue of $745.2 million. A loan of US$300 million.", "TTD"],
     ["www.alkosto.com", "es", "Televisor $ 1.299.900 Nevera $ 459.900", "COP"],
     ["ayoubcomputers.com", "en", "Laptop $599.00 Phone $1,249.00", "USD"]
   ]) {
@@ -1761,8 +1690,6 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
   const india = ["www.example.in", "en-IN", "INR"];
   const saudi = ["www.example.sa", "en-SA", "SAR"];
   const egypt = ["www.example.eg", "en-EG", "EGP"];
-  const guatemala = ["www.example.gt", "es-GT", "GTQ"];
-  const paraguay = ["www.example.com.py", "es-PY", "PYG"];
   for (const [page, text, expected] of [
     // A price before a full stop, a comma or a plus sign.
     [us, "Tickets are $25. Parking is $10.", "25 USD; 10 USD"],
@@ -1821,10 +1748,6 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
     [saudi, "SR 400", "400 SAR"],
     [egypt, "Toyota Corolla LE 2024", ""],
     [egypt, "LE 2,500", "2500 EGP"],
-    [guatemala, "Infiniti Q50 2024", ""],
-    [guatemala, "Q 150 Q 200", "150 GTQ; 200 GTQ"],
-    [paraguay, "BMW R 1250 GS Adventure", ""],
-    [paraguay, "150.000 Gs", "150000 PYG"],
     // Airports, scores, frame rates and TeX.
     [us, "18:20 HKD – 21:05 HND", ""],
     [us, "PKR 12:10", ""],
@@ -1854,7 +1777,7 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
     [india, "₹ 25,000 - 35,000 a month", "25000 INR; 35000 INR"],
     [india, "₹ 99 500 g", "99 INR"],
     [["www.example.co.za", "en-ZA", "ZAR"], "R 1,299", "1299 ZAR"],
-    [["www.example.ht", "fr-HT", "HTG"], "HTG 1,500", "1500 HTG"],
+    [["www.example.ru", "ru-RU", "RUB"], "RUB 1,500", "1500 RUB"],
     // The year prices are measured in.
     [us, "Real GDP (in 2009 dollars)", ""],
     [us, "in constant 2015 USD", ""],
@@ -1875,7 +1798,6 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
 
   // The rial sign is the page's riyal or rial, and nothing on a page in neither.
   assert.equal(read(saudi, "Price ﷼ 21.95"), "21.95 SAR");
-  assert.equal(read(["www.example.ir", "fa-IR", "IRR"], "15,000 ﷼"), "15000 IRR");
   assert.equal(
     detectorForDocument({ hostname: "www.example.com", lang: "en" }).findCurrencyMatches("15,000 ﷼").length,
     0
@@ -1911,7 +1833,6 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
   const india = ["www.example.in", "en-IN", "INR"];
   const brazil = ["www.example.com.br", "pt-BR", "BRL"];
   const argentina = ["www.example.com.ar", "es-AR", "ARS"];
-  const honduras = ["www.example.hn", "es-HN", "HNL"];
   const japan = ["www.example.jp", "ja-JP", "JPY"];
   const china = ["www.example.cn", "zh-CN", "CNY"];
   for (const [page, text, expected] of [
@@ -1979,13 +1900,10 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
     [de, "LPS 50 Test", ""],
     [ch, "SFr. 49.90", "49.9 CHF"],
     [ch, "sFr. 49.90", "49.9 CHF"],
-    [honduras, "Lps. 1,299", "1299 HNL"],
-    [honduras, "LPS 1,299", "1299 HNL"],
     // Words after a "$" price that start with a dollar code.
-    [us, "$9.99 TOP SELLER", "9.99 USD"],
-    [us, "$20 TOP-UP", "20 USD"],
-    [us, "$499 NAD amplifier", "499 USD"],
-    [us, "$1,200 NAD per night", "1200 NAD"],
+    [us, "$15 COP costume", "15 USD"],
+    [us, "$20 COP-CAR toy", "20 USD"],
+    [us, "$1,200 MXN per night", "1200 MXN"],
     [us, "$49.99 CAD Free shipping", "49.99 CAD"]
   ]) {
     assert.equal(read(page, text), expected, `${page[0]}: ${text}`);
@@ -2000,24 +1918,12 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
     ["rehab.example.com", "en-US", "Alcohol use disorder (AUD) is common. AUD treatment works. People with AUD pay $1,500.", "USD"],
     ["blog.example.com", "en", "SGD vs Adam. Tuning SGD. Momentum SGD. An RTX 4090 costs $1,599.", null],
     ["fans.example.com", "en-US", "TWD season 11. TWD comics. Best TWD merch: the bat replica is $49.99.", "USD"],
-    ["finance.example.com", "en-AU", "IRR explained. A project's IRR vs NPV. Compute IRR. Fee: $49.", "AUD"],
     ["shop.example.com", "en", "CAD ▾\nShop all\n$49.99\n$59.99", "CAD"],
     ["shop.example.com", "en", "All prices in CAD. $49.99 $59.99", "CAD"],
     ["shop.example.com", "en", "Jacket $49.99 CAD\nBoots $129.99 CAD", "CAD"]
   ]) assert.equal(detected({ hostname, lang, bodyText }).currency, expected, bodyText);
-  // Three times "IRR" (an internal rate of return) left an Australian page too unsure
-  // to read its "$".
-  assert.notEqual(
-    detected({ hostname: "finance.example.com", lang: "en-AU", bodyText: "IRR explained. A project's IRR vs NPV. Compute IRR. Fee: $49." }).confidence,
-    "low"
-  );
 
-  // A label in the address that is the page's own language is not a country, nor
-  // "na" (North America); one whose language names the same currency still counts.
-  assert.notEqual(detected({ hostname: "sr.wikipedia.org", lang: "sr", bodyText: "Цена $1,299. Карта $25." }).currency, "SRD");
-  assert.notEqual(detected({ hostname: "example.com", pathname: "/sr/proizvod", lang: "sr", bodyText: "Цена $1,299." }).currency, "SRD");
-  assert.notEqual(detected({ hostname: "ky.wikipedia.org", lang: "ky", bodyText: "Баасы $1,299 болгон." }).currency, "KYD");
-  assert.notEqual(detected({ hostname: "na.example.com", lang: "en", bodyText: "Skins $9.99" }).currency, "NAD");
+  // A label in the address whose language names the same currency still counts.
   const polish = detected({ hostname: "pl.example.com", lang: "pl", bodyText: "Cena 49,99 zł" });
   assert.equal(polish.currency, "PLN");
   assert.ok(polish.signals.includes("country in address"), polish.signals.join());

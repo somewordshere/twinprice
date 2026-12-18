@@ -32,7 +32,7 @@
   // decimal point where it cannot group them: after thousands grouped with spaces
   // ("1 299,990 KWD", French) or after more than three digits ("1299,990 KWD",
   // Spanish), on a page whose language writes decimals with a comma (decimalComma),
-  // and in currencies written the French way (threeDecimalComma: Tunisia).
+  // and in currencies written the French way (threeDecimalComma).
   // Four or more decimals follow only the page's own decimal mark (longDecimalMark),
   // unless the whole part is 0: on a Romanian page "1.29999 Lei" is eMAG's
   // "1.299<sup>99</sup> Lei" run together, not 1.3 lei, while "$1.0842" on an
@@ -109,11 +109,11 @@
   }
 
   // Letters of scripts that put spaces between words. A marker spelled in one must
-  // not start or end inside a word: "Rp" is not in "Rpm", nor the dinar's "дин" in
-  // "один" (one). Chinese, Japanese, Korean and Thai attach words to amounts and
+  // not start or end inside a word: "Rp" is not in "Rpm", nor the rouble's "руб" in
+  // "рубашка" (a shirt). Chinese, Japanese, Korean and Thai attach words to amounts and
   // are left out. A script's own digits are not letters: "৳১২০" is 120 taka.
   const spacedLetter = "(?:(?!\\p{N})[\\p{sc=Latin}\\p{sc=Cyrillic}\\p{sc=Greek}\\p{sc=Armenian}" +
-    "\\p{sc=Georgian}\\p{sc=Hebrew}\\p{sc=Arabic}\\p{sc=Ethiopic}\\p{sc=Devanagari}" +
+    "\\p{sc=Georgian}\\p{sc=Hebrew}\\p{sc=Arabic}\\p{sc=Devanagari}" +
     "\\p{sc=Bengali}\\p{sc=Sinhala}])";
   const spacedLetterAtStart = new RegExp(`^${spacedLetter}`, "u");
   const spacedLetterOrDotAtEnd = new RegExp(`(?:${spacedLetter}|\\.)$`, "u");
@@ -126,11 +126,24 @@
     return `${start}${escaped}${end}`;
   }
 
+  // The same marker guarded against Latin letters only: it matches wherever
+  // buildMarkerPattern's pattern does, and a little more. It is for quick checks
+  // that only pick which text the full reading looks at. The script classes above
+  // are slow to build and compile: the converter's check joins every marker, and
+  // with them it was 146,652 characters long and took most of a second in Chrome.
+  function buildLooseMarkerPattern(marker) {
+    const escaped = escapeRegex(marker).replace(/ /g, "[\\s\\u00a0\\u202f]");
+    const start = /^[A-Za-z]/.test(marker) ? "(?<![A-Za-z])" : "";
+    const end = /[A-Za-z.]$/.test(marker) ? "(?![A-Za-z])" : "";
+    return `${start}${escaped}${end}`;
+  }
+
   global.CurrencyNumberParser = Object.freeze({
     NUMBER_CAPTURE: capture,
     DIGIT: digit,
     parseLocaleNumber,
     normalizeDigits,
-    buildMarkerPattern
+    buildMarkerPattern,
+    buildLooseMarkerPattern
   });
 })(globalThis);

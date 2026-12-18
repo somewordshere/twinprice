@@ -169,6 +169,100 @@ A review of the three audits' fixes found twelve kinds of wrong or missed readin
 - Checks: `npm run verify` passes (project checks, 182 of 182 unit tests); `npm run test:browser` 115 of 115; `npm run test:browser:firefox` 6 of 6; `npm run lint:firefox` 0 errors, 0 notices, 0 warnings. The three audits' 18 offline sweeps (about 2,000 price strings) give the same output before and after these fixes. A first version of the quote-table change read a league-table row ("ARS 38 26 8 4 91 29 +62 86") as 38 pesos; the rule for a row of whole numbers fixed it. A local script of 52 cases for the twelve bugs went from 38 wrong and 13 missed readings to none. In five of them the right result is no reading, as on the same page without the abbreviation or language label: a page with lang="en" or lang="sr" and nothing else names no dollar, so its "$" prices stay unconverted, as before.
 - Trade-offs and what is left: "Statt 19 € 14,99" on a German page now reads 14.99 euros instead of 19 (the symbol goes to the amount written as a price). In capitals, "LPS" and "SFR" are read only on a page already in lempiras or francs. Airport codes still count as page signals.
 
+### Speed: the audit builds made every page slower (2026-12-18)
+
+- The audits' fixes made every page slower to load and to convert than in 2.8.4. Measured in headless Chromium
+  on saved pages, median of three runs of main-thread time: loading the content
+  scripts added 0.18 to 0.33 s to each page, and converting took 1,216 ms on Amazon US
+  (2.8.4: 195 ms), 1,019 ms on Digitec (99), 729 ms on zol.com.cn (106), 625 ms on
+  apple.com.cn (70) and 203 ms on Allegro (64). The cause: since 8e91c85 a
+  currency marker may not start or end inside a word in eleven scripts, written with
+  Unicode script classes that are slow to build and compile. The converter's quick
+  check joined all 565 markers into one 146,652-character pattern, built on every
+  page load and compiled on first use (about 0.8 s in Chrome), and the detector built
+  421 patterns at load, one per currency.
+  - The quick check (`QUICK_CURRENCY_MARKER_PATTERN`) is built with Latin-letter guards
+    only (`buildLooseMarkerPattern`, 11,712 characters). It finds every marker the full
+    guards find, so the detector still decides the same texts.
+  - The detector builds a currency's counting pattern the first time the page shows
+    one of its markers, builds the `hasCurrencyMarker` pattern once per currency, skips
+    a code that the text never writes exactly (it was filtered out afterwards anyway:
+    "all", "top" and "made" ran the ALL, TOP and MAD patterns), and runs no marker
+    pattern on text without a digit.
+  - Now page load costs what it did in 2.8.4, and converting takes 320, 359, 191,
+    144 and 88 ms on the same pages: still 1.4 to 3.6 times 2.8.4's time, most of it
+    Chrome compiling each currency's pattern the first time a page uses it. The
+    prices found are unchanged: the same badges on all five pages, and the same
+    readings as before the fix for every text node of 14 saved shop pages and 2,694 sample
+    prices.
+- `tests/marker-pattern-cost.test.js`: the quick check finds every marker the full
+  guards find (each between eleven kinds of neighbour), stays under 20,000 characters
+  and under a quarter of the full guards' 80,170, the detector builds fewer than 60
+  patterns while loading (the audit builds built 421), and `hasCurrencyMarker` builds each
+  currency's pattern once. All four fail before the fix.
+
+### Currency lists: currencies only (2026-12-18)
+
+- The currency lists offer currencies only. The rate provider's catalog now also
+  lists 24 crypto coins with three-letter codes (BTC, ETH, SOL, UNI…) and four metals
+  (XAU, XAG, XPD, XPT), marked `type: "crypto"` and `"metal"`; the popup and the
+  welcome page offered all 189. `CurrencyCatalogService` keeps entries of type
+  `"currency"` (161 on 2026-12-18) and entries with no type. A list saved before this
+  carries no `currenciesOnly` mark, so it is fetched again at once, and still used if
+  that fails, so a saved choice is not reset while offline. A saved crypto or metal
+  choice falls back to the default, as any currency the provider drops does.
+- `tests/catalog.test.js`: crypto coins and metals are left out and untyped entries
+  kept; a list saved with crypto is fetched again, and used if that fails.
+  `tests/e2e/setup-regressions.spec.js` checks provider names with currencies the
+  browser cannot name (CMD, CNH, SLE, XDR) instead of metals.
+
+### Currency detection cut to 60 currencies (2026-12-18)
+
+The owner asked to keep the 60 most used currencies instead of the audits' 120.
+
+- Prices are recognised on pages in 60 currencies, down from the audits' 120: the 54 of
+  2.8.4 and the six largest economies among the audits' additions, the Russian rouble,
+  the West and Central African CFA francs (XOF, XAF), the Algerian and Iraqi dinars
+  and the Dominican peso. The other 60 (AFN, ALL, BAM, BBD, BMD, BND, BOB, BSD, BTN,
+  BWP, BYN, BZD, CRC, ETB, FJD, GHS, GTQ, GYD, HNL, HTG, IRR, ISK, JMD, KGS, KHR, KYD,
+  LAK, LBP, LRD, MDL, MKD, MMK, MNT, MOP, MUR, MVR, MZN, NAD, NIO, NPR, PAB, PGK, PYG,
+  RSD, RWF, SBD, SRD, TND, TOP, TTD, TZS, UGX, UYU, UZS, VES, WST, XCD, XPF, ZMW, ZWG)
+  are gone from `CURRENCY_META` with their markers (361 markers and codes remain, from
+  565), country domains, page languages and news sites, and so are the rules only
+  they needed: tomans, three decimals after a comma (`COMMA_THREE_DECIMAL_CURRENCIES`),
+  "$" as the US dollar on riel and Lebanese pound pages (`US_DOLLAR_ECONOMIES`), the
+  guards for "K", "L", "L.", "F", "Q", "MT", "RF" and "SAT", the dot endings of "Gs",
+  "Bs", "Rf", "Lps", "Nu" and "रू", Iceland's ",-", `WORD_COUNTRY_DOMAINS` and the
+  Ethiopic letters in `spacedLetter`. The 60 kept entries are unchanged. They can
+  still be chosen in the popup and on the welcome page, whose lists are the
+  provider's 161, and a new install in their countries starts with the default
+  target currency, as in 2.8.4.
+- A page on the country domain of a currency Twinprice does not read takes no
+  currency from its language alone (`UNREAD_COUNTRY_DOMAINS`): a Belarusian shop
+  under `lang="ru"` is not read in Russian roubles, nor a Moldovan one under
+  `lang="ro"` in Romanian lei. Shops in Jamaica, Uruguay, Iceland, Serbia, Ghana,
+  Nepal, Mauritius, Brunei, Macau and the other checked countries convert nothing,
+  as in 2.8.4. Nicaragua's "C$" is still read as Canadian dollars, as in 2.8.4.
+- Cutting the list hardly changes speed. Converting takes 282, 407, 82, 185 and
+  141 ms on Amazon US, Digitec, Allegro, zol.com.cn and apple.com.cn (120 currencies
+  with the speed fix above: 292, 419, 89, 191 and 145 in the same run; 2.8.4: 197, 111, 67,
+  103 and 69). Readings are the same as with 120 for every text node of 14 saved shop
+  pages and the 2,694 sample prices, and each of the five pages gets the same badges.
+- `tests/detector.test.js`: the 29 country rows and the symbol, domain, language and
+  site cases of the dropped currencies are removed. The rules they showed are checked
+  with kept currencies instead: split kopecks and a model number on a rouble page, a
+  word-like code before a year ("RUB 2024 tour"), Shopify's active currency (KES),
+  "RUB 1,500" as a code price, रु in Devanagari digits (INR), and words after a "$"
+  price ("$15 COP costume", "$1,200 MXN per night"). New: Moldovan pages under
+  `ro-MD` and `ro`, and a Belarusian page under `ru`, convert nothing; a Russian page
+  on a .com is still in roubles.
+- `tests/e2e/bug-regressions.spec.js`: the Macedonian price block that ran into
+  "ден.48" and the Belarusian price split before the kopecks are now Russian shops.
+- Checks for the three changes above: `npm run release` passes (project checks, 188 of
+  188 unit tests, `lint:firefox` 0 errors, 0 notices, 0 warnings, both zips rebuilt);
+  `npm run test:browser` 115 of 115; `npm run test:browser:firefox` 6 of 6. None
+  skipped.
+
 ## 2.8.4 - 2026-12-17
 
 ### On-page buttons on sites that block clicks

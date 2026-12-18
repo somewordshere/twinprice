@@ -22,7 +22,7 @@ APA YANG BOLEH ANDA TUKAR
 
 MATA WANG
 - Lebih 160 mata wang sasaran, boleh dicari mengikut kod atau nama
-- 120 mata wang dikesan secara automatik daripada halaman
+- 60 mata wang dikesan secara automatik daripada halaman
 - Format yang betul, termasuk yen tanpa perpuluhan dan dinar dengan tiga perpuluhan
 
 DIBINA UNTUK KEDAI SEBENAR

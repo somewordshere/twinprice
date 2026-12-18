@@ -206,7 +206,7 @@ Browse all published versions and download packages on [GitHub Releases](https:/
 
 | Version | Highlights | Download |
 | --- | --- | --- |
-| 2.9.0 | Prices in 120 currencies are recognized on pages (54 before), with many more local spellings, size words such as "$1.5 million", ranges, prices without a currency sign and Taiwanese shops; far fewer non-prices and amounts that were far off; no popup text under 11 px | [Chrome](release/2.9.0/twinprice-2.9.0-chrome.zip) · [Firefox](release/2.9.0/twinprice-2.9.0-firefox.zip) |
+| 2.9.0 | Prices in 60 currencies are recognized on pages (54 before), with many more local spellings, size words such as "$1.5 million", ranges, prices without a currency sign and Taiwanese shops; far fewer non-prices and amounts that were far off; no popup text under 11 px | [Chrome](release/2.9.0/twinprice-2.9.0-chrome.zip) · [Firefox](release/2.9.0/twinprice-2.9.0-firefox.zip) |
 | 2.8.4 | The on-page buttons work on sites that block clicks (such as Guazi); tested on fifteen more Chinese shops | [Chrome](release/2.8.4/twinprice-2.8.4-chrome.zip) · [Firefox](release/2.8.4/twinprice-2.8.4-firefox.zip) |
 | 2.8.3 | Prices on Chinese shops (Taobao, Tmall, 1688, Pinduoduo, Dangdang, Suning, Huawei Vmall, NetEase Yanxuan and others) convert automatically; "9.9元" and "RMB 15,999" prices are recognized | [Chrome](release/2.8.3/twinprice-2.8.3-chrome.zip) · [Firefox](release/2.8.3/twinprice-2.8.3-firefox.zip) |
 | 2.8.2 | The extension ships fifteen interface languages (twinprice.com keeps twenty-two); store descriptions say exactly what a site report sends | [Chrome](release/2.8.2/twinprice-2.8.2-chrome.zip) · [Firefox](release/2.8.2/twinprice-2.8.2-firefox.zip) |

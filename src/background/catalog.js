@@ -38,6 +38,7 @@
         [CACHE_KEY]: {
           version: CACHE_VERSION,
           fetchedAt: new Date().toISOString(),
+          currenciesOnly: true,
           currencies
         }
       });
@@ -55,6 +56,10 @@
     for (const item of value) {
       const code = String(item?.iso_code || "").trim().toUpperCase();
       if (!/^[A-Z]{3}$/.test(code)) continue;
+      // The provider also lists crypto coins (BTC, ETH, SOL) and metals (XAU, XAG),
+      // marked type "crypto" and "metal". Twinprice converts between currencies only.
+      // An entry without a type is kept: older answers had none.
+      if (typeof item.type === "string" && item.type !== "currency") continue;
       currencies.set(code, {
         code,
         name: String(item.name || code).trim() || code,
@@ -86,8 +91,11 @@
     return cache?.version === CACHE_VERSION && Array.isArray(cache.currencies) && cache.currencies.length > 1;
   }
 
+  // A list saved before crypto and metals were left out is fetched again at once. It
+  // is still used meanwhile, and if that fails: thrown away, a setting outside the
+  // built-in list could be reset while offline.
   function isFresh(cache) {
-    if (!isUsableCache(cache)) return false;
+    if (!isUsableCache(cache) || cache.currenciesOnly !== true) return false;
     const fetchedAt = Date.parse(cache.fetchedAt || "");
     return Number.isFinite(fetchedAt) && Date.now() - fetchedAt < FRESH_FOR_MS;
   }

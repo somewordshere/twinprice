@@ -20,11 +20,14 @@
   const MAX_DISCOVERY_PRICE_ELEMENTS = 300;
   // Digits, or a kanji amount before 円 or 元 ("五千円", "一万円").
   const POSSIBLE_PRICE_TEXT_PATTERN = new RegExp(`${CurrencyNumberParser.DIGIT}|[十百千万萬億亿][円元]`, "u");
+  // Only a first sieve: the detector reads what passes with each marker's full
+  // guards. Built with those guards too, every page paid about a second in Chrome
+  // to build and first run it (see buildLooseMarkerPattern).
   const QUICK_CURRENCY_MARKER_PATTERN = new RegExp(
     [...new Set(Object.entries(CurrencyCatalog.CURRENCY_META).flatMap(([currency, meta]) =>
       [currency, ...(meta.codeSpellings || []), ...meta.symbols, ...(meta.aliases || []), ...(meta.sharedSymbols || [])]
     ))]
-      .map(CurrencyNumberParser.buildMarkerPattern)
+      .map(CurrencyNumberParser.buildLooseMarkerPattern)
       .sort((a, b) => b.length - a.length)
       .join("|") +
       "|(?<![A-Za-z])[A-Z]{3}(?![A-Za-z])" +

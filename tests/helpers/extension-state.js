@@ -106,6 +106,7 @@ function createSeededExtensionState({
       providerCurrencyCatalog: {
         version: 1,
         fetchedAt: now,
+        currenciesOnly: true,
         currencies: currencies.map((currency) => ({ ...currency }))
       },
       ratesCache: {

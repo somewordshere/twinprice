@@ -3,7 +3,7 @@ const { seedExtension, runPageCommand, DEFAULT_SHOP_URL } = require("./harness")
 
 test("setup uses provider names when the browser only knows currency codes", async ({ context, extensionWorker, extensionId }) => {
   await seedExtension(extensionWorker);
-  const names = { XAG: "Silver", XAU: "Gold", XCG: "Caribbean Guilder", XPD: "Palladium", XPT: "Platinum", ZWG: "Zimbabwe Gold" };
+  const names = { CMD: "COMESA Dollar", CNH: "Chinese Renminbi Yuan Offshore", SLE: "New Leone", XCG: "Caribbean Guilder", XDR: "Special Drawing Rights", ZWG: "Zimbabwe Gold" };
   await extensionWorker.evaluate(async names => {
     const { providerCurrencyCatalog: catalog } = await chrome.storage.local.get("providerCurrencyCatalog");
     for (const [code, name] of Object.entries(names)) catalog.currencies.push({ code, name });

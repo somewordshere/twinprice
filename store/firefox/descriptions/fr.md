@@ -13,7 +13,7 @@ Fonctionne dans Firefox sous Windows, macOS et Linux, ainsi que dans **Firefox p
 **Devises**
 
 - Plus de 160 devises de destination, avec recherche par code ou par nom
-- 120 devises détectées automatiquement sur la page
+- 60 devises détectées automatiquement sur la page
 - Formats corrects, comme le yen sans décimales et le dinar avec trois
 
 **Pensé pour de vraies boutiques**
