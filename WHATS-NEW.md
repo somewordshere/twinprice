@@ -6,7 +6,8 @@ called Currency Converter Pro.
 
 ## 2.9.1 · December 21, 2026
 
-- Twinprice does about half as much work on converted pages that keep changing, such as shops with sliding banners or endless scrolling, and converts pages with many prices a little faster.
+- Twinprice is faster and lighter on your browser. On pages that keep changing, such as shops with sliding banners or endless scrolling, it now uses about 45% less processing time: 1.1 seconds instead of 2.0 over 8 seconds of activity in our tests. A page with 6,000 prices converts 11% faster and a saved Amazon page 13% faster. Other shop pages we tested convert about as fast as before. Every price converts exactly as it did in 2.9.0.
+- Under the hood, Twinprice now remembers a page's currency for a few seconds while the page changes, instead of reading the whole page again after every change. It also remembers text it has already read, prepares number formats and price tooltips once instead of for every price, and no longer reads the same text twice while scanning, so on very long pages more prices are reached in each pass.
 - Money named together with its country now converts in that country's currency: "100 دينار كويتي" is Kuwaiti dinars on an Algerian page, "100 pesos argentinos" is Argentine pesos on a Chilean page, "100 dollars américains" is US dollars on a Quebec page, and "100元人民幣" is Chinese yuan on a Taiwanese page.
 - "RD $ 125" with a space now converts as Dominican pesos. Before, it was read in the page's own dollar or peso, up to about 60 times its value.
 - On West and Central African pages, "CFA 2" (a football division), "Level 2 CFA" (a finance exam) and exchange rates such as "1 CFA = 0,0015 €" are no longer converted as francs.

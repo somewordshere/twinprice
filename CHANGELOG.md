@@ -23,7 +23,7 @@ whose `package.json` declares the release version.
 
 ### Less work on pages that keep changing (speed audit 2026-12-21)
 
-A converted page that keeps changing (a carousel, infinite scroll) cost about half as much main-thread time, and converting a page with many prices got 10-13% faster. What gets converted did not change.
+A converted page that keeps changing (a carousel, infinite scroll) cost about 45% less main-thread time, and converting a page with many prices got 11-13% faster. What gets converted did not change.
 
 - `src/content/detector.js`: a confident page-currency reading is kept for 10 seconds while the page changes (`recheckPageCurrencyDetection`). Before, every change read the whole page again: its innerText, up to 500 KB of inline scripts and every JSON-LD block. An unsure reading is still redone on every change, so prices that settle the page's currency still convert (the "rechecks prices added later" test).
 - `src/content/detector.js`: readings are cached per text until the page currency is read again. Patterns that were built on every match (`isAbbreviationAmount`, `isModelNumber`, `findBareMatches`) are built once, and the exchange-rate-page check runs once per title and path.
