@@ -812,7 +812,8 @@
           !isYearAfterLetters(match, pageDetection) &&
           !isRoubleAbbreviation(text, match) &&
           !isCfaNonPrice(text, match));
-      for (const match of found.map((match) => withKopecks(text, match))) {
+      const read = found.map((match) => withCountryWord(text, withKopecks(text, match))).filter(Boolean);
+      for (const match of read) {
         const named = dollar ? dollarCodeBeside(text, match) : null;
         if (named) matches.push(named);
         else if (shapedCurrency) {
@@ -941,16 +942,87 @@
   }
 
   // "99 руб. 90 коп.", "1 299 р. 99 к.": the kopecks after a whole number of roubles
-  // belong to the price.
+  // belong to the price. The short "к." takes two digits and no flat after it:
+  // "25 000 руб. 2 к. кв." is a two-room flat (комнатная квартира).
   const ROUBLE_MARKER_END = /(?:р\.?|руб\.?|рубл\p{L}*|₽)$/iu;
-  const KOPECKS_AFTER = /^\.?[\s\u00a0\u202f]*([0-9]{1,2})[\s\u00a0\u202f]*(?:коп(?:еек|ейки|ейка)?\.?|к\.)(?!\p{L})/u;
+  const KOPECKS_AFTER = new RegExp(
+    "^\\.?[\\s\\u00a0\\u202f]*(?:([0-9]{1,2})[\\s\\u00a0\\u202f]*коп(?:еек|ейки|ейка)?\\.?(?!\\p{L})" +
+      "|([0-9]{2})[\\s\\u00a0\\u202f]*к\\.(?![\\s\\u00a0\\u202f]*(?:кв|комн)))",
+    "iu"
+  );
   function withKopecks(text, match) {
     if (match.currency !== "RUB" || !Number.isInteger(match.amount) || !ROUBLE_MARKER_END.test(match.raw.trim())) {
       return match;
     }
     const kopecks = KOPECKS_AFTER.exec(text.slice(match.index + match.raw.length));
     if (!kopecks) return match;
-    return { ...match, raw: match.raw + kopecks[0], amount: roundScaled(match.amount + Number(kopecks[1]) / 100) };
+    return { ...match, raw: match.raw + kopecks[0], amount: roundScaled(match.amount + Number(kopecks[1] ?? kopecks[2]) / 100) };
+  }
+
+  // A word several countries' money shares names one of them when the country
+  // follows it: "100 دينار كويتي" is in Kuwaiti dinars on an Iraqi page, "100 pesos
+  // argentinos" in Argentine pesos on a Chilean one, "100元人民幣" in yuan on a
+  // Taiwanese one. A country whose money the catalog lacks leaves no amount: a wrong
+  // currency is worse than none.
+  const COUNTRY_WORDS = [
+    {
+      word: /(?<!\p{L})دينار$/u,
+      after: [["كويتي", "KWD"], ["أردني", "JOD"], ["اردني", "JOD"], ["بحريني", "BHD"], ["عراقي", "IQD"],
+        ["جزائري", "DZD"], ["تونسي", null], ["ليبي", null], ["صربي", null], ["مقدوني", null]]
+    },
+    {
+      word: /(?<!\p{L})(?:ريال|﷼)$/u,
+      after: [["سعودي", "SAR"], ["قطري", "QAR"], ["عماني", "OMR"], ["عُماني", "OMR"], ["يمني", null],
+        ["إيراني", null], ["ايراني", null], ["برازيلي", "BRL"]]
+    },
+    {
+      word: /(?<!\p{L})درهم$/u,
+      after: [["إماراتي", "AED"], ["اماراتي", "AED"], ["مغربي", "MAD"]]
+    },
+    {
+      word: /(?<!\p{L})dirhams$/iu,
+      after: [["marocains", "MAD"], ["émiratis", "AED"], ["des Émirats", "AED"]]
+    },
+    {
+      word: /(?<!\p{L})pesos$/iu,
+      after: [["mexicanos", "MXN"], ["argentinos", "ARS"], ["chilenos", "CLP"], ["colombianos", "COP"],
+        ["dominicanos", "DOP"], ["filipinos", "PHP"], ["uruguayos", null], ["cubanos", null]]
+    },
+    {
+      word: /(?<!\p{L})dollars?$/iu,
+      after: [["américains", "USD"], ["américain", "USD"], ["US", "USD"], ["canadiens", "CAD"], ["canadien", "CAD"],
+        ["australiens", "AUD"], ["australien", "AUD"], ["néo-zélandais", "NZD"], ["de Hong Kong", "HKD"],
+        ["hongkongais", "HKD"], ["de Singapour", "SGD"], ["singapouriens", "SGD"], ["taïwanais", "TWD"],
+        ["jamaïcains", null], ["zimbabwéens", null], ["namibiens", null], ["libériens", null],
+        ["bahaméens", null], ["barbadiens", null], ["fidjiens", null], ["brunéiens", null],
+        ["des Caraïbes orientales", null]]
+    },
+    {
+      // Written straight after 元, with no space.
+      word: /元$/u,
+      after: [["人民幣", "CNY"], ["人民币", "CNY"], ["港幣", "HKD"], ["港币", "HKD"], ["新台幣", "TWD"],
+        ["新臺幣", "TWD"], ["台幣", "TWD"], ["臺幣", "TWD"], ["台币", "TWD"], ["美金", "USD"]],
+      attached: true
+    }
+  ];
+  const COUNTRY_WORD_PATTERNS = COUNTRY_WORDS.map(({ word, after, attached }) => ({
+    word,
+    pattern: new RegExp(
+      `^${attached ? "" : "[\\s\\u00a0\\u202f]+"}(${after.map(([name]) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})` +
+        (attached ? "" : "(?![\\p{L}\\p{M}])"),
+      "iu"
+    ),
+    currencyOf: new Map(after.map(([name, currency]) => [name.toLocaleLowerCase(), currency]))
+  }));
+  function withCountryWord(text, match) {
+    const written = match.raw.trimEnd();
+    const entry = COUNTRY_WORD_PATTERNS.find(({ word }) => word.test(written));
+    if (!entry) return match;
+    const found = entry.pattern.exec(text.slice(match.index + written.length));
+    if (!found) return match;
+    const currency = entry.currencyOf.get(found[1].toLocaleLowerCase());
+    if (!currency) return null;
+    return { ...match, currency, raw: written + found[0] };
   }
 
   // A bare "CFA" is also a French football division ("CFA 2"), the finance exam
@@ -1564,8 +1636,9 @@
     // to the page's dollar or to sterling.
     const letterBefore = /^[$＄£]$/.test(marker) ? `(?<!${NON_CJK_LETTER})` : "";
     // The start of a foreign spelling counts only as a word of its own: "C $5" is
-    // Canadian, "Basic $5", "Plus $9.99" and "Africa $25" are the page's dollar.
-    const pattern = `${letterBefore}${prefixes.length ? `(?<!(?<!${NON_CJK_LETTER})(?:${[...new Set(prefixes)].join("|")}))` : ""}${buildMarkerPattern(marker)}${MARKER_WORD_GUARDS[marker] || ""}`;
+    // Canadian, "Basic $5", "Plus $9.99" and "Africa $25" are the page's dollar, and
+    // so is "3rd $5 off", an ordinal and not the Dominican "RD $".
+    const pattern = `${letterBefore}${prefixes.length ? `(?<!(?<!${NON_CJK_LETTER}|[0-9])(?:${[...new Set(prefixes)].join("|")}))` : ""}${buildMarkerPattern(marker)}${MARKER_WORD_GUARDS[marker] || ""}`;
     PRICE_MARKER_PATTERNS.set(key, pattern);
     return pattern;
   }

@@ -45,7 +45,8 @@
     COP: { symbols: ["COL$", "COP$"], sharedSymbols: ["$", "pesos", "MM$"], locale: "es-CO" },
     CZK: { symbols: ["Kč"], aliases: ["korun"], locale: "cs-CZ" },
     DKK: { symbols: ["kr"], locale: "da-DK" },
-    DOP: { symbols: ["RD$"], sharedSymbols: ["$", "pesos"], locale: "es-DO" },
+    // Dominican shops also write "RD $1,250", with a space.
+    DOP: { symbols: ["RD$"], aliases: ["RD $"], sharedSymbols: ["$", "pesos"], locale: "es-DO" },
     // Algerian dinars: "1 299 DA", in capitals only.
     DZD: { symbols: ["DA", "د.ج"], aliases: ["دج"], sharedSymbols: ["دينار"], locale: "ar-DZ" },
     // Egyptians write "LE 1,299" or "1,299 L.E." (livre égyptienne) and the word

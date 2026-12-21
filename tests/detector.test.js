@@ -1266,6 +1266,9 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
     "№ 5 р.": "",
     "1/2 р.": "",
     "д. 5, кв. 12 р.": "",
+    "стр. 5 р.": "",
+    "Река р. 5": "",
+    "р. 48 (M)": "",
     // Prices beside those words still convert.
     "Размер 48. Цена 2 999 р.": "2 999 р.=RUB:2999",
     "обошлось в 500 р.": "500 р.=RUB:500",
@@ -1277,7 +1280,12 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
     "1 299 р. 99 к.": "1 299 р. 99 к.=RUB:1299.99",
     "1 299 ₽ 50 коп.": "1 299 ₽ 50 коп.=RUB:1299.5",
     "5 рублей 5 копеек": "5 рублей 5 копеек=RUB:5.05",
-    "1 299,99 ₽ 50 коп.": "1 299,99 ₽=RUB:1299.99"
+    "1 299,99 ₽ 50 коп.": "1 299,99 ₽=RUB:1299.99",
+    // "2 к. кв." is a two-room flat, not two kopecks.
+    "Аренда 25 000 руб. 2 к. кв.": "25 000 руб=RUB:25000",
+    "25 000 ₽ 3 к. квартира": "25 000 ₽=RUB:25000",
+    "25 000 руб. 12 к. кв.": "25 000 руб=RUB:25000",
+    "1 299 р. 99 к. за шт.": "1 299 р. 99 к.=RUB:1299.99"
   })) {
     assert.equal(readAll(russian, text), expected, `Russia: ${text}`);
   }
@@ -1285,6 +1293,7 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
   const cameroon = detectorForDocument({ lang: "en-CM", hostname: "www.example.cm", bodyText: "Phone 89,900 FCFA" });
   for (const [pageDetector, text, expected] of [
     [senegal, "Le club évolue en CFA 2", ""],
+    [senegal, "CFA 2 et CFA 3", ""],
     [senegal, "1 CFA = 0,0015 €", "0,0015 €=EUR:0.0015"],
     [senegal, "1 FCFA = 0,0015 €", "0,0015 €=EUR:0.0015"],
     [senegal, "CFA 500", "CFA 500=XOF:500"],
@@ -1293,6 +1302,72 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
     [cameroon, "CFA 25,000", "CFA 25,000=XAF:25000"]
   ]) {
     assert.equal(readAll(pageDetector, text), expected, `CFA: ${text}`);
+  }
+
+  // "RD $" with a space is the Dominican peso on any page, but "3rd $5" is an
+  // ordinal before the page's dollar.
+  const american = detectorForDocument({ lang: "en-US", hostname: "www.example.com", bodyText: "Shoes $49.99 Shirt $19.99" });
+  const mexican = detectorForDocument({ lang: "es-MX", hostname: "www.example.com.mx", bodyText: "Playera $299 Gorra $199" });
+  const dominican = detectorForDocument({ lang: "es-DO", hostname: "www.example.com.do", bodyText: "Arroz RD$ 125.00 Aceite RD$ 389.00" });
+  for (const [pageDetector, text, expected] of [
+    [american, "RD $ 125", "RD $ 125=DOP:125"],
+    [american, "Cost: RD $500 (about $8.50)", "RD $500=DOP:500 | $8.50=USD:8.5"],
+    [american, "the 3rd $5 bill", "$5=USD:5"],
+    [american, "3RD $5 off", "$5=USD:5"],
+    [mexican, "RD $1,250.00", "RD $1,250.00=DOP:1250"],
+    [dominican, "Precio RD $1,250.00", "RD $1,250.00=DOP:1250"]
+  ]) {
+    assert.equal(readAll(pageDetector, text), expected, `RD $: ${text}`);
+  }
+
+  // A word several countries share names the country that follows it, and a
+  // country whose money the catalog lacks leaves no amount.
+  const shared = (lang, hostname, bodyText) => detectorForDocument({ lang, hostname, bodyText });
+  const algeria = shared("ar-DZ", "www.example.dz", "هاتف 45000 دج سماعات 2500 دج");
+  const iraq = shared("ar-IQ", "www.example.iq", "هاتف 250,000 د.ع سماعات 25,000 د.ع");
+  const kuwait = shared("ar-KW", "www.example.com.kw", "هاتف 250 د.ك سماعات 25 د.ك");
+  const saudi = shared("ar-SA", "www.example.sa", "هاتف 2,999 ر.س سماعات 299 ريال");
+  const emirates = shared("ar-AE", "www.example.ae", "هاتف 2,999 د.إ سماعات 299 درهم");
+  const morocco = shared("fr-MA", "www.example.ma", "Téléphone 4 500 DH Écouteurs 250 dirhams");
+  const argentina = shared("es-AR", "www.example.com.ar", "Remera $ 15.000 Gorra $ 9.000");
+  const chile = shared("es-CL", "www.example.cl", "Polera $ 15.000 Gorro $ 9.000");
+  const quebec = shared("fr-CA", "www.example.ca", "Chandail 29,99 $ Casquette 19,99 $");
+  const taiwan = shared("zh-TW", "www.example.com.tw", "商品 $1,290 $990");
+  const china = shared("zh-CN", "www.example.cn", "商品 ¥99 ¥199");
+  for (const [pageDetector, text, expected] of [
+    [algeria, "100 دينار كويتي", "100 دينار كويتي=KWD:100"],
+    [algeria, "100 دينار أردني", "100 دينار أردني=JOD:100"],
+    [algeria, "100 دينار تونسي", ""],
+    [algeria, "500 دينار جزائري", "500 دينار جزائري=DZD:500"],
+    [algeria, "100 دينار", "100 دينار=DZD:100"],
+    [iraq, "100 دينار كويتي", "100 دينار كويتي=KWD:100"],
+    [iraq, "100 دينار بحريني", "100 دينار بحريني=BHD:100"],
+    [argentina, "100 pesos colombianos", "100 pesos colombianos=COP:100"],
+    [argentina, "100 pesos filipinos", "100 pesos filipinos=PHP:100"],
+    [quebec, "100 dollars US", "100 dollars US=USD:100"],
+    [china, "100元港币", "100元港币=HKD:100"],
+    [china, "100元美金", "100元美金=USD:100"],
+    [kuwait, "250,000 دينار عراقي", "250,000 دينار عراقي=IQD:250000"],
+    [saudi, "100 ريال قطري", "100 ريال قطري=QAR:100"],
+    [saudi, "100 ريال عماني", "100 ريال عماني=OMR:100"],
+    [saudi, "100 ريال يمني", ""],
+    [emirates, "100 درهم مغربي", "100 درهم مغربي=MAD:100"],
+    [morocco, "100 dirhams émiratis", "100 dirhams émiratis=AED:100"],
+    [argentina, "100 pesos chilenos", "100 pesos chilenos=CLP:100"],
+    [argentina, "100 pesos uruguayos", ""],
+    [chile, "100 pesos argentinos", "100 pesos argentinos=ARS:100"],
+    [mexican, "125 pesos dominicanos", "125 pesos dominicanos=DOP:125"],
+    [dominican, "1,250 pesos mexicanos", "1,250 pesos mexicanos=MXN:1250"],
+    [dominican, "125 pesos", "125 pesos=DOP:125"],
+    [quebec, "100 dollars américains", "100 dollars américains=USD:100"],
+    [quebec, "100 dollars australiens", "100 dollars australiens=AUD:100"],
+    [quebec, "100 dollars", "100 dollars=CAD:100"],
+    [taiwan, "100元人民幣", "100元人民幣=CNY:100"],
+    [taiwan, "100元港幣", "100元港幣=HKD:100"],
+    [taiwan, "100元", "100元=TWD:100"],
+    [china, "100元台币", "100元台币=TWD:100"]
+  ]) {
+    assert.equal(readAll(pageDetector, text), expected, `country word: ${text}`);
   }
 }
 

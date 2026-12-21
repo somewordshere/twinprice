@@ -643,6 +643,36 @@ for (const shop of [
     badges: { "#rial": "≈ 21,95 €" },
     none: ["#rial .int", "#rial .dec"],
     count: { "#rial .ccp-badge": 1 }
+  },
+  // Review 2026-12-21: kopecks after whole roubles belong to the price, but a
+  // room count after a rent does not.
+  {
+    name: "A Russian listing's kopecks and a flat's room count",
+    currency: "RUB",
+    url: "https://www.example.ru/",
+    html: `<html lang="ru-RU"><body>
+      <p>Бесплатная доставка</p>
+      <p class="price">999 ₽</p>
+      <p id="kopecks">Чехол 99 руб. 90 коп.</p>
+      <p id="flat">Аренда 25 000 руб. 2 к. кв.</p>
+    </body></html>`,
+    badges: { "#kopecks": "≈ 9,99 €", "#flat": "≈ 2.500,00 €" },
+    count: { "#kopecks .ccp-badge": 1, "#flat .ccp-badge": 1 }
+  },
+  // A word several countries' money shares names the country written after it:
+  // "dollars américains" on a Quebec page are US dollars.
+  {
+    name: "A Quebec page's US dollars written out",
+    currency: "CAD",
+    rate: 0.7,
+    url: "https://www.example.ca/",
+    html: `<html lang="fr-CA"><body>
+      <p>Livraison gratuite</p>
+      <p class="price">29,99 $</p>
+      <p id="us">Abonnement 100 dollars américains</p>
+      <p id="own">Frais 100 dollars</p>
+    </body></html>`,
+    badges: { "#us": "≈ 90,00 €", "#own": "≈ 70,00 €" }
   }
 ]) {
   test(`${shop.name} convert`, async ({ context, extensionWorker }) => {
