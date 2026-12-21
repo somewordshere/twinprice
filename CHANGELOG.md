@@ -19,6 +19,19 @@ GitHub's automatically generated source archives contain the tagged commit's sou
 The tag annotations record this distinction. Other release tags identify source
 whose `package.json` declares the release version.
 
+## Unreleased
+
+### Rouble and CFA franc misreadings (review 2026-12-21)
+
+A review of the currencies added in 2.9.0 ran about 150 price strings through the detector on Russian, Ukrainian, Belarusian, Kazakh, Algerian, Iraqi, Dominican and CFA-franc pages. The Algerian and Iraqi dinars and the Dominican peso read correctly. These were wrong:
+
+- `src/content/detector.js`: "р." counts as the rouble only after an amount (`SUFFIX_ONLY_MARKERS`). Before one it is a clothing size: "Платье, р. 46" and "Куртка р. 52-54" converted as 46, 52 and 54 roubles.
+- `src/content/detector.js`: after an amount, "р." is not the rouble after a size word with a size-like number ("Размеры: 44 р., 46 р."), between "в" and a comparative ("в 2 р. дешевле", twice as cheap), or after a label or a fraction ("Артикул 4607 р.", "ГОСТ 2 р.", "№ 5 р.", "кв. 12 р.", "1/2 р.") (`isRoubleAbbreviation`). "на 500 р. больше" and "обошлось в 500 р." are still prices.
+- `src/content/detector.js`: kopecks after whole roubles join the price (`withKopecks`): "99 руб. 90 коп." converted as 99 roubles, now as 99.90.
+- `src/content/detector.js`: a bare "CFA" with an amount under 100 is not a price, and no CFA amount followed by "=" is (`isCfaNonPrice`). On Senegalese and Cameroonian pages "CFA 2" (a French football division), "Level 2 CFA" (the finance exam) and "1 CFA = 0,0015 €" converted as francs. "FCFA" and "F CFA" keep small amounts.
+- Still read wrongly: a size with no size word before it ("Обувь 38 р."), and a Russian-language page with no country domain is read as roubles, so a Belarusian shop on a .com still shows Belarusian roubles as Russian ones.
+- `tests/detector.test.js`: each case above, beside the prices that must still convert.
+
 ## 2.9.0 - 2026-12-18
 
 ### Currency detection audit (2026-12-17): wrong conversions and Taiwan

@@ -1250,6 +1250,50 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
       assert.equal(readAll(pageDetector, text), expected, `${name}: ${text}`);
     }
   }
+
+  // Review 2026-12-21: "р." also abbreviates sizes, "times" and labels on rouble
+  // pages, and a bare "CFA" names a football division, an exam and a rate's unit.
+  const russian = detectorForDocument({ lang: "ru-RU", hostname: "www.wildberries.ru", bodyText: "Платье 2 499 ₽ Куртка 5 999 ₽" });
+  for (const [text, expected] of Object.entries({
+    "Платье, р. 46": "",
+    "Куртка р. 52-54": "",
+    "р.48": "",
+    "Размеры: 44 р., 46 р., 48 р.": "",
+    "в 2 р. дешевле": "",
+    "в 1,5 р. больше": "",
+    "Артикул 4607 р.": "",
+    "ГОСТ 2 р.": "",
+    "№ 5 р.": "",
+    "1/2 р.": "",
+    "д. 5, кв. 12 р.": "",
+    // Prices beside those words still convert.
+    "Размер 48. Цена 2 999 р.": "2 999 р.=RUB:2999",
+    "обошлось в 500 р.": "500 р.=RUB:500",
+    "на 500 р. больше": "500 р.=RUB:500",
+    "Цена 1 290 р. за шт.": "1 290 р.=RUB:1290",
+    "от 999 р.": "999 р.=RUB:999",
+    // Kopecks after whole roubles belong to the price.
+    "99 руб. 90 коп.": "99 руб. 90 коп.=RUB:99.9",
+    "1 299 р. 99 к.": "1 299 р. 99 к.=RUB:1299.99",
+    "1 299 ₽ 50 коп.": "1 299 ₽ 50 коп.=RUB:1299.5",
+    "5 рублей 5 копеек": "5 рублей 5 копеек=RUB:5.05",
+    "1 299,99 ₽ 50 коп.": "1 299,99 ₽=RUB:1299.99"
+  })) {
+    assert.equal(readAll(russian, text), expected, `Russia: ${text}`);
+  }
+  const senegal = detectorForDocument({ lang: "fr-SN", hostname: "www.example.sn", bodyText: "Téléphone 89 900 FCFA" });
+  const cameroon = detectorForDocument({ lang: "en-CM", hostname: "www.example.cm", bodyText: "Phone 89,900 FCFA" });
+  for (const [pageDetector, text, expected] of [
+    [senegal, "Le club évolue en CFA 2", ""],
+    [senegal, "1 CFA = 0,0015 €", "0,0015 €=EUR:0.0015"],
+    [senegal, "1 FCFA = 0,0015 €", "0,0015 €=EUR:0.0015"],
+    [senegal, "CFA 500", "CFA 500=XOF:500"],
+    [senegal, "50 F CFA", "50 F CFA=XOF:50"],
+    [cameroon, "Level 2 CFA", ""],
+    [cameroon, "CFA 25,000", "CFA 25,000=XAF:25000"]
+  ]) {
+    assert.equal(readAll(pageDetector, text), expected, `CFA: ${text}`);
+  }
 }
 
 // Where a currency's spelling is also a word, it stays a word on a page that is

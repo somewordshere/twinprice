@@ -363,8 +363,9 @@
     MARKER_SCALES_BY_CURRENCY.get(entry.currency).push(entry);
   }
   // Quebec writes those after the amount; before it, "G$" is the Guyanese dollar
-  // and "M$" Microsoft.
-  const SUFFIX_ONLY_MARKERS = Object.freeze({ CAD: ["M$", "G$", "k$"] });
+  // and "M$" Microsoft. Russian shops write "р." only after the amount: before it,
+  // "р. 46" is a clothing size (размер) and "р. Волга" a river.
+  const SUFFIX_ONLY_MARKERS = Object.freeze({ CAD: ["M$", "G$", "k$"], RUB: ["р."] });
   // "$ 2.0 beta", "€ 3.1 release": a version, not a price.
   const THREE_DECIMAL_AMOUNT = /^([+\-−]?[0-9]{1,3})([.,])([0-9]{3})$/;
   // A unit after a price: per litre, gallon, kilowatt hour or cubic metre.
@@ -808,8 +809,10 @@
           !isModelName(text, match, group.markers) &&
           !(/^[\s\u00a0\u202f]*[A-Z]{3}[\s\u00a0\u202f]*[0-9]/.test(match.raw) && isQuoteOrRate(text, match)) &&
           !isDurationOrModel(text, match, pageDetection) &&
-          !isYearAfterLetters(match, pageDetection));
-      for (const match of found) {
+          !isYearAfterLetters(match, pageDetection) &&
+          !isRoubleAbbreviation(text, match) &&
+          !isCfaNonPrice(text, match));
+      for (const match of found.map((match) => withKopecks(text, match))) {
         const named = dollar ? dollarCodeBeside(text, match) : null;
         if (named) matches.push(named);
         else if (shapedCurrency) {
@@ -915,6 +918,49 @@
     return !GROUPED_AMOUNT_PATTERN.test(raw) &&
       !new RegExp(`[0-9][.,][0-9]{${decimals}}(?![0-9])`).test(raw) &&
       Number.isFinite(amount);
+  }
+
+  // Russian abbreviates more than the rouble with "р.": a size ("Размеры: 44 р.,
+  // 46 р."), "times" ("в 2 р. дешевле", twice as cheap), and after a label or a
+  // fraction an article number ("Артикул 4607 р.", "№ 5 р.", "1/2 р.").
+  const ROUBLE_LETTER_AFTER = /(?<!\p{L})р\.?$/iu;
+  const SIZE_WORD_BEFORE = /(?<!\p{L})(?:размер\p{L}*|р-р|рост)(?!\p{L})/iu;
+  const TIMES_BEFORE = /(?<!\p{L})в[\s\u00a0\u202f]*$/iu;
+  const COMPARATIVE_AFTER =
+    /^\.?[\s\u00a0\u202f]*(?:больше|меньше|дешевле|дороже|выше|ниже|чаще|реже|быстрее|медленнее|лучше|хуже|сильнее|слабее|легче|тяжелее|дольше|короче|длиннее|мощнее|экономнее|эффективнее|выгоднее)(?!\p{L})/iu;
+  const NUMBER_LABEL_BEFORE =
+    /(?:№|(?<!\p{L})(?:арт(?:икул)?|гост|код|кв|д|стр|ст|п|гл|рис|табл)\.?|\p{N}\/)[\s\u00a0\u202f]*$/iu;
+  function isRoubleAbbreviation(text, { raw, index, currency, amount }) {
+    if (currency !== "RUB" || !ROUBLE_LETTER_AFTER.test(raw.trim())) return false;
+    const start = index + raw.length - raw.trimStart().length;
+    const before = text.slice(Math.max(0, start - 40), start);
+    const after = text.slice(index + raw.length);
+    if (SIZE_WORD_BEFORE.test(before) && Number.isInteger(amount) && amount <= 70) return true;
+    if (TIMES_BEFORE.test(before) && COMPARATIVE_AFTER.test(after)) return true;
+    return NUMBER_LABEL_BEFORE.test(before);
+  }
+
+  // "99 руб. 90 коп.", "1 299 р. 99 к.": the kopecks after a whole number of roubles
+  // belong to the price.
+  const ROUBLE_MARKER_END = /(?:р\.?|руб\.?|рубл\p{L}*|₽)$/iu;
+  const KOPECKS_AFTER = /^\.?[\s\u00a0\u202f]*([0-9]{1,2})[\s\u00a0\u202f]*(?:коп(?:еек|ейки|ейка)?\.?|к\.)(?!\p{L})/u;
+  function withKopecks(text, match) {
+    if (match.currency !== "RUB" || !Number.isInteger(match.amount) || !ROUBLE_MARKER_END.test(match.raw.trim())) {
+      return match;
+    }
+    const kopecks = KOPECKS_AFTER.exec(text.slice(match.index + match.raw.length));
+    if (!kopecks) return match;
+    return { ...match, raw: match.raw + kopecks[0], amount: roundScaled(match.amount + Number(kopecks[1]) / 100) };
+  }
+
+  // A bare "CFA" is also a French football division ("CFA 2"), the finance exam
+  // ("Level 2 CFA") and a rate's unit ("1 CFA = 0,0015 €"). No price in CFA francs
+  // is below 100, and none is followed by "=".
+  const BARE_CFA = /(?<!F[\s\u00a0\u202f]?)CFA/;
+  function isCfaNonPrice(text, { raw, index, currency, amount }) {
+    if (currency !== "XOF" && currency !== "XAF") return false;
+    if (/^[\s\u00a0\u202f]*=/.test(text.slice(index + raw.length))) return true;
+    return BARE_CFA.test(raw) && amount < 100;
   }
 
   // See MODEL_PRONE_MARKERS. A whole number written straight onto the symbol
