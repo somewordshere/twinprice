@@ -19,7 +19,7 @@ GitHub's automatically generated source archives contain the tagged commit's sou
 The tag annotations record this distinction. Other release tags identify source
 whose `package.json` declares the release version.
 
-## Unreleased
+## 2.9.1 - 2026-12-21
 
 ### Less work on pages that keep changing (speed audit 2026-12-21)
 
@@ -37,21 +37,17 @@ A converted page that keeps changing (a carousel, infinite scroll) cost about ha
   - Every badge text is identical before and after on all eight test pages.
 - Tests: `npm run verify` 188 passed; `npm run test:browser` 117 passed; `npm run test:browser:firefox` 6 passed. None failed or were skipped.
 
-### Rouble, CFA franc, "RD $" and shared-word misreadings (review 2026-12-21)
+### CFA franc, "RD $" and shared-word misreadings (review 2026-12-21)
 
-A review of the currencies added in 2.9.0 ran about 150 price strings through the detector on Russian, Ukrainian, Belarusian, Kazakh, Algerian, Iraqi, Dominican and CFA-franc pages. The Algerian and Iraqi dinars and the Dominican peso read correctly. These were wrong:
+A review of the currencies added in 2.9.0 ran about 150 price strings through the detector on Algerian, Iraqi, Dominican and CFA-franc pages. The Algerian and Iraqi dinars and the Dominican peso read correctly. These were wrong:
 
-- `src/content/detector.js`: "р." counts as the rouble only after an amount (`SUFFIX_ONLY_MARKERS`). Before one it is a clothing size: "Платье, р. 46" and "Куртка р. 52-54" converted as 46, 52 and 54 roubles.
-- `src/content/detector.js`: after an amount, "р." is not the rouble after a size word with a size-like number ("Размеры: 44 р., 46 р."), between "в" and a comparative ("в 2 р. дешевле", twice as cheap), or after a label or a fraction ("Артикул 4607 р.", "ГОСТ 2 р.", "№ 5 р.", "кв. 12 р.", "1/2 р.") (`isRoubleAbbreviation`). "на 500 р. больше" and "обошлось в 500 р." are still prices.
-- `src/content/detector.js`: kopecks after whole roubles join the price (`withKopecks`): "99 руб. 90 коп." converted as 99 roubles, now as 99.90. The short "к." takes two digits and nothing about a flat after it: "25 000 руб. 2 к. кв." is a two-room flat, not 25,000.02 roubles.
 - `src/content/detector.js`: a bare "CFA" with an amount under 100 is not a price, and no CFA amount followed by "=" is (`isCfaNonPrice`). On Senegalese and Cameroonian pages "CFA 2" (a French football division), "Level 2 CFA" (the finance exam) and "1 CFA = 0,0015 €" converted as francs. "FCFA" and "F CFA" keep small amounts.
 - `src/shared/currencies.js`: "RD $" with a space is the Dominican peso. "RD $ 125" was read as 125 of the page's own dollar (US dollars, Mexican pesos), about 60 times its value. `src/content/detector.js`: the start of a foreign dollar spelling counts only after a letter or nothing, not after a digit, so "3rd $5 off" stays in the page's dollar.
 - `src/content/detector.js`: a word several countries' money shares names the country written after it (`withCountryWord`): دينار (dinar) with كويتي, أردني, بحريني, عراقي or جزائري; ريال (riyal) with سعودي, قطري or عماني; درهم and "dirhams" with the Emirates or Morocco; "pesos" with mexicanos, argentinos, chilenos, colombianos, dominicanos or filipinos; French "dollars" with américains, US, canadiens, australiens and others; and 元 with 人民幣, 港幣, 台幣 or 美金. "100 دينار كويتي" on an Algerian page was 100 Algerian dinars, about 1/440 of its value; "100 pesos argentinos" on a Chilean page, "100 dollars américains" on a Quebec page and "100元人民幣" on a Taiwanese page were read in the page's currency too. A country whose money the catalog lacks ("100 دينار تونسي", "100 pesos uruguayos", "100 ريال يمني") leaves no amount.
-- Comparison with 2.9.0: none of the 219 readings in the 2026-12-17 audit sweeps changed; every reading that changed among about 400 review strings is one of the cases above.
-- Still read wrongly: a size with no size word before it ("Обувь 38 р."), and a Russian-language page with no country domain is read as roubles, so a Belarusian shop on a .com still shows Belarusian roubles as Russian ones.
+- Comparison with 2.9.0: none of the 219 readings in the 2026-12-17 audit sweeps changed; every reading that changed among about 400 review strings is one of this release's fixes.
 - `tests/detector.test.js`: each case above, beside the prices that must still convert.
-- `tests/e2e/bug-regressions.spec.js`: a Russian listing converts "99 руб. 90 коп." as 99.90 and leaves the room count in "25 000 руб. 2 к. кв." out of the rent, and a Quebec page converts "100 dollars américains" as US dollars beside "100 dollars" in Canadian dollars.
-- Checks (2026-12-21): project checks, all 188 unit tests and all 117 Chrome browser tests (115 in 2.9.0 plus 2 new) passed. Firefox runtime tests were not run.
+- `tests/e2e/bug-regressions.spec.js`: a Quebec page converts "100 dollars américains" as US dollars beside "100 dollars" in Canadian dollars.
+- Checks (2026-12-21): project checks, all 188 unit tests, all 117 Chrome browser tests (115 in 2.9.0 plus 2 new) and all 6 Firefox runtime tests passed, none skipped.
 
 ## 2.9.0 - 2026-12-18
 

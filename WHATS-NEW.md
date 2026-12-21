@@ -4,6 +4,13 @@ Changes you can see, newest first. The technical history for developers is in
 [CHANGELOG.md](CHANGELOG.md). There was no 2.2.1. Before 2.1.0, Twinprice was
 called Currency Converter Pro.
 
+## 2.9.1 · December 21, 2026
+
+- Twinprice does about half as much work on converted pages that keep changing, such as shops with sliding banners or endless scrolling, and converts pages with many prices a little faster.
+- Money named together with its country now converts in that country's currency: "100 دينار كويتي" is Kuwaiti dinars on an Algerian page, "100 pesos argentinos" is Argentine pesos on a Chilean page, "100 dollars américains" is US dollars on a Quebec page, and "100元人民幣" is Chinese yuan on a Taiwanese page.
+- "RD $ 125" with a space now converts as Dominican pesos. Before, it was read in the page's own dollar or peso, up to about 60 times its value.
+- On West and Central African pages, "CFA 2" (a football division), "Level 2 CFA" (a finance exam) and exchange rates such as "1 CFA = 0,0015 €" are no longer converted as francs.
+
 ## 2.9.0 · December 18, 2026
 
 - Twinprice now recognizes prices in 60 currencies on web pages, up from 54. The new ones are the Russian ruble, the West and Central African CFA francs, the Algerian and Iraqi dinars and the Dominican peso. If your browser is set to Russia, Senegal, Cameroon, Algeria, Iraq or the Dominican Republic, a new install starts with that country's currency.
