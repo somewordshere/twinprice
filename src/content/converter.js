@@ -10,6 +10,7 @@
   const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
   const OWNED_SELECTOR = "ccp-conversion[data-ccp-owned='true']";
   const UI_SELECTOR = ".ccp-toast, .ccp-selection-popup, .ccp-page-prompt";
+  const OWNED_OR_UI_SELECTOR = `${OWNED_SELECTOR}, ${UI_SELECTOR}`;
   const MAX_TEXT_NODES_PER_SCAN = 5000;
   const MAX_TEXT_NODES_INSPECTED_PER_SCAN = 20000;
   const MAX_SPLIT_CANDIDATES_PER_SCAN = 1000;
@@ -408,7 +409,7 @@
         isHiddenPriceElement(element) ||
         element.isContentEditable ||
         !isRendered(element) ||
-        element.closest(`${OWNED_SELECTOR}, ${UI_SELECTOR}`)
+        element.closest(OWNED_OR_UI_SELECTOR)
       ) continue;
       const text = element.textContent?.trim();
       if (!text || text.length > 120) continue;
@@ -502,7 +503,7 @@
 
   function inspectDiscoveryRoots(roots) {
     if (!roots.length || !settings?.enabled) return;
-    if (settings.fromCurrency === "AUTO") CurrencyDetector.resetPageCurrencyDetection();
+    if (settings.fromCurrency === "AUTO") CurrencyDetector.recheckPageCurrencyDetection();
     const detection = detectPagePrices({ roots });
     if (!detection.found) return;
     const callback = discoveryCallback;
@@ -531,7 +532,9 @@
   function collectTextNodes(roots) {
     const nodes = new Set();
     const splitCandidates = new Set();
-    const scanState = { inspected: 0 };
+    // The price elements are walked first, then the whole root again: a node seen
+    // in the first walk is not read, nor counted, a second time.
+    const scanState = { inspected: 0, seen: new Set() };
     let limited = false;
 
     for (const root of roots) {
@@ -577,6 +580,8 @@
   function collectTextNodesFromRoot(root, nodes, splitCandidates, scanState) {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
+      if (scanState.seen.has(walker.currentNode)) continue;
+      scanState.seen.add(walker.currentNode);
       scanState.inspected += 1;
       collectSplitCandidateForTextNode(walker.currentNode, splitCandidates);
       if (acceptTextNode(walker.currentNode)) {
@@ -635,7 +640,7 @@
       isSplitPriceInteger(node) ||
       isHiddenPriceElement(parent) ||
       !isRendered(parent) ||
-      parent.closest(`${OWNED_SELECTOR}, ${UI_SELECTOR}`)
+      parent.closest(OWNED_OR_UI_SELECTOR)
     ) {
       return false;
     }
@@ -686,7 +691,8 @@
     // runs together ("ден.48"), so planned as one it read as 0.48 denars. Each
     // inner block holds one price, and planning it first keeps the outer one out.
     const plans = [];
-    for (const element of [...elements].reverse().sort((a, b) => elementDepth(b) - elementDepth(a))) {
+    const depths = new Map([...elements].map((element) => [element, elementDepth(element)]));
+    for (const element of [...elements].reverse().sort((a, b) => depths.get(b) - depths.get(a))) {
       if (
         !holdsSplitPrice(element) ||
         holdsSeveralItems(element) ||
@@ -1194,7 +1200,32 @@
     });
   }
 
+  // Every badge of one currency carries the same title, and wording it formats the
+  // rate, so it is worded once per currency, rate and language.
+  let titleCache = new Map();
   function conversionTitle(baseCurrency) {
+    const meta = activeRateMetaByBase[baseCurrency] || {};
+    const key = [
+      baseCurrency,
+      settings.toCurrency,
+      activeRatesByBase[baseCurrency]?.[settings.toCurrency],
+      meta.fetchedAt,
+      meta.date,
+      meta.provider,
+      meta.stale,
+      meta.cached && Math.floor((meta.cacheAgeMs || 0) / 60000),
+      global.CurrencyI18n.language()
+    ].join("|");
+    let title = titleCache.get(key);
+    if (title === undefined) {
+      if (titleCache.size >= 100) titleCache = new Map();
+      title = wordConversionTitle(baseCurrency);
+      titleCache.set(key, title);
+    }
+    return title;
+  }
+
+  function wordConversionTitle(baseCurrency) {
     const meta = activeRateMetaByBase[baseCurrency] || {};
     const rate = activeRatesByBase[baseCurrency]?.[settings.toCurrency];
     const provider = meta.provider ? ` ${t("convert.titleProvider", { provider: meta.provider })}` : "";
@@ -1259,7 +1290,7 @@
 
   async function convertMutationRoots(roots) {
     if (!roots.length || !settings?.enabled) return;
-    if (settings.fromCurrency === "AUTO") CurrencyDetector.resetPageCurrencyDetection();
+    if (settings.fromCurrency === "AUTO") CurrencyDetector.recheckPageCurrencyDetection();
     const result = await runSiteConversion({ clearExisting: false, observe: true, roots })
       .catch(() => null);
     if (result?.ok && result.count > 0) watchedConversionListener?.();
@@ -1272,8 +1303,7 @@
   }
 
   function isOwnedElement(element) {
-    return Boolean(element?.matches?.(`${OWNED_SELECTOR}, ${UI_SELECTOR}`) ||
-      element?.closest?.(`${OWNED_SELECTOR}, ${UI_SELECTOR}`));
+    return Boolean(element?.closest?.(OWNED_OR_UI_SELECTOR));
   }
 
   function stopWatching() {

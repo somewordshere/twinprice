@@ -179,11 +179,24 @@
     return localized;
   }
 
+  // Building an Intl.NumberFormat costs far more than using one, and a page's badges
+  // ask for the same few formats hundreds of times, so each is built once.
+  const numberFormats = new Map();
+  function numberFormat(language, options) {
+    const key = `${language}|${JSON.stringify(options || {})}`;
+    let format = numberFormats.get(key);
+    if (!format) {
+      format = new Intl.NumberFormat(language, options);
+      numberFormats.set(key, format);
+    }
+    return format;
+  }
+
   function formatNumber(value, options) {
     try {
-      return new Intl.NumberFormat(activeLanguage, options).format(value);
+      return numberFormat(activeLanguage, options).format(value);
     } catch (_error) {
-      return new Intl.NumberFormat(FALLBACK, options).format(value);
+      return numberFormat(FALLBACK, options).format(value);
     }
   }
 

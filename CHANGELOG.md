@@ -21,6 +21,22 @@ whose `package.json` declares the release version.
 
 ## Unreleased
 
+### Less work on pages that keep changing (speed audit 2026-12-21)
+
+A converted page that keeps changing (a carousel, infinite scroll) cost about half as much main-thread time, and converting a page with many prices got 10-13% faster. What gets converted did not change.
+
+- `src/content/detector.js`: a confident page-currency reading is kept for 10 seconds while the page changes (`recheckPageCurrencyDetection`). Before, every change read the whole page again: its innerText, up to 500 KB of inline scripts and every JSON-LD block. An unsure reading is still redone on every change, so prices that settle the page's currency still convert (the "rechecks prices added later" test).
+- `src/content/detector.js`: readings are cached per text until the page currency is read again. Patterns that were built on every match (`isAbbreviationAmount`, `isModelNumber`, `findBareMatches`) are built once, and the exchange-rate-page check runs once per title and path.
+- `src/shared/i18n.js`: `formatNumber` builds each `Intl.NumberFormat` once instead of once per badge.
+- `src/content/converter.js`: badge titles are worded once per currency, rate and language. Text nodes inside price elements are no longer read twice per scan, so on very large pages more of the page fits in the scan limit. Element depths are worked out once when split prices are sorted. `isOwnedElement` drops a `matches()` that `closest()` already covers.
+- Measured in headless Chromium with the real extension (main-thread time, median of 9 runs; results and script in the ignored `local/perf-2026-12-21/`):
+  - Page that keeps changing, 8 seconds: 1,989 ms before, 1,100 ms after (the page alone uses 165 ms).
+  - 6,000 prices: 3,075 ms before, 2,732 ms after.
+  - Saved amazon.com page: 386 ms before, 334 ms after.
+  - Saved digitec.ch page: 487 ms before, 477 ms after.
+  - Every badge text is identical before and after on all eight test pages.
+- Tests: `npm run verify` 188 passed; `npm run test:browser` 117 passed; `npm run test:browser:firefox` 6 passed. None failed or were skipped.
+
 ### Rouble, CFA franc, "RD $" and shared-word misreadings (review 2026-12-21)
 
 A review of the currencies added in 2.9.0 ran about 150 price strings through the detector on Russian, Ukrainian, Belarusian, Kazakh, Algerian, Iraqi, Dominican and CFA-franc pages. The Algerian and Iraqi dinars and the Dominican peso read correctly. These were wrong:

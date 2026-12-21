@@ -500,13 +500,30 @@
   const NON_PRICE_CONTEXT_PATTERN =
     /\b(?:available|availability|delivery|items?|left|quantity|rating|reviews?|stock|stück|stueck|verfügbar|lieferung|anzahl|оцінок|наявност[іи]|товар(?:ів|а)?|залишилось)\b/iu;
   let pageCurrencyDetection = null;
+  let pageCurrencyDetectedAt = 0;
   let pageDecimalComma = null;
   const pageSymbolFirst = new Map();
+  // A confident reading holds this long while the page changes under it. Reading
+  // the page again takes its whole innerText, its scripts and its JSON-LD, and a
+  // shop with a carousel or infinite scroll changes many times a second.
+  const SETTLED_DETECTION_MS = 10000;
 
   function resetPageCurrencyDetection() {
     pageCurrencyDetection = null;
     pageDecimalComma = null;
     pageSymbolFirst.clear();
+    clearMatchCache();
+  }
+
+  // For prices the page adds later on the same address: a page still unsure of its
+  // currency is read again (its first prices may be what settles it, see the
+  // "rechecks prices added later" test), and a confident one only after a while.
+  function recheckPageCurrencyDetection() {
+    if (
+      pageCurrencyDetection?.confidence === "high" &&
+      Date.now() - pageCurrencyDetectedAt < SETTLED_DETECTION_MS
+    ) return;
+    resetPageCurrencyDetection();
   }
 
   // Whether the page's language writes decimals with a comma ("1,5"), as CLDR has
@@ -543,7 +560,10 @@
   }
 
   function getPageCurrencyDetection() {
-    pageCurrencyDetection ||= detectPageCurrency();
+    if (!pageCurrencyDetection) {
+      pageCurrencyDetection = detectPageCurrency();
+      pageCurrencyDetectedAt = Date.now();
+    }
     return pageCurrencyDetection;
   }
 
@@ -594,9 +614,17 @@
   // A page about one currency pair ("USD/JPY", investing.com/currencies/usd-jpy)
   // shows rates and changes, and its page currency is the quoted one: its bare
   // numbers are not prices.
+  let exchangeRatePage = { title: null, pathname: null, value: false };
   function isExchangeRatePage() {
     const title = global.document?.title || "";
     const pathname = global.window?.location?.pathname || "";
+    if (title !== exchangeRatePage.title || pathname !== exchangeRatePage.pathname) {
+      exchangeRatePage = { title, pathname, value: readExchangeRatePage(title, pathname) };
+    }
+    return exchangeRatePage.value;
+  }
+
+  function readExchangeRatePage(title, pathname) {
     const pair = /(?<![A-Za-z])([A-Z]{3})[\s\u00a0]?[\/\-][\s\u00a0]?([A-Z]{3})(?![A-Za-z])/.exec(title) ||
       /(?:^|\/)([a-z]{3})[-_]([a-z]{3})(?=$|[\/._-])/i.exec(pathname);
     if (!pair) return false;
@@ -690,7 +718,39 @@
     return present;
   }
 
+  // A page repeats its texts ("$12.99", "Add to cart"), and one conversion reads the
+  // same text node more than once (as a split price's part and as a text price), so
+  // each reading is kept until the page's currency is read again. The readings
+  // depend only on the text, these options and the page detection; nothing changes
+  // the match objects they hold.
+  const MAX_CACHED_MATCH_TEXTS = 5000;
+  const MAX_CACHED_MATCH_TEXT_LENGTH = 1000;
+  let matchCache = new Map();
+  let matchCacheDetection = null;
+
+  function clearMatchCache() {
+    if (matchCache.size) matchCache = new Map();
+    matchCacheDetection = null;
+  }
+
   function findCurrencyMatches(text, options = {}) {
+    if (!text || text.length > MAX_CACHED_MATCH_TEXT_LENGTH) return readCurrencyMatches(text, options);
+    const pageDetection = options.pageDetection || getPageCurrencyDetection();
+    if (pageDetection !== matchCacheDetection) {
+      matchCache = new Map();
+      matchCacheDetection = pageDetection;
+    }
+    const key = `${options.forcedCurrency || ""}|${options.allowBare ? 1 : 0}|${text}`;
+    let matches = matchCache.get(key);
+    if (!matches) {
+      matches = readCurrencyMatches(text, { ...options, pageDetection });
+      if (matchCache.size >= MAX_CACHED_MATCH_TEXTS) matchCache = new Map();
+      matchCache.set(key, matches);
+    }
+    return matches;
+  }
+
+  function readCurrencyMatches(text, options = {}) {
     INVISIBLE_CHARACTERS.lastIndex = 0;
     if (!text || !INVISIBLE_CHARACTERS.test(text)) return findCurrencyMatchesInText(text, options);
     // The text as read, and where each of its characters stands in the page's text.
@@ -887,11 +947,17 @@
   // A code before a whole number of months ("CHF 3 months") on a page in another
   // currency, or after a maker's name ("ZOLL AED 3"), is not a price.
   const CODE_AND_WHOLE_NUMBER = new Map();
-  function isDurationOrModel(text, { raw, currency, index }, pageDetection) {
-    if (!CODE_AND_WHOLE_NUMBER.has(currency)) {
-      CODE_AND_WHOLE_NUMBER.set(currency, new RegExp(`^[\\s\\u00a0\\u202f]*${currency}[\\s\\u00a0\\u202f]*[0-9]+$`));
+  function codeAndWholeNumber(currency) {
+    let pattern = CODE_AND_WHOLE_NUMBER.get(currency);
+    if (!pattern) {
+      pattern = new RegExp(`^[\\s\\u00a0\\u202f]*${currency}[\\s\\u00a0\\u202f]*[0-9]+$`);
+      CODE_AND_WHOLE_NUMBER.set(currency, pattern);
     }
-    if (!CODE_AND_WHOLE_NUMBER.get(currency).test(raw)) return false;
+    return pattern;
+  }
+
+  function isDurationOrModel(text, { raw, currency, index }, pageDetection) {
+    if (!codeAndWholeNumber(currency).test(raw)) return false;
     const after = text.slice(index + raw.length);
     if (pageDetection.currency !== currency && DURATION_AFTER.test(after)) return true;
     return MODEL_MAKER_BEFORE.test(text.slice(Math.max(0, index - 40), index + raw.length - raw.trimStart().length));
@@ -911,14 +977,24 @@
     if (
       (ABBREVIATION_CURRENCY_CODES.has(currency) || WORD_LIKE_CURRENCY_CODES.has(currency)) &&
       (!ownPage || currency === "AMD") &&
-      new RegExp(`^[\\s\\u00a0\\u202f]*${currency}[\\s\\u00a0\\u202f]*[0-9]+$`).test(raw) &&
+      codeAndWholeNumber(currency).test(raw) &&
       /^[\s\u00a0\u202f]+\p{sc=Latin}/u.test(text.slice(index + raw.length))
     ) return true;
     if (!ABBREVIATION_CURRENCY_CODES.has(currency) || ownPage) return false;
     const decimals = CurrencyCatalog.currencyFractionDigits(currency) || 2;
     return !GROUPED_AMOUNT_PATTERN.test(raw) &&
-      !new RegExp(`[0-9][.,][0-9]{${decimals}}(?![0-9])`).test(raw) &&
+      !decimalsPattern(decimals).test(raw) &&
       Number.isFinite(amount);
+  }
+
+  const DECIMALS_PATTERNS = new Map();
+  function decimalsPattern(decimals) {
+    let pattern = DECIMALS_PATTERNS.get(decimals);
+    if (!pattern) {
+      pattern = new RegExp(`[0-9][.,][0-9]{${decimals}}(?![0-9])`);
+      DECIMALS_PATTERNS.set(decimals, pattern);
+    }
+    return pattern;
   }
 
   // Russian abbreviates more than the rouble with "р.": a size ("Размеры: 44 р.,
@@ -1137,9 +1213,15 @@
   // A code written straight onto a whole number is a model name: Philips sells a
   // hair dryer "BHD837/10". Only on a page in that currency is it a price.
   // "PLN46.19", with decimals, is a price anywhere.
+  const CODE_ON_NUMBER = new Map();
   function isModelNumber({ raw, currency }, pageDetection) {
-    return pageDetection.currency !== currency &&
-      new RegExp(`^[\\s\\u00a0\\u202f]*${currency}[0-9]+$`).test(raw);
+    if (pageDetection.currency === currency) return false;
+    let pattern = CODE_ON_NUMBER.get(currency);
+    if (!pattern) {
+      pattern = new RegExp(`^[\\s\\u00a0\\u202f]*${currency}[0-9]+$`);
+      CODE_ON_NUMBER.set(currency, pattern);
+    }
+    return pattern.test(raw);
   }
 
   // A match through a capitals-only marker must have been written in capitals:
@@ -1652,15 +1734,16 @@
       .join("|");
   }
 
-  function findBareMatches(text, currency) {
-    const regex = new RegExp(
-      `(?<![\\p{L}\\p{N}.,，．\\u066b\\u066c+\\-−])${NUMBER_CAPTURE}(?![\\p{L}\\p{N}.,，．\\u066b\\u066c+\\-−])`,
-      "gu"
-    );
-    const results = [];
-    let found;
+  const BARE_NUMBER_PATTERN = new RegExp(
+    `(?<![\\p{L}\\p{N}.,，．\\u066b\\u066c+\\-−])${NUMBER_CAPTURE}(?![\\p{L}\\p{N}.,，．\\u066b\\u066c+\\-−])`,
+    "gu"
+  );
 
-    while ((found = regex.exec(text)) !== null) {
+  function findBareMatches(text, currency) {
+    const results = [];
+
+    // matchAll reads a copy of the pattern, so the shared one keeps no position.
+    for (const found of text.matchAll(BARE_NUMBER_PATTERN)) {
       const before = text.slice(0, found.index).trimEnd();
       const rest = text.slice(found.index + found[0].length);
       const after = rest.trimStart();
@@ -2424,6 +2507,7 @@
 
   global.CurrencyDetector = Object.freeze({
     resetPageCurrencyDetection,
+    recheckPageCurrencyDetection,
     getPageCurrencyDetection,
     findMatchesForContext,
     findCurrencyMatches,
