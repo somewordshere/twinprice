@@ -83,6 +83,31 @@ test("a first report for a website opens one labelled GitHub issue with only the
   assert.match(services.dnsCalls()[0].url, /^https:\/\/cloudflare-dns\.com\/dns-query\?name=shop\.example\.com&type=A$/);
 });
 
+test("the issue names the chosen currency, the detected one and a page the person included", async () => {
+  const { handleReport, parseReport } = await import(workerUrl);
+  const bodyFor = async (extra) => {
+    const services = fakeServices();
+    const response = await handleReport(request({ body: { ...REPORT, ...extra } }), env(), services.fetchImpl);
+    assert.equal(response.status, 200);
+    return services.github().at(-1).body.body;
+  };
+  const picked = await bodyFor({ from: "GBP", detected: "RON", confidence: "medium", page: "/basket.html" });
+  assert.match(picked, /\| Page \| `shop\.example\.com\/basket\.html` \|/);
+  assert.match(picked, /\| Source currency \| GBP, picked by hand \|/);
+  assert.match(picked, /\| Detected on the page \| RON \(medium confidence\) \|/);
+  const automatic = await bodyFor({ from: "AUTO", detected: null, confidence: null });
+  assert.match(automatic, /\| Source currency \| Automatic \|/);
+  assert.match(automatic, /\| Detected on the page \| nothing \|/);
+  assert.doesNotMatch(automatic, /\| Page \|/);
+  // Reports from versions up to 2.9.1 carry none of this.
+  assert.doesNotMatch(await bodyFor({}), /Source currency \||Detected on the page/);
+
+  for (const page of ["basket", "/a?b=1", "/a#b", "/a|b", "/a`b", "/a b", "/a\n@everyone", `/${"a".repeat(300)}`, 7]) {
+    assert.equal(parseReport({ ...REPORT, page }).page, null, String(page));
+  }
+  assert.equal(parseReport({ ...REPORT, from: "auto", detected: "ron", confidence: "sure" }).from, null);
+});
+
 test("a later report for the same website adds a comment instead of a second issue", async () => {
   const { handleReport } = await import(workerUrl);
   const services = fakeServices({
@@ -228,7 +253,7 @@ test("anything outside the closed report format is refused", async () => {
   for (const body of invalid) assert.equal(parseReport(body), null, JSON.stringify(body));
   assert.deepEqual(
     parseReport({ ...REPORT, site: "Shop.Example.COM", to: "eur", language: "<b>" }),
-    { ...REPORT, to: null, language: null },
+    { ...REPORT, to: null, language: null, from: null, detected: null, confidence: null, page: null },
     "optional fields that do not fit are dropped, and the hostname is lower-cased"
   );
   assert.deepEqual(parseReport({ ...REPORT, language: "pt-BR" }).language, "pt-BR");

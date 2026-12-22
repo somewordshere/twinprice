@@ -5,6 +5,7 @@ importScripts(
   "../shared/i18n.js",
   "../shared/messages.js",
   "../shared/page-access.js",
+  "../shared/page-address.js",
   "../shared/content-script-resources.js",
   "http.js",
   "catalog-snapshot.js",

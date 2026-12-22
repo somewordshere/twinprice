@@ -23,6 +23,7 @@ test("shared settings schema sanitizes every persisted field", () => {
     convertedTextColor: "#ABCDEF",
     convertedBackgroundColor: "invalid",
     convertedShape: "cloud",
+    showConvertedBackground: "no",
     showPagePrompt: "yes",
     autoConvertAllSites: "yes"
   }, ["EUR", "USD"]);
@@ -37,6 +38,7 @@ test("shared settings schema sanitizes every persisted field", () => {
     convertedTextColor: "#abcdef",
     convertedBackgroundColor: "#dcfce7",
     convertedShape: "rounded",
+    showConvertedBackground: true,
     showPagePrompt: true,
     autoConvertAllSites: false
   });

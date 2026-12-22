@@ -45,8 +45,11 @@ test("a failed conversion in the on-page prompt offers a report that sends only 
   await expect(prompt).toHaveAttribute("data-state", "error");
   await expect(report).toBeVisible();
   await expect(report.locator(".ccp-page-prompt-report-note"))
-    .toHaveText("Sends only broken-shop.twinprice-fixture.com to twinprice.com.");
+    .toHaveText("Sends broken-shop.twinprice-fixture.com and details of what failed to twinprice.com. Reports are public.");
 
+  // Left unticked, the address stays out of the report.
+  await expect(report.getByRole("checkbox", { name: "Include this page's address: broken-shop.twinprice-fixture.com/basket" }))
+    .not.toBeChecked();
   await report.getByRole("button", { name: "Report this website" }).click();
   await expect(report.locator(".ccp-page-prompt-report-note")).toHaveText("Thanks! The website was reported.");
   await expect(report).toHaveAttribute("data-state", "success");
@@ -59,7 +62,10 @@ test("a failed conversion in the on-page prompt offers a report that sends only 
     version: require("../../package.json").version,
     browser: "chrome",
     to: "EUR",
-    language: "en"
+    language: "en",
+    from: "USD",
+    detected: "USD",
+    confidence: "high"
   }]);
   expect(JSON.stringify(reports)).not.toContain("basket");
   expect(JSON.stringify(reports)).not.toContain("4417");
@@ -86,12 +92,43 @@ test("a shortcut conversion that finds nothing offers the report in its notice",
   expect(result.reportReason).toBe("no-prices");
 
   const toast = shop.locator(".ccp-toast");
-  await expect(toast).toContainText("Sends only api.frankfurter.dev to twinprice.com.");
+  await expect(toast).toContainText("Sends api.frankfurter.dev and details of what failed to twinprice.com. Reports are public.");
+  const address = toast.getByRole("checkbox", { name: "Include this page's address: api.frankfurter.dev/empty-catalog" });
+  await expect(address).not.toBeChecked();
+  await address.click();
+  await expect(address).toBeChecked();
   await toast.getByRole("button", { name: "Report this website" }).click();
   await expect(shop.locator(".ccp-toast-message")).toHaveText("Thanks! The website was reported.");
   expect(await reportsSent(extensionWorker)).toEqual([
-    expect.objectContaining({ site: "api.frankfurter.dev", reason: "no-prices", browser: "chrome" })
+    expect.objectContaining({ site: "api.frankfurter.dev", reason: "no-prices", browser: "chrome", from: "USD", page: "/empty-catalog" })
   ]);
+  expect(JSON.stringify(await reportsSent(extensionWorker))).not.toContain("88");
+});
+
+test("no report is offered when the page uses another currency than the one picked by hand", async ({
+  context,
+  extensionWorker,
+  extensionId
+}) => {
+  await seedExtension(extensionWorker, { settings: { fromCurrency: "USD" } });
+  const shop = await context.newPage();
+  await serve(shop, EMPTY_SHOP_URL, `<!doctype html><html lang="en-GB"><body><h1>Catalogue</h1>
+    <p class="price">£49.99</p><p class="price">£120.00</p><p class="price">£8.50</p></body></html>`);
+  await shop.goto(EMPTY_SHOP_URL);
+
+  const result = await runPageCommand(extensionWorker, "RUN_SITE_CONVERSION", EMPTY_SHOP_URL);
+  expect(result.ok).toBe(false);
+  expect(result.detectedCurrency).toBe("GBP");
+  expect(result.reportReason).toBeNull();
+  const toast = shop.locator(".ccp-toast");
+  await expect(toast).toContainText("Could not find the manually selected currency (USD) on this page.");
+  await expect(toast.getByRole("button", { name: "Report this website" })).toHaveCount(0);
+
+  const popup = await openPopupForPage(context, extensionId, shop);
+  await popup.getByRole("button", { name: "Convert page prices" }).click();
+  await expect(popup.locator("#status")).not.toBeEmpty();
+  await expect(popup.getByRole("button", { name: "Convert page prices" })).toBeEnabled();
+  await expect(popup.locator("#reportSite")).toBeHidden();
 });
 
 test("the popup offers a report after converting nothing, and shows a refused report", async ({
@@ -110,7 +147,10 @@ test("the popup offers a report after converting nothing, and shows a refused re
   await popup.getByRole("button", { name: "Convert page prices" }).click();
   await expect(popup.locator("#status")).toContainText("No supported prices found on this page.");
   await expect(report).toBeVisible();
-  await expect(popup.locator("#reportSiteNote")).toHaveText("Sends only api.frankfurter.dev to twinprice.com.");
+  await expect(popup.locator("#reportSiteNote")).toHaveText("Sends api.frankfurter.dev and details of what failed to twinprice.com. Reports are public.");
+  const address = popup.getByRole("checkbox", { name: "Include this page's address: api.frankfurter.dev/empty-catalog" });
+  await expect(address).not.toBeChecked();
+  await address.check();
 
   await extensionWorker.evaluate(() => { globalThis.__ccpReportStatus = 429; });
   await popup.getByRole("button", { name: "Report this website" }).click();
@@ -123,5 +163,5 @@ test("the popup offers a report after converting nothing, and shows a refused re
   await expect(popup.getByRole("button", { name: "Report this website" })).toBeHidden();
   const reports = await reportsSent(extensionWorker);
   expect(reports).toHaveLength(2);
-  expect(reports[1]).toEqual(expect.objectContaining({ site: "api.frankfurter.dev", reason: "no-prices", to: "EUR" }));
+  expect(reports[1]).toEqual(expect.objectContaining({ site: "api.frankfurter.dev", reason: "no-prices", to: "EUR", page: "/empty-catalog" }));
 });

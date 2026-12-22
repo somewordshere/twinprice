@@ -51,9 +51,19 @@
         CurrencySettings.PRESENTATION_KEYS
       );
       const conversionSettingsChanged = rateSettingsChanged || presentationSettingsChanged;
+      // Only the offer is affected. A full reload would also clear the notice that
+      // carries the Undo button of "Never show this".
+      if (
+        changes.showPagePrompt &&
+        !conversionSettingsChanged &&
+        !changes.autoConvertAllSites &&
+        !changes.language
+      ) {
+        await queueSettingsTask(reloadPagePromptSetting);
+        return;
+      }
       if (
         conversionSettingsChanged ||
-        changes.showPagePrompt ||
         changes.autoConvertAllSites ||
         changes.language
       ) {
@@ -289,6 +299,14 @@
     return true;
   }
 
+  async function reloadPagePromptSetting() {
+    const generation = pageCommandGeneration;
+    const result = await ExtensionAPI.runtime.sendMessage({ type: M.GET_SETTINGS }).catch(() => null);
+    if (!result?.ok || generation !== pageCommandGeneration) return;
+    adoptSettings(result.settings, settings);
+    if (settings.enabled) await applySitePreference(generation);
+  }
+
   function adoptSettings(nextSettings, previousSettings) {
     settings = nextSettings;
     CurrencyI18n.setLanguage(settings.language);
@@ -318,7 +336,9 @@
       canRememberSite: canRememberCurrentSite,
       rememberSite: rememberCurrentSite,
       quietSite: () => setCurrentSiteQuiet(true),
-      unquietSite: () => setCurrentSiteQuiet(false)
+      unquietSite: () => setCurrentSiteQuiet(false),
+      hidePrompt: () => setPagePromptShown(false),
+      unhidePrompt: () => setPagePromptShown(true)
     });
     return {
       rateSettingsChanged,
@@ -568,6 +588,17 @@
     return result?.ok ? { ok: true } : { ok: false };
   }
 
+  // The popup's "Show the on-page Convert button", for every site. As above, the
+  // storage change hides or offers the prompt.
+  async function setPagePromptShown(showPagePrompt) {
+    const result = await ExtensionAPI.runtime.sendMessage({
+      type: M.UPDATE_SETTINGS,
+      origin: getCurrentOrigin(),
+      payload: { showPagePrompt }
+    });
+    return result?.ok ? { ok: true } : { ok: false };
+  }
+
   function getCurrentOrigin() {
     return /^https?:$/.test(window.location.protocol) ? window.location.origin : window.location.href;
   }
@@ -638,7 +669,12 @@
         `${result.error || t("toast.noPrices")} ${t("page.report.note", { site: location.hostname })}`,
         {
           actionLabel: t("page.report.action"),
-          onAction: () => reportFromToast(result.reportReason),
+          addressPath: CurrencyPageAddress.pathOf(location.href),
+          onAction: (address) => reportFromToast({
+            reason: result.reportReason,
+            details: result.reportDetails,
+            ...address
+          }),
           autoDismiss: true,
           duration: 10000
         }
@@ -648,8 +684,8 @@
     }
   }
 
-  async function reportFromToast(reason) {
-    const result = await reportCurrentSite(reason);
+  async function reportFromToast(report) {
+    const result = await reportCurrentSite(report);
     if (result?.ok) CurrencyPageUi.showToast(t("page.report.sent"));
     else if (result?.consentWindow) CurrencyPageUi.showToast(t("page.report.confirmWindow"));
     else return result;
@@ -658,13 +694,16 @@
 
   // One report per page is enough. Pressing again, from the prompt or a toast,
   // thanks you again without sending a second one.
-  async function reportCurrentSite(reason) {
+  async function reportCurrentSite({ reason, details, path, includePath }) {
     if (siteReported) return { ok: true };
     let result;
     try {
       result = CurrencyI18n.localize(await ExtensionAPI.runtime.sendMessage({
         type: M.REPORT_SITE,
         reason,
+        details,
+        path,
+        includePath,
         to: settings?.toCurrency,
         language: CurrencyI18n.language()
       }));

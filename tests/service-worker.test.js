@@ -19,6 +19,7 @@ const DEFAULT_SYNC_SETTINGS = {
   convertedTextColor: "#166534",
   convertedBackgroundColor: "#dcfce7",
   convertedShape: "rounded",
+  showConvertedBackground: true,
   showPagePrompt: true,
   autoConvertAllSites: false
 };
@@ -452,6 +453,7 @@ test("settings are restricted to supported values", () => {
     convertedTextColor: "green",
     convertedBackgroundColor: "#12345g",
     convertedShape: "cloud",
+    showConvertedBackground: "no",
     showPagePrompt: "yes",
     autoConvertAllSites: "yes"
   }, ["EUR", "PLN", "USD"]);
@@ -467,6 +469,7 @@ test("settings are restricted to supported values", () => {
     convertedTextColor: "#ABCDEF",
     convertedBackgroundColor: "#123456",
     convertedShape: "pill",
+    showConvertedBackground: false,
     showPagePrompt: false,
     autoConvertAllSites: true
   }, ["EUR", "PLN", "USD"]);
@@ -480,6 +483,7 @@ test("settings are restricted to supported values", () => {
     convertedTextColor: "#abcdef",
     convertedBackgroundColor: "#123456",
     convertedShape: "pill",
+    showConvertedBackground: false,
     showPagePrompt: false,
     autoConvertAllSites: true
   });

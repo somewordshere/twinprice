@@ -22,6 +22,10 @@ const MAX_BODY_BYTES = 1024;
 // browser; it is not a defence against scripts, which the rate limit covers.
 const EXTENSION_ORIGIN = /^(?:chrome-extension:\/\/[a-p]{32}|moz-extension:\/\/[0-9a-f-]{36})$/;
 const HOSTNAME = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+// The page's path, sent only when the person ticked its box. Never a query or a
+// fragment, and nothing that could end the code span it is shown in.
+const PAGE_PATH = /^\/[A-Za-z0-9\-._~!$&'()*+,=:@%/]{0,299}$/;
+const CONFIDENCES = new Set(['high', 'medium', 'low']);
 // Reports become public issues, so a name that only exists inside a company or a
 // home network (hr.intranet.acme.corp, nas.local) must never be published. These
 // endings are reserved or in common private use; the extension refuses them too.
@@ -258,7 +262,8 @@ async function readBody(request) {
 }
 
 // Every field is checked against a closed format, so nothing a sender writes
-// reaches the issue except a hostname, a known reason and short codes.
+// reaches the issue except a hostname, a known reason, short codes and, if the
+// person chose to include it, a page path. Versions up to 2.9.1 send no details.
 export function parseReport(input) {
   if (!input || typeof input !== 'object') return null;
   const site = typeof input.site === 'string' ? input.site.toLowerCase() : '';
@@ -274,7 +279,11 @@ export function parseReport(input) {
   const language = typeof input.language === 'string' && /^[a-z]{2}(?:-[A-Z]{2}|-419)?$/.test(input.language)
     ? input.language
     : null;
-  return { site, reason: input.reason, version, browser, to, language };
+  const from = typeof input.from === 'string' && /^(?:AUTO|[A-Z]{3})$/.test(input.from) ? input.from : null;
+  const detected = typeof input.detected === 'string' && /^[A-Z]{3}$/.test(input.detected) ? input.detected : null;
+  const confidence = detected && CONFIDENCES.has(input.confidence) ? input.confidence : null;
+  const page = typeof input.page === 'string' && PAGE_PATH.test(input.page) ? input.page : null;
+  return { site, reason: input.reason, version, browser, to, language, from, detected, confidence, page };
 }
 
 async function fileReport(report, env, fetchImpl) {
@@ -325,7 +334,7 @@ function issueBody(report) {
     '',
     details(report),
     '',
-    'Later reports for this website are added as comments. Only the website name, the reason and the extension details are sent; never the page address or its contents.'
+    'Later reports for this website are added as comments. The page address is there only if the person chose to include it, without anything after ? or #. Page contents are never sent.'
   ].join('\n');
 }
 
@@ -335,6 +344,11 @@ function details(report) {
     '| --- | --- |',
     `| What happened | ${REASONS[report.reason]} |`,
     `| Twinprice | ${report.version} (${report.browser}) |`,
+    ...(report.page ? [`| Page | \`${report.site}${report.page}\` |`] : []),
+    ...(report.from ? [
+      `| Source currency | ${report.from === 'AUTO' ? 'Automatic' : `${report.from}, picked by hand`} |`,
+      `| Detected on the page | ${report.detected ? `${report.detected}${report.confidence ? ` (${report.confidence} confidence)` : ''}` : 'nothing'} |`
+    ] : []),
     `| Target currency | ${report.to || 'unknown'} |`,
     `| Interface language | ${report.language || 'unknown'} |`
   ].join('\n');

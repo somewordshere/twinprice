@@ -18,7 +18,8 @@
   let pageReportRow = null;
   let pageReportButton = null;
   let pageReportNote = null;
-  let pageReportReason = null;
+  let pageReportResult = null;
+  let pageReportAddress = null;
   let pageRememberRow = null;
   let pageRememberButton = null;
   let pageRememberNote = null;
@@ -36,7 +37,11 @@
   let rememberSite = null;
   let quietSite = null;
   let unquietSite = null;
+  let hidePrompt = null;
+  let unhidePrompt = null;
+  let pageQuietRow = null;
   let pageQuietButton = null;
+  let pageNeverButton = null;
   let listenersInstalled = false;
   let toastNode = null;
   let toastPreviousFocus = null;
@@ -153,6 +158,8 @@
     rememberSite = options.rememberSite;
     quietSite = options.quietSite;
     unquietSite = options.unquietSite;
+    hidePrompt = options.hidePrompt;
+    unhidePrompt = options.unhidePrompt;
   }
 
   function installSelectionListeners() {
@@ -257,21 +264,30 @@
     pageRememberNote.setAttribute("aria-live", "polite");
     pageRememberRow.append(pageRememberButton, pageRememberNote);
 
-    // A way to stop the offer on one site without turning it off everywhere.
-    // Shown only while the offer is untouched.
+    // Ways to stop the offer, on this site or on every site. Shown only while the
+    // offer is untouched.
+    pageQuietRow = document.createElement("div");
+    pageQuietRow.className = "ccp-page-prompt-quiet-row";
     pageQuietButton = document.createElement("button");
     pageQuietButton.type = "button";
     pageQuietButton.className = "ccp-page-prompt-quiet";
     pageQuietButton.textContent = t("page.quiet.action");
     pageQuietButton.hidden = typeof quietSite !== "function";
     onControl(pageQuietButton, "click", handlePageQuietAction);
+    pageNeverButton = document.createElement("button");
+    pageNeverButton.type = "button";
+    pageNeverButton.className = "ccp-page-prompt-quiet";
+    pageNeverButton.textContent = t("page.never.action");
+    pageNeverButton.hidden = typeof hidePrompt !== "function";
+    onControl(pageNeverButton, "click", handlePageNeverAction);
+    pageQuietRow.append(pageQuietButton, pageNeverButton);
 
     pageConvertPrompt.append(
       header,
       pageConvertMessage,
       pageConvertRate,
       pageConvertButton,
-      pageQuietButton,
+      pageQuietRow,
       pageRememberRow,
       pageReportRow
     );
@@ -373,7 +389,7 @@
     cancelPagePromptDismissal();
     hideReportOption();
     hideRememberOption();
-    if (pageQuietButton) pageQuietButton.hidden = true;
+    if (pageQuietRow) pageQuietRow.hidden = true;
     if (pagePromptAction === "undo") {
       pageConvertButton.disabled = true;
       pageConvertButton.textContent = t("page.prompt.restoring");
@@ -453,17 +469,46 @@
         ? t("page.prompt.lowConfidence")
         : result?.error || t("page.prompt.genericError");
       pageConvertPrompt.dataset.state = "error";
-      showReportOption(result?.reportReason);
+      showReportOption(result);
     }
   }
 
-  function showReportOption(reason) {
+  // "Include this page's address: shop.example/cart", unticked, with exactly the text
+  // that would be sent. The guard above cancels every click on our controls, which
+  // would also untick a real checkbox, so this is a button with a checkbox's role.
+  function createAddressOption(path) {
+    const option = document.createElement("button");
+    option.type = "button";
+    option.className = "ccp-report-address";
+    option.setAttribute("role", "checkbox");
+    option.setAttribute("aria-checked", "false");
+    const box = document.createElement("span");
+    box.className = "ccp-report-address-box";
+    box.setAttribute("aria-hidden", "true");
+    const label = document.createElement("span");
+    label.className = "ccp-report-address-text";
+    label.textContent = t("page.report.includeAddress", { address: `${global.location.hostname}${path}` });
+    option.append(box, label);
+    onControl(option, "click", () => {
+      option.setAttribute("aria-checked", String(option.getAttribute("aria-checked") !== "true"));
+    });
+    return {
+      node: option,
+      read: () => ({ path, includePath: option.getAttribute("aria-checked") === "true" })
+    };
+  }
+
+  function showReportOption(result) {
     if (!pageReportRow || !pageReportButton || !pageReportNote) return;
-    if (!reason || typeof reportSite !== "function") {
+    if (!result?.reportReason || typeof reportSite !== "function") {
       hideReportOption();
       return;
     }
-    pageReportReason = reason;
+    pageReportResult = result;
+    pageReportAddress?.node.remove();
+    const path = global.CurrencyPageAddress.pathOf(global.location.href);
+    pageReportAddress = path ? createAddressOption(path) : null;
+    if (pageReportAddress) pageReportRow.prepend(pageReportAddress.node);
     pageReportRow.hidden = false;
     pageReportButton.hidden = false;
     pageReportButton.disabled = false;
@@ -484,7 +529,11 @@
     button.textContent = t("page.report.sending");
     let result;
     try {
-      result = await reportSite(pageReportReason);
+      result = await reportSite({
+        reason: pageReportResult?.reportReason,
+        details: pageReportResult?.reportDetails,
+        ...pageReportAddress?.read()
+      });
     } catch (error) {
       result = { ok: false, error: formatActionFailure(error, t("page.report.failed")) };
     }
@@ -492,6 +541,8 @@
     button.disabled = false;
     if (result?.ok) {
       button.hidden = true;
+      pageReportAddress?.node.remove();
+      pageReportAddress = null;
       pageReportNote.textContent = t("page.report.sent");
       pageReportRow.dataset.state = "success";
       // The pressed button is gone; keep keyboard focus inside the prompt.
@@ -512,46 +563,57 @@
     pageReportRow = null;
     pageReportButton = null;
     pageReportNote = null;
-    pageReportReason = null;
+    pageReportResult = null;
+    pageReportAddress = null;
     pageRememberRow = null;
     pageRememberButton = null;
     pageRememberNote = null;
+    pageQuietRow = null;
     pageQuietButton = null;
+    pageNeverButton = null;
   }
 
   // Saves "not on this site", closes the offer and says so, with Undo.
-  async function handlePageQuietAction() {
-    if (!pageQuietButton || typeof quietSite !== "function") return;
-    const button = pageQuietButton;
+  function handlePageQuietAction() {
+    return stopOffering(quietSite, () => announceStopped("page.quiet.done", unquietSite));
+  }
+
+  // The same for every site: turns off the popup's "Show the on-page Convert button".
+  function handlePageNeverAction() {
+    return stopOffering(hidePrompt, () => announceStopped("page.never.done", unhidePrompt));
+  }
+
+  async function stopOffering(save, announce) {
+    if (!pageConvertPrompt || typeof save !== "function") return;
+    const buttons = [pageQuietButton, pageNeverButton].filter(Boolean);
     const prompt = pageConvertPrompt;
-    button.disabled = true;
+    for (const button of buttons) button.disabled = true;
     cancelPagePromptDismissal();
     let result;
     try {
-      result = await quietSite();
+      result = await save();
     } catch (_error) {
       result = { ok: false };
     }
     if (pageConvertPrompt !== prompt) {
-      if (result?.ok) announceQuiet();
+      if (result?.ok) announce();
       return;
     }
     if (!result?.ok) {
-      button.disabled = false;
+      for (const button of buttons) button.disabled = false;
       if (pageConvertMessage) pageConvertMessage.textContent = t("page.quiet.failed");
       pageConvertPrompt.dataset.state = "error";
       return;
     }
     removePageConvertPrompt();
-    announceQuiet();
+    announce();
   }
 
-  function announceQuiet() {
-    const canUndo = typeof unquietSite === "function";
-    showToast(t("page.quiet.done"), canUndo
+  function announceStopped(messageKey, undo) {
+    showToast(t(messageKey), typeof undo === "function"
       ? {
         actionLabel: t("page.quiet.undo"),
-        onAction: () => unquietSite(),
+        onAction: () => undo(),
         autoDismiss: true,
         duration: 8000
       }
@@ -618,6 +680,7 @@
     pageConvertMessage.textContent = t("page.prompt.message", { currency: settings.toCurrency });
     pageConvertButton.textContent = t("page.prompt.convert");
     if (pageQuietButton) pageQuietButton.textContent = t("page.quiet.action");
+    if (pageNeverButton) pageNeverButton.textContent = t("page.never.action");
     if (pagePromptRate) setPageConvertPromptRate(pagePromptRate);
   }
 
@@ -870,6 +933,7 @@
     if (options.actionLabel && typeof options.onAction === "function") {
       toast.setAttribute("role", "group");
       toast.setAttribute("aria-label", t("page.toast.group"));
+      const address = options.addressPath ? createAddressOption(options.addressPath) : null;
       const action = document.createElement("button");
       action.type = "button";
       action.className = "ccp-toast-action";
@@ -881,7 +945,7 @@
         action.disabled = true;
         action.setAttribute("aria-busy", "true");
         try {
-          const result = await options.onAction();
+          const result = await options.onAction(address?.read());
           if (result?.ok === false) {
             throw new Error(
               result.error || t("page.toast.actionIncomplete", { action: options.actionLabel })
@@ -908,6 +972,10 @@
       dismiss.setAttribute("aria-label", t("page.toast.dismiss"));
       onControl(dismiss, "click", () => removeToast());
       toast.appendChild(dismiss);
+      if (address) {
+        toast.dataset.ccpAddress = "true";
+        toast.appendChild(address.node);
+      }
     }
 
     document.body.appendChild(toast);

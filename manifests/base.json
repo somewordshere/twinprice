@@ -38,6 +38,7 @@
         "shared/i18n.js",
         "shared/translations-page.js",
         "shared/messages.js",
+        "shared/page-address.js",
         "content/number-parser.js",
         "content/detector.js",
         "content/conversion-registry.js",

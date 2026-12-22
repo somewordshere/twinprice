@@ -2312,6 +2312,72 @@ test("converted price appearance previews live, persists, and styles the page", 
   await expect(reopenedPopup.getByRole("button", { name: "Reset appearance" })).toBeFocused();
 });
 
+test("colors are picked inside the popup and saved, and the background can be turned off", async ({
+  context,
+  extensionWorker,
+  extensionId
+}) => {
+  await seedExtension(extensionWorker, { settings: { fromCurrency: "USD" } });
+  const shop = await context.newPage();
+  await serveFixture(shop, SHOP_URL, SHOP_HTML);
+  await shop.goto(SHOP_URL);
+  expect((await runPageCommand(extensionWorker, "RUN_SITE_CONVERSION")).ok).toBe(true);
+  const badge = shop.locator(".ccp-badge").first();
+  const stored = (key) => extensionWorker.evaluate(async (name) => (await chrome.storage.sync.get(name))[name], key);
+
+  const popup = await openPopupForPage(context, extensionId, shop);
+  await popup.getByText("Page options", { exact: true }).click();
+  const panel = popup.locator("#colorPanel");
+  const textColor = popup.locator("#convertedTextColor");
+  const backgroundColor = popup.locator("#convertedBackgroundColor");
+  await expect(panel).toBeHidden();
+
+  // The browser's own picker must not open: in Firefox on Windows it closes the popup.
+  await popup.evaluate(() => {
+    document.addEventListener("click", (event) => {
+      if (event.target.type === "color") window.__nativePickerBlocked = event.defaultPrevented;
+    });
+  });
+  await textColor.click();
+  expect(await popup.evaluate(() => window.__nativePickerBlocked)).toBe(true);
+  await expect(panel).toBeVisible();
+  await panel.getByRole("button", { name: "#1D4ED8" }).click();
+  await expect(popup.locator("#convertedTextColorHex")).toHaveValue("#1D4ED8");
+  await expect.poll(() => stored("convertedTextColor")).toBe("#1d4ed8");
+  await expect(badge).toHaveCSS("color", "rgb(29, 78, 216)");
+
+  // The other color input takes the panel over, and the sliders work from the keyboard.
+  await backgroundColor.click();
+  await expect(panel).toBeVisible();
+  await popup.locator("#colorLightness").focus();
+  await popup.keyboard.press("Home");
+  await expect.poll(() => stored("convertedBackgroundColor")).toBe("#000000");
+  await popup.keyboard.press("End");
+  await expect.poll(() => stored("convertedBackgroundColor")).toBe("#ffffff");
+  expect(await stored("convertedTextColor")).toBe("#1d4ed8");
+  await popup.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(backgroundColor).toBeFocused();
+
+  const toggle = popup.getByRole("checkbox", { name: "Show a background behind converted prices" });
+  await backgroundColor.click();
+  await toggle.uncheck();
+  await expect(panel).toBeHidden();
+  await expect(backgroundColor).toBeDisabled();
+  await expect(popup.getByRole("radio", { name: "Pill" })).toBeDisabled();
+  await expect(popup.locator("#appearancePreview")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect.poll(() => stored("showConvertedBackground")).toBe(false);
+  await expect(badge).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(badge).toHaveCSS("box-shadow", "none");
+  await expect(badge).toHaveCSS("color", "rgb(29, 78, 216)");
+
+  // Turning it back on brings the chosen background back.
+  await toggle.check();
+  await expect(badge).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(badge).not.toHaveCSS("box-shadow", "none");
+  await expect(popup.getByRole("radio", { name: "Pill" })).toBeEnabled();
+});
+
 test("real extension popup, injection, dynamic conversion, and undo work together", async ({
   context,
   extensionWorker,

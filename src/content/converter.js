@@ -292,7 +292,8 @@
         ? rateError?.error || t("convert.noneConverted")
         : undefined,
       // A rate outage is not the website's fault, so it offers no report.
-      reportReason: count === 0 && !rateError ? "failed" : null
+      reportReason: count === 0 && !rateError ? "failed" : null,
+      reportDetails: reportDetails(runSettings)
     };
   }
 
@@ -301,6 +302,12 @@
     const sameAsTarget = settings.fromCurrency === "AUTO" && detection.currency === settings.toCurrency;
     const autoDetectionFailed = settings.fromCurrency === "AUTO" &&
       (!detection.currency || detection.confidence === "low");
+    // The source currency was picked by hand and the page clearly uses another
+    // one. That is the setting's doing, not the website's.
+    const otherCurrencyPicked = settings.fromCurrency !== "AUTO" &&
+      Boolean(detection.currency) &&
+      detection.confidence !== "low" &&
+      detection.currency !== settings.fromCurrency;
     return {
       ok: false,
       count: 0,
@@ -315,8 +322,21 @@
             ? t("convert.manualNotFound", { currency: settings.fromCurrency })
             : t("convert.noPrices"),
       // Which kind of "Report this website" fits. A page already in the target
-      // currency is working as intended, so it offers none.
-      reportReason: sameAsTarget ? null : autoDetectionFailed ? "no-currency" : "no-prices"
+      // currency is working as intended, so it offers none, and neither does a page
+      // in another currency than the one picked by hand.
+      reportReason: sameAsTarget || otherCurrencyPicked ? null : autoDetectionFailed ? "no-currency" : "no-prices",
+      reportDetails: reportDetails(settings)
+    };
+  }
+
+  // What a website report says about the currency, so a setting that does not fit
+  // the page can be told from a page Twinprice reads wrongly.
+  function reportDetails(usedSettings) {
+    const detection = CurrencyDetector.getPageCurrencyDetection();
+    return {
+      from: usedSettings?.fromCurrency || "AUTO",
+      detected: detection.currency || null,
+      confidence: detection.currency ? detection.confidence : null
     };
   }
 
@@ -1164,20 +1184,24 @@
   function applyConvertedAppearance(converted, { adjacent }) {
     const appearance = CurrencySettings.normalizeAppearance(settings);
     const shape = appearance.convertedShape;
+    const background = appearance.showConvertedBackground;
 
     converted.dataset.ccpShape = shape;
     for (const [property, value] of Object.entries({
       display: "inline-block",
       color: appearance.convertedTextColor,
-      "background-color": appearance.convertedBackgroundColor,
+      "background-color": background ? appearance.convertedBackgroundColor : "transparent",
       "border-radius": CurrencySettings.SHAPE_RADII[shape],
       "font-weight": "700",
       "margin-inline-start": adjacent ? "0.28em" : "0",
-      padding: "0.08em 0.34em",
+      padding: background ? "0.08em 0.34em" : "0",
       "white-space": "nowrap"
     })) {
       converted.style.setProperty(property, value, "important");
     }
+    // The stylesheet's thin edge belongs to the background and goes with it.
+    if (background) converted.style.removeProperty("box-shadow");
+    else converted.style.setProperty("box-shadow", "none", "important");
   }
 
   function updateConvertedPresentation(wrapper, nextSettings) {

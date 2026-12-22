@@ -19,6 +19,47 @@ GitHub's automatically generated source archives contain the tagged commit's sou
 The tag annotations record this distinction. Other release tags identify source
 whose `package.json` declares the release version.
 
+## Unreleased
+
+### "Never show this" on the on-page prompt
+
+Asked for in a Chrome Web Store review. The setting already existed (**Show the on-page Convert button** in **Page options**), but nothing on the prompt led to it.
+
+- The untouched on-page prompt has a second small button, **Never show this**, beside **Not on this site**. It turns off **Show the on-page Convert button** for every website, closes the prompt in all open tabs, and shows a notice with **Undo** that says where to turn it back on. No new stored data.
+- `src/content/content.js`: a change to `showPagePrompt` alone no longer reloads the page's settings in full, which would have cleared the notice and its **Undo**.
+- The new text is translated into all fifteen languages. Native speakers have not reviewed the translations.
+- `tests/e2e/remember-site.spec.js`: a new test covers the button, a second open tab, **Undo** and a later visit.
+
+### Website reports say more, and can name the page
+
+A report named only the website, which was too little to find what failed (issue #10).
+
+- **Report this website** also sends whether the source currency was automatic or picked by hand, which currency was detected and how sure the detection was. None of it is personal.
+- **Include this page's address**: a box beside the report button in the on-page prompt, the conversion notice, the popup and Firefox's consent window. It starts unticked every time and shows exactly what would be sent, such as `shop.example/cart`. Anything after `?` or `#` and any `;jsessionid=` part is removed (`src/shared/page-address.js`), and a path over 300 characters is not offered.
+- The note beside the button now says that details of the failure are sent and that reports are public.
+- `website/worker.js` checks the new fields against fixed formats and adds them to the GitHub issue. Reports from versions up to 2.9.1 still work. **Deploy the website before this version reaches the stores**, or the new details are ignored.
+- `privacy-policy.md`, the Chrome privacy answers and the website's guide and about pages describe the new fields. The website's privacy page is rebuilt from the policy at release.
+- The new text is translated into all fifteen languages, and the website's into all twenty-two. Native speakers have not reviewed the translations.
+- Tests cover the path cleaning, the fields the service refuses, an unticked box in the prompt, a ticked one in the notice and the popup, and the unticked box in Firefox's consent window. Pressing **Send report** in that window is not tested, because Firefox's own permission question follows it.
+
+### Picked colors are saved, and the background can be turned off
+
+- In Firefox on Windows, a color picked for converted prices was not saved: the browser's color window took focus from the popup, the popup closed, and the color was lost. Pressing a color button now opens a picker inside the popup, in Chrome too, with twelve ready-made colors and sliders for hue, saturation and lightness (`src/popup/color-picker.js`). The hex fields work as before.
+- **Show a background behind converted prices** in **Converted price appearance**: when it is off, converted prices are plain colored text with no background, edge or padding. The background color and shape are kept and come back when it is turned on again. Stored with the other settings in sync storage (`showConvertedBackground`, default `true`).
+- The new text is translated into all fifteen languages. Native speakers have not reviewed the translations.
+- Tests: `tests/popup-color-picker.test.js` for the color conversion, a Chrome test for the picker and the background option, and a Firefox check that the browser's own picker stays closed and the color is saved.
+
+### No report for a source currency picked by hand (issue #10)
+
+A report for www.thomann.ro said "No prices were found", but its shop pages convert. With another source currency picked by hand, such as GBP, they convert nothing and the report gave the same reason. Whether that is what happened to the person who reported it is not known.
+
+- `src/content/converter.js`: **Report this website** is no longer offered when the source currency was picked by hand and the page clearly uses another one. The message still names the currency that was not found. A page whose currency is unsure, or is the picked one, still offers the report.
+- `tests/e2e/site-report.spec.js`: a page in pounds with US dollars picked offers no report in the notice or the popup.
+
+### Checks for all of the above
+
+- 2026-12-22: `npm run verify` 194 passed; `lint:firefox` 0 errors, 0 notices, 0 warnings; Chrome browser tests 120 passed; Firefox runtime tests 6 passed. None failed or were skipped.
+
 ## 2.9.1 - 2026-12-21
 
 ### Less work on pages that keep changing (speed audit 2026-12-21)

@@ -9,12 +9,23 @@
   const params = new URLSearchParams(window.location.search);
   const site = params.get("site") || "";
   const reason = params.get("reason") || "failed";
+  const path = params.get("path") || "";
+  const details = {
+    from: params.get("from"),
+    detected: params.get("detected"),
+    confidence: params.get("confidence")
+  };
+  const addressRow = document.getElementById("reportAddressRow");
+  const addressInput = document.getElementById("reportAddress");
+  const addressText = document.getElementById("reportAddressText");
   const messageNode = document.getElementById("reportMessage");
   const sendButton = document.getElementById("reportSend");
   const cancelButton = document.getElementById("reportCancel");
   const statusNode = document.getElementById("reportStatus");
   let toCurrency = null;
 
+  addressRow.hidden = !site || !path;
+  addressInput.checked = params.get("include") === "1";
   I18n.setLanguage("auto");
   render();
   ExtensionAPI.runtime.sendMessage({ type: M.GET_SETTINGS })
@@ -32,6 +43,7 @@
     document.documentElement.lang = I18n.language();
     I18n.apply(document);
     messageNode.textContent = t("page.report.consentMessage", { site });
+    addressText.textContent = t("page.report.includeAddress", { address: `${site}${path}` });
   }
 
   sendButton.addEventListener("click", async () => {
@@ -49,6 +61,9 @@
           type: M.REPORT_SITE,
           origin: `https://${site}`,
           reason,
+          details,
+          path,
+          includePath: addressInput.checked,
           to: toCurrency,
           language: I18n.language()
         }));
@@ -58,6 +73,7 @@
     }
     if (result?.ok) {
       sendButton.hidden = true;
+      addressRow.hidden = true;
       cancelButton.textContent = t("page.report.close");
       statusNode.textContent = t("page.report.sent");
       statusNode.dataset.kind = "success";

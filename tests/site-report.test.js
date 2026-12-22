@@ -8,7 +8,7 @@ const root = path.resolve(__dirname, "..");
 const EXTENSION_BASE = "chrome-extension://mocmiipnkiobjgjkfehpcmlapgjaepfk/";
 
 const context = vm.createContext({ console, Error, Object, Promise, URL, URLSearchParams, JSON });
-for (const file of ["shared/page-access.js", "background/site-report.js"]) {
+for (const file of ["shared/page-access.js", "shared/page-address.js", "background/site-report.js"]) {
   vm.runInContext(fs.readFileSync(path.join(root, "src", file), "utf8"), context, {
     filename: `src/${file}`
   });
@@ -43,9 +43,15 @@ function createReporter({ firefox = false, consent = true, status = 200, reply =
 const pageSender = { url: "https://shop.example.com/basket?order=123#pay", tab: { id: 4 } };
 const popupSender = { url: `${EXTENSION_BASE}popup/popup.html` };
 
-test("a report from a page sends only its hostname, never the path or query", async () => {
+test("a report sends the hostname, and no path or query unless the box is ticked", async () => {
   const { service, requests } = createReporter();
-  const result = await service.report({ reason: "no-prices", to: "EUR", language: "de" }, pageSender);
+  const result = await service.report({
+    reason: "no-prices",
+    to: "EUR",
+    language: "de",
+    path: "/basket",
+    details: { from: "GBP", detected: "RON", confidence: "medium" }
+  }, pageSender);
   assert.deepEqual({ ...result }, { ok: true, site: "shop.example.com" });
   assert.equal(requests.length, 1);
   const [request] = requests;
@@ -59,9 +65,55 @@ test("a report from a page sends only its hostname, never the path or query", as
     version: "2.3.4",
     browser: "chrome",
     to: "EUR",
-    language: "de"
+    language: "de",
+    from: "GBP",
+    detected: "RON",
+    confidence: "medium"
   });
   assert.doesNotMatch(request.init.body, /basket|order|123|pay/);
+});
+
+test("a ticked box adds the path, without a query, a fragment or anything it was not shown", async () => {
+  const { service, requests } = createReporter();
+  const send = async (path, includePath = true) => {
+    await service.report({ reason: "no-prices", path, includePath }, pageSender);
+    return requests.at(-1).body.page;
+  };
+  assert.equal(await send("/basket"), "/basket");
+  assert.equal(await send("/basket?order=123#pay"), "/basket");
+  assert.equal(await send("/a;jsessionid=AB12/b"), "/a/b");
+  assert.equal(await send("/x|y`z"), "/x%7Cy%60z");
+  assert.equal(await send("https://elsewhere.example.com/secret"), undefined);
+  assert.equal(await send(`/${"a".repeat(400)}`), undefined);
+  assert.equal(await send("/basket", "yes"), undefined, "only a real tick counts");
+});
+
+test("details that do not fit their format are dropped", async () => {
+  const { service, requests } = createReporter();
+  await service.report({
+    reason: "failed",
+    details: { from: "my card", detected: "<b>", confidence: "certain" }
+  }, pageSender);
+  const { from, detected, confidence } = requests[0].body;
+  assert.deepEqual({ from, detected, confidence }, { from: null, detected: null, confidence: null });
+});
+
+test("Firefox's consent window is told the path and details, and whether the box was ticked", async () => {
+  const { service, opened, requests } = createReporter({ firefox: true, consent: false });
+  await service.report({
+    reason: "no-prices",
+    path: "/basket",
+    includePath: true,
+    details: { from: "AUTO", detected: "RON", confidence: "high" }
+  }, pageSender);
+  const params = Object.fromEntries(new URL(opened[0].url).searchParams);
+  assert.deepEqual(params, {
+    site: "shop.example.com", reason: "no-prices", from: "AUTO", detected: "RON", confidence: "high",
+    path: "/basket", include: "1"
+  });
+  await service.report({ reason: "no-prices", path: "/basket" }, pageSender);
+  assert.equal(new URL(opened[1].url).searchParams.has("include"), false);
+  assert.equal(requests.length, 0);
 });
 
 test("the popup names the page it reports, and an unknown reason becomes failed", async () => {

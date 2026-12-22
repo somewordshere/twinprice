@@ -132,7 +132,53 @@ test("'Not on this site' closes the offer, keeps it away on later visits, and Un
   await expect(shop.locator("ccp-conversion")).toHaveCount(0);
 });
 
-test("the offer's 'Not on this site' button is gone once the prompt has been used", async ({
+function pagePromptSetting(extensionWorker) {
+  return extensionWorker.evaluate(async () => (
+    (await chrome.storage.sync.get("showPagePrompt")).showPagePrompt
+  ));
+}
+
+test("'Never show this' turns the offer off on every website, and Undo brings it back", async ({
+  context,
+  extensionWorker
+}) => {
+  const otherUrl = "https://other-shop.twinprice-fixture.com/catalog";
+  await seedExtension(extensionWorker, { settings: { fromCurrency: "USD", showPagePrompt: true } });
+  const shop = await context.newPage();
+  await serve(shop, SHOP_URL, SHOP_HTML);
+  await shop.goto(SHOP_URL);
+  const other = await context.newPage();
+  await serve(other, otherUrl, SHOP_HTML);
+  await other.goto(otherUrl);
+  await expect(other.locator(".ccp-page-prompt")).toBeVisible();
+  // Focus keeps the offer from leaving by itself, so only the setting can close it.
+  await other.locator(".ccp-page-prompt-action").focus();
+  await shop.bringToFront();
+
+  const prompt = shop.locator(".ccp-page-prompt");
+  await prompt.getByRole("button", { name: "Never show this" }).click();
+  await expect(prompt).toHaveCount(0);
+  await expect(other.locator(".ccp-page-prompt")).toHaveCount(0);
+  const toast = shop.locator(".ccp-toast");
+  await expect(toast).toContainText("The Convert button won't appear on websites anymore.");
+  expect(await pagePromptSetting(extensionWorker)).toBe(false);
+  // It is not a choice about this site.
+  expect(await quietSites(extensionWorker)).toEqual({});
+  // The notice outlives the settings change it caused, so Undo stays reachable.
+  await shop.waitForTimeout(500);
+
+  await toast.getByRole("button", { name: "Undo" }).click();
+  await expect(prompt).toBeVisible();
+  expect(await pagePromptSetting(extensionWorker)).toBe(true);
+
+  await prompt.getByRole("button", { name: "Never show this" }).click();
+  await expect(prompt).toHaveCount(0);
+  await other.reload();
+  await other.waitForTimeout(1500);
+  await expect(other.locator(".ccp-page-prompt")).toHaveCount(0);
+});
+
+test("the offer's 'Not on this site' and 'Never show this' buttons are gone once the prompt has been used", async ({
   context,
   extensionWorker
 }) => {
@@ -145,6 +191,7 @@ test("the offer's 'Not on this site' button is gone once the prompt has been use
   await prompt.getByRole("button", { name: "Convert prices" }).click();
   await expect(prompt).toHaveAttribute("data-state", "success");
   await expect(prompt.getByRole("button", { name: "Not on this site" })).toBeHidden();
+  await expect(prompt.getByRole("button", { name: "Never show this" })).toBeHidden();
 });
 
 test("a site marked 'Not on this site' is skipped by 'Convert all websites automatically'", async ({

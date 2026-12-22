@@ -17,6 +17,7 @@ const convertedTextColorHexInput = document.getElementById("convertedTextColorHe
 const convertedBackgroundColorInput = document.getElementById("convertedBackgroundColor");
 const convertedBackgroundColorHexInput = document.getElementById("convertedBackgroundColorHex");
 const convertedShapeInputs = [...document.querySelectorAll("input[name='convertedShape']")];
+const showConvertedBackgroundInput = document.getElementById("showConvertedBackground");
 const appearancePreviewNode = document.getElementById("appearancePreview");
 const appearanceContrastNode = document.getElementById("appearanceContrast");
 const appearanceAnnouncementNode = document.getElementById("appearanceAnnouncement");
@@ -87,11 +88,27 @@ let availableRatesSource = null;
 let catalogResult = null;
 let quickConversionTimer = null;
 let appearanceAnnouncementTimer = null;
+const colorPicker = CurrencyPopupColorPicker.create({
+  panel: document.getElementById("colorPanel"),
+  swatchRow: document.getElementById("colorSwatches"),
+  sliders: {
+    h: document.getElementById("colorHue"),
+    s: document.getElementById("colorSaturation"),
+    l: document.getElementById("colorLightness")
+  },
+  inputs: [convertedTextColorInput, convertedBackgroundColorInput],
+  titleFor: (input) => t(input === convertedTextColorInput ? "popup.textColor" : "popup.background")
+});
 let quickConversionRequestId = 0;
 let rateHistoryRequestId = 0;
 let renderedHistoryPair = null;
 let pageConversionError = null;
 let reportReason = null;
+let reportDetails = null;
+let reportPath = null;
+const reportAddressRow = document.getElementById("reportAddressRow");
+const reportAddressInput = document.getElementById("reportAddress");
+const reportAddressText = document.getElementById("reportAddressText");
 let primaryActionBusy = false;
 let popupReady = false;
 let popupLocked = false;
@@ -830,6 +847,10 @@ function bindAppearanceControls() {
       saveSettings();
     });
   }
+  showConvertedBackgroundInput.addEventListener("change", () => {
+    updateAppearancePreview();
+    saveSettings();
+  });
   resetAppearanceButton.addEventListener("click", () => {
     applyAppearanceSettings(CurrencySettings.DEFAULTS);
     saveSettings();
@@ -898,6 +919,7 @@ function applyAppearanceSettings(settings, { announce = true } = {}) {
   clearHexColorError(convertedTextColorHexInput);
   clearHexColorError(convertedBackgroundColorHexInput);
   for (const input of convertedShapeInputs) input.checked = input.value === shape;
+  showConvertedBackgroundInput.checked = appearance.showConvertedBackground;
   updateAppearancePreview({ announce });
 }
 
@@ -906,29 +928,38 @@ function updateAppearancePreview({ announce = true } = {}) {
     CurrencySettings.DEFAULTS.convertedTextColor;
   const backgroundColor = CurrencySettings.normalizeHexColor(convertedBackgroundColorInput.value) ||
     CurrencySettings.DEFAULTS.convertedBackgroundColor;
+  const background = showConvertedBackgroundInput.checked;
   const shape = selectedConvertedShape();
   const radius = CurrencySettings.SHAPE_RADII[shape] ||
     CurrencySettings.SHAPE_RADII[CurrencySettings.DEFAULTS.convertedShape];
 
   appearancePreviewNode.style.color = textColor;
-  appearancePreviewNode.style.backgroundColor = backgroundColor;
+  appearancePreviewNode.style.backgroundColor = background ? backgroundColor : "transparent";
+  appearancePreviewNode.style.padding = background ? "" : "0";
   appearancePreviewNode.style.borderRadius = radius;
-  appearancePreviewNode.setAttribute("aria-label", t("popup.previewAfterAria", {
-    text: textColor.toUpperCase(),
-    background: backgroundColor.toUpperCase()
-  }));
+  const plainPreview = t("popup.previewAfterPlain", { text: textColor.toUpperCase() });
+  appearancePreviewNode.setAttribute("aria-label", background
+    ? t("popup.previewAfterAria", {
+      text: textColor.toUpperCase(),
+      background: backgroundColor.toUpperCase()
+    })
+    : plainPreview);
 
-  const contrast = colorContrastRatio(textColor, backgroundColor);
-  const result = describeContrast(contrast);
+  // Without a background the price sits on the website's own, which is unknown here.
+  const result = background
+    ? describeContrast(colorContrastRatio(textColor, backgroundColor))
+    : { kind: "unknown", text: t("popup.contrastUnknown") };
   appearanceContrastNode.dataset.kind = result.kind;
   appearanceContrastNode.textContent = result.text;
-  updateAppearanceResetState();
+  updateAppearanceAvailability();
   if (announce) {
-    scheduleAppearanceAnnouncement(t("popup.previewAnnouncement", {
-      text: textColor.toUpperCase(),
-      background: backgroundColor.toUpperCase(),
-      contrast: result.text
-    }));
+    scheduleAppearanceAnnouncement(background
+      ? t("popup.previewAnnouncement", {
+        text: textColor.toUpperCase(),
+        background: backgroundColor.toUpperCase(),
+        contrast: result.text
+      })
+      : plainPreview);
   }
 }
 
@@ -969,8 +1000,18 @@ function scheduleAppearanceAnnouncement(message) {
   }, 300);
 }
 
-function updateAppearanceResetState() {
-  resetAppearanceButton.disabled = !popupReady || popupLocked;
+function updateAppearanceAvailability() {
+  const interactive = popupReady && !popupLocked;
+  resetAppearanceButton.disabled = !interactive;
+  // A background color and a shape show only on a background.
+  for (const control of [
+    convertedBackgroundColorInput,
+    convertedBackgroundColorHexInput,
+    ...convertedShapeInputs
+  ]) {
+    control.disabled = !interactive || !showConvertedBackgroundInput.checked;
+  }
+  colorPicker.sync();
 }
 
 function saveSettings({ syncPage = true } = {}) {
@@ -1013,10 +1054,7 @@ function setPopupInteractivity(enabled) {
     ...selectMenus.map((menu) => menu.button),
     convertedTextColorInput,
     convertedTextColorHexInput,
-    convertedBackgroundColorInput,
-    convertedBackgroundColorHexInput,
-    ...convertedShapeInputs,
-    resetAppearanceButton,
+    showConvertedBackgroundInput,
     showPagePromptInput,
     autoConvertAllSitesInput,
     enabledInput,
@@ -1038,7 +1076,7 @@ function setPopupInteractivity(enabled) {
   }
   updateSecondaryActions();
   updatePrimaryActionLabel();
-  updateAppearanceResetState();
+  updateAppearanceAvailability();
 }
 
 function readSettingsFromControls() {
@@ -1052,6 +1090,7 @@ function readSettingsFromControls() {
     convertedTextColor: convertedTextColorInput.value,
     convertedBackgroundColor: convertedBackgroundColorInput.value,
     convertedShape: selectedConvertedShape(),
+    showConvertedBackground: showConvertedBackgroundInput.checked,
     showPagePrompt: showPagePromptInput.checked,
     autoConvertAllSites: autoConvertAllSitesInput.checked
   };
@@ -1366,7 +1405,7 @@ async function convertWholeSite() {
       : `${t("popup.noPrices")}${result?.error ? ` ${result.error}` : ""}`,
     hasConversions ? "success" : "warning"
   );
-  showReportSite(hasConversions ? null : result.reportReason);
+  showReportSite(hasConversions ? null : result.reportReason, result.reportDetails);
   const cachedPart = result.staleRates
     ? t(result.cacheAgeLabel ? "popup.cachedAge" : "popup.cached", { age: result.cacheAgeLabel })
     : "";
@@ -1483,8 +1522,9 @@ function moveFocusBeforeHiding(node, wasFocused = node?.contains(document.active
 
 // Offered under the status when a page converts nothing for a reason that may be
 // the website's (not a rate outage, not a page already in your currency).
-function showReportSite(reason) {
+function showReportSite(reason, details = null) {
   reportReason = reason || null;
+  reportDetails = details;
   reportSiteNode.hidden = !reportReason;
   if (!reportReason) return;
   reportSiteButton.hidden = false;
@@ -1497,6 +1537,11 @@ function showReportSite(reason) {
     // The background refuses a page without a hostname; the note just stays short.
   }
   reportSiteNote.textContent = t("page.report.note", { site });
+  // Unticked every time, and the text beside the box is exactly what would be sent.
+  reportPath = CurrencyPageAddress.pathOf(activeTab?.url);
+  reportAddressInput.checked = false;
+  reportAddressRow.hidden = !reportPath;
+  reportAddressText.textContent = t("page.report.includeAddress", { address: `${site}${reportPath}` });
   delete reportSiteNode.dataset.state;
 }
 
@@ -1513,6 +1558,9 @@ async function reportActiveSite() {
       type: M.REPORT_SITE,
       origin: activeTab?.url,
       reason: reportReason,
+      details: reportDetails,
+      path: reportPath,
+      includePath: reportAddressInput.checked,
       to: toCurrencySelect.value,
       language: I18n.language(),
       openConsent: true
@@ -1523,6 +1571,7 @@ async function reportActiveSite() {
   reportSiteButton.disabled = false;
   if (result?.ok) {
     reportSiteButton.hidden = true;
+    reportAddressRow.hidden = true;
     reportSiteNote.textContent = t("page.report.sent");
     reportSiteNode.dataset.state = "success";
     return;

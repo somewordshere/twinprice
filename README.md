@@ -24,7 +24,7 @@ Detection, conversion, and rendering all happen inside your browser. The only th
 
 ### On the page
 
-Prices are detected locally as a page opens. The prompt appears only once a supported price is found, and it states the rate before you accept. Left alone, it goes away after six seconds; it waits while the pointer or keyboard focus is on it, and once **Convert prices** is pressed it stays to show the result and **Undo**.
+Prices are detected locally as a page opens. The prompt appears only once a supported price is found, and it states the rate before you accept. Left alone, it goes away after six seconds; it waits while the pointer or keyboard focus is on it, and once **Convert prices** is pressed it stays to show the result and **Undo**. **Not on this site** stops the prompt on one website, and **Never show this** stops it on all of them.
 
 | Conversion offered | Whole page converted |
 | --- | --- |
@@ -50,7 +50,7 @@ Earlier screenshots are preserved in the [legacy screenshot archive](screenshots
 - Keep the popup focused on the current site, currency pair, and one adaptive page-conversion action, with less-used controls in closed disclosures.
 - Scan ordinary webpages locally as they open and show the on-page conversion prompt only after a supported price is found.
 - Remember a manual source currency or `AUTO` mode for websites that should convert automatically.
-- Report a website that will not convert in one press, from the prompt, the conversion notice or the popup. Only its hostname is sent.
+- Report a website that will not convert in one press, from the prompt, the conversion notice or the popup. Its hostname and a few technical details are sent; the page's address only if you tick its box.
 - Use recent cached rates immediately while refreshing them in the background.
 
 ## 🧭 How to use it
@@ -61,7 +61,7 @@ Choose your target currency in the popup and set the source to **AUTO** or a spe
 
 ### Customize converted prices
 
-In **Page options**, use **Converted price appearance** to change price colors and shape. Use **App theme** and **Language** to change the interface.
+In **Page options**, use **Converted price appearance** to change price colors and shape, or to turn off the background behind converted prices. Use **App theme** and **Language** to change the interface.
 
 ### Convert a custom amount
 
@@ -122,7 +122,7 @@ These are heuristic confidence scores, not calibrated probabilities.
 
 Twinprice detects and converts prices in your browser. Page text, prices, full URLs, and browsing history stay there. Twinprice fetches the currency catalog and looks up rates by ISO currency code through Frankfurter.
 
-**Report this website** sends a public site's hostname, failure reason, browser, extension version, target currency, and interface language to Twinprice. Reports create or update a public GitHub issue. Firefox asks for permission on the first report.
+**Report this website** sends a public site's hostname, failure reason, browser, extension version, target currency, and interface language to Twinprice, with the source-currency setting and the currency detected on the page. The page's path is included only if you tick **Include this page's address**; anything after `?` or `#` is never sent. Reports create or update a public GitHub issue. Firefox asks for permission on the first report.
 
 | Permission | Why it is needed |
 | --- | --- |

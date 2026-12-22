@@ -197,9 +197,11 @@ assert.deepEqual(
     "../shared/translations-app.js",
     "../shared/messages.js",
     "../shared/page-access.js",
+    "../shared/page-address.js",
     "../shared/content-script-resources.js",
     "../content/number-parser.js",
     "settings-controller.js",
+    "color-picker.js",
     "popup.js"
   ],
   "popup classic scripts must preserve their dependency order"
@@ -235,6 +237,7 @@ const runtimeFiles = [
   "src/popup/popup.html",
   "src/popup/popup.js",
   "src/popup/settings-controller.js",
+  "src/popup/color-picker.js",
   "src/shared/browser-api.js",
   "src/shared/currencies.js",
   "src/shared/settings.js",
@@ -243,6 +246,7 @@ const runtimeFiles = [
   "src/shared/translations-app.js",
   "src/shared/messages.js",
   "src/shared/page-access.js",
+  "src/shared/page-address.js",
   "src/shared/content-script-resources.js",
   "src/background/http.js",
   "src/background/catalog-snapshot.js",

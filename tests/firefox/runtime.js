@@ -80,6 +80,24 @@ test("Firefox page access and popup handlers convert and undo a real webpage", {
       "document.querySelector('#rememberSiteHelp').textContent"
     );
     assert.match(rememberSiteHelp, /Converts prices automatically/);
+
+    // Firefox's own color picker is a system window that closes the popup on Windows,
+    // so the popup's picker has to take the click and save the color itself.
+    assert.equal(await evaluatePopup(
+      popupScript,
+      popupContext.context,
+      "(() => { const input = document.querySelector('#convertedTextColor'); " +
+        "const click = new MouseEvent('click', { bubbles: true, cancelable: true }); " +
+        "input.dispatchEvent(click); " +
+        "document.querySelector('.color-swatch[data-color=\"#1d4ed8\"]').click(); " +
+        "return click.defaultPrevented && !document.querySelector('#colorPanel').hidden; })()"
+    ), true);
+    await waitForPopup(
+      driver,
+      popupScript,
+      popupContext.context,
+      "browser.storage.sync.get('convertedTextColor').then((stored) => stored.convertedTextColor === '#1d4ed8')"
+    );
     await evaluatePopup(
       popupScript,
       popupContext.context,
@@ -581,11 +599,20 @@ test("Firefox opens its consent window for a website report and sends nothing be
     const consentUrl = new URL(consentAddress);
     assert.equal(consentUrl.searchParams.get("site"), FIXTURE_HOST);
     assert.equal(consentUrl.searchParams.get("reason"), "no-prices");
+    assert.equal(consentUrl.searchParams.get("from"), "USD");
+    assert.equal(consentUrl.searchParams.has("include"), false);
     const message = await driver.wait(until.elementLocated(By.id("reportMessage")), FIREFOX_TIMEOUT_MS);
     await driver.wait(async () => (await message.getText()).includes(FIXTURE_HOST), FIREFOX_TIMEOUT_MS);
     const send = await driver.findElement(By.id("reportSend"));
     await driver.wait(async () => send.isEnabled(), FIREFOX_TIMEOUT_MS);
     assert.equal(await send.getText(), "Send report");
+    const address = await driver.findElement(By.id("reportAddress"));
+    assert.equal(await address.isDisplayed(), true);
+    assert.equal(await address.isSelected(), false, "the page address is never included unasked");
+    assert.equal(
+      await driver.findElement(By.id("reportAddressText")).getText(),
+      `Include this page's address: ${FIXTURE_HOST}${new URL(emptyUrl).pathname}`
+    );
   } finally {
     if (driver) {
       if (installedAddonId) {

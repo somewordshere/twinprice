@@ -82,8 +82,10 @@ price values, and visited URLs are not sent.
 twinprice.com endpoint allows requests from the extension, so the manifest is
 unchanged. It is offered only after a conversion fails, and only a press sends
 anything: the site's hostname, the failure reason, the extension version and
-browser, the target currency code and the interface language. Never the page
-address, path, query, title or contents.
+browser, the source and target currency codes, the currency detected on the page and
+how sure the detection was, and the interface language. The page's path is added only
+if the user ticks **Include this page's address**, which starts unticked and shows
+exactly what would be sent. Never the query, fragment, title or contents.
 
 ### Remote code
 
@@ -105,8 +107,9 @@ Chrome Storage Sync. Recent currencies, remembered origins, origins marked **Not
 count, the prices-converted total, and exchange-rate data are cached locally. Only currency codes are sent to
 Frankfurter.
 
-When the user presses **Report this website**, the hostname of that one website is
-sent to the developer (twinprice.com) and published as a GitHub issue so the
+When the user presses **Report this website**, the hostname of that one website,
+and the page's path if the user ticked its box, is sent to the developer
+(twinprice.com) and published as a GitHub issue so the
 problem can be fixed. Nothing is sent without that press.
 
 The interface language is a display preference. It is not personal information,
@@ -114,7 +117,7 @@ location, or any other category the dashboard asks about, and it is never transm
 
 When the dashboard asks which data is **collected**, answer according to the exact wording shown by the current dashboard:
 
-- If “collected” means transmitted off the user's device to the developer or a third party, do not select website content. Select **Web history** and explain: "Only when the user presses Report this website after a failed conversion: the hostname of that one website (no path, query, title or contents) is sent to the developer so the problem can be fixed. Nothing is sent automatically."
+- If “collected” means transmitted off the user's device to the developer or a third party, do not select website content. Select **Web history** and explain: "Only when the user presses Report this website after a failed conversion: the hostname of that one website, and the page's path only if the user ticks a box that starts unticked (never the query, title or contents), is sent to the developer so the problem can be fixed. Nothing is sent automatically."
 - If the dashboard explicitly treats local access or local processing as collection, select **Website content** and explain that it is processed locally only for the user-facing conversion feature and is never transmitted or retained.
 
 Do not claim collection of:
@@ -124,14 +127,14 @@ Do not claim collection of:
 - Authentication information
 - Personal communications
 - Location
-- Browsing history sent off-device, beyond the one hostname in a website report the user sends
+- Browsing history sent off-device, beyond the one website, and optionally one page path, in a report the user sends
 - Financial or payment information
 
 Prices shown publicly on shopping webpages are processed as webpage content, not collected as the user's personal financial information.
 
 ### Limited Use certification
 
-The extension's use of webpage access is limited to its single user-facing purpose: detecting and converting prices. Data is not used for advertising, profiling, credit decisions, sale, or unrelated purposes. The developer does not allow humans to read user webpage data. The one exception is the hostname of a website the user chooses to report: pressing **Report this website**, which states that only that name is sent, is the user's affirmative agreement for the developer to read it and publish it as a GitHub issue so the problem can be fixed. Names of private networks (`.local`, `.corp`, `.internal` and similar) are never sent, and twinprice.com refuses names that public DNS does not know or that point only to private addresses.
+The extension's use of webpage access is limited to its single user-facing purpose: detecting and converting prices. Data is not used for advertising, profiling, credit decisions, sale, or unrelated purposes. The developer does not allow humans to read user webpage data. The one exception is the hostname of a website the user chooses to report, and the page's path if the user ticks its box: pressing **Report this website**, which states what is sent and that reports are public, is the user's affirmative agreement for the developer to read it and publish it as a GitHub issue so the problem can be fixed. Names of private networks (`.local`, `.corp`, `.internal` and similar) are never sent, and twinprice.com refuses names that public DNS does not know or that point only to private addresses.
 
 ### Privacy policy URL
 

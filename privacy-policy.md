@@ -80,12 +80,16 @@ When a conversion fails, the on-page prompt, the conversion notice and the popup
 offer **Report this website**. Nothing is sent unless the user presses it. Each
 press sends one HTTPS request to https://twinprice.com/api/report containing only:
 
-- The website's hostname, such as `shop.example`, never the page address, its path
-  or query, its title or its contents
+- The website's hostname, such as `shop.example`
+- The page's path, such as `/cart`, only if the user ticks **Include this page's
+  address**. The box starts unticked every time and shows exactly what would be sent.
+  Anything after `?` or `#` is removed. The page's title and contents are never sent
 - Why the conversion failed: no prices found, the source currency not detected,
   or the conversion failed
 - The extension version and whether it is the Chrome, Edge or Firefox build
 - The selected target currency code and the interface language
+- Whether the source currency was automatic or picked by hand (and which one), which
+  currency was detected on the page and how sure the detection was
 
 The report is filed as a public issue in the extension's GitHub repository
 (https://github.com/somewordshere/twinprice/issues), one issue per website, so the
@@ -114,16 +118,18 @@ be removed, open an issue at the address under Contact.
 The developer does not:
 
 - Collect or sell personal information
-- Collect browsing history (a website report contains only the one hostname the user
-  chose to report)
+- Collect browsing history (a website report contains only the one website the user
+  chose to report, and one page's path if the user ticks its box)
 - Use analytics or advertising trackers
 - Use data for personalized advertising
 - Share webpage content, highlighted text, or visited URLs with third parties, apart
-  from the hostname in a website report the user sends, which is looked up in
-  Cloudflare's public DNS and published on GitHub
+  from a website report the user sends: its hostname is looked up in Cloudflare's
+  public DNS, and the hostname and any page path the user chose to include are
+  published on GitHub
 - Allow humans to read user webpage data. The only user data people can read is the
-  hostname in a website report, which the user sends deliberately by pressing
-  **Report this website** and which is published as a public GitHub issue
+  hostname in a website report, and the page's path if the user ticked its box, which
+  the user sends deliberately by pressing **Report this website** and which are
+  published as a public GitHub issue
 
 A reason pressed on the goodbye page after uninstalling (see below) is not
 personal information: it holds only the reason, a browser family and a language.
@@ -156,9 +162,9 @@ Twinprice's disclosed single purpose and is handled in accordance
 with the Chrome Web Store User Data Policy, including the Limited Use
 requirements. It is not used for advertising, profiling, credit decisions, sale,
 or unrelated purposes, and humans are not allowed to read webpage data. The one
-exception is the hostname of a website the user chooses to report: pressing
-**Report this website** is the user's affirmative agreement for that hostname to be
-read by the developer and published, so the problem can be fixed.
+exception is the hostname of a website the user chooses to report, and the page's
+path if the user ticks its box: pressing **Report this website** is the user's
+affirmative agreement for them to be read by the developer and published, so the problem can be fixed.
 
 ## Data retention and deletion
 

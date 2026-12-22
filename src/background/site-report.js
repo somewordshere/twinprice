@@ -1,9 +1,11 @@
 // "Report this website" sends the name of a site that would not convert to
 // twinprice.com, which files it as a GitHub issue. Nothing is sent until the user
-// presses the button, and only the hostname leaves the browser: never the path,
-// the query or anything from the page.
+// presses the button. The hostname goes with it, and the page's path only if the
+// person ticked its box: never the query or anything from the page.
 (function initializeSiteReport(global) {
   const ENDPOINT = "https://twinprice.com/api/report";
+  const CONFIDENCES = Object.freeze(["high", "medium", "low"]);
+  const CURRENCY_CODE = /^[A-Z]{3}$/;
   const REASONS = Object.freeze(["no-prices", "no-currency", "failed"]);
   const FETCH_TIMEOUT_MS = 8000;
   // Firefox asks for consent before an add-on sends the sites someone visits.
@@ -23,6 +25,7 @@
     api,
     http = global.CurrencyHttp,
     pageAccess = global.CurrencyPageAccess,
+    pageAddress = global.CurrencyPageAddress,
     userAgent = global.navigator?.userAgent || ""
   }) {
     function hostnameOf(pageUrl) {
@@ -58,14 +61,34 @@
 
     // A web page cannot show Firefox's consent prompt, so a press on the page
     // opens a small Twinprice window that can. After one yes, reports go straight out.
-    async function openConsentWindow(site, reason) {
-      const query = new URLSearchParams({ site, reason }).toString();
-      const url = api.runtime.getURL(`${CONSENT_PAGE}?${query}`);
+    // It gets the path either way, so the box can be offered there too.
+    async function openConsentWindow(site, reason, details, path, includePath) {
+      const query = new URLSearchParams({ site, reason });
+      for (const [key, value] of Object.entries(details)) if (value) query.set(key, value);
+      if (path) query.set("path", path);
+      if (path && includePath) query.set("include", "1");
+      const url = api.runtime.getURL(`${CONSENT_PAGE}?${query.toString()}`);
       if (api.windows?.create) {
-        await api.windows.create({ url, type: "popup", width: 420, height: 360 });
+        await api.windows.create({ url, type: "popup", width: 420, height: 400 });
       } else {
         await api.tabs.create({ url });
       }
+    }
+
+    function readDetails(value) {
+      const code = (candidate) => (CURRENCY_CODE.test(candidate || "") ? candidate : null);
+      return {
+        from: value?.from === "AUTO" ? "AUTO" : code(value?.from),
+        detected: code(value?.detected),
+        confidence: CONFIDENCES.includes(value?.confidence) ? value.confidence : null
+      };
+    }
+
+    // Cleaned again here, whatever the page or the popup passed.
+    function readPath(site, value) {
+      return typeof value === "string" && value.startsWith("/")
+        ? pageAddress.pathOf(`https://${site}${value}`)
+        : null;
     }
 
     async function report(message, sender) {
@@ -74,6 +97,9 @@
         return { ok: false, error: "This page cannot be reported.", errorKey: "error.reportPage" };
       }
       const reason = REASONS.includes(message?.reason) ? message.reason : "failed";
+      const details = readDetails(message?.details);
+      const path = readPath(site, message?.path);
+      const includePath = message?.includePath === true;
 
       // The popup asks for the window too (openConsent): Firefox can close a popup
       // when its own consent prompt appears, which would drop the report.
@@ -86,7 +112,7 @@
             errorKey: "error.reportDeclined"
           };
         }
-        await openConsentWindow(site, reason);
+        await openConsentWindow(site, reason, details, path, includePath);
         return { ok: false, consentWindow: true };
       }
 
@@ -96,7 +122,9 @@
         version: api.runtime.getManifest().version,
         browser: browserName(),
         to: typeof message?.to === "string" ? message.to : null,
-        language: typeof message?.language === "string" ? message.language : null
+        language: typeof message?.language === "string" ? message.language : null,
+        ...details,
+        ...(path && includePath ? { page: path } : {})
       };
       let response;
       try {

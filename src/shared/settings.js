@@ -9,6 +9,7 @@
     convertedTextColor: "#166534",
     convertedBackgroundColor: "#dcfce7",
     convertedShape: "rounded",
+    showConvertedBackground: true,
     showPagePrompt: true,
     autoConvertAllSites: false
   });
@@ -32,7 +33,8 @@
     "displayMode",
     "convertedTextColor",
     "convertedBackgroundColor",
-    "convertedShape"
+    "convertedShape",
+    "showConvertedBackground"
   ]);
   const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
 
@@ -59,6 +61,9 @@
       convertedShape: CONVERTED_SHAPES.includes(value?.convertedShape)
         ? value.convertedShape
         : DEFAULTS.convertedShape,
+      showConvertedBackground: typeof value?.showConvertedBackground === "boolean"
+        ? value.showConvertedBackground
+        : DEFAULTS.showConvertedBackground,
       showPagePrompt: typeof value?.showPagePrompt === "boolean"
         ? value.showPagePrompt
         : DEFAULTS.showPagePrompt,
@@ -79,6 +84,7 @@
         !normalizeHexColor(value.convertedTextColor) ||
         !normalizeHexColor(value.convertedBackgroundColor) ||
         !CONVERTED_SHAPES.includes(value.convertedShape) ||
+        typeof value.showConvertedBackground !== "boolean" ||
         typeof value.showPagePrompt !== "boolean" ||
         typeof value.autoConvertAllSites !== "boolean") {
       return null;
@@ -102,6 +108,7 @@
       convertedTextColor: normalizeHexColor(value.convertedTextColor),
       convertedBackgroundColor: normalizeHexColor(value.convertedBackgroundColor),
       convertedShape: value.convertedShape,
+      showConvertedBackground: value.showConvertedBackground,
       showPagePrompt: value.showPagePrompt,
       autoConvertAllSites: value.autoConvertAllSites
     };
@@ -119,7 +126,8 @@
         DEFAULTS.convertedBackgroundColor,
       convertedShape: CONVERTED_SHAPES.includes(value?.convertedShape)
         ? value.convertedShape
-        : DEFAULTS.convertedShape
+        : DEFAULTS.convertedShape,
+      showConvertedBackground: value?.showConvertedBackground !== false
     };
   }
 

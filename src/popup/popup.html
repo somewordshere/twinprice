@@ -123,6 +123,10 @@
 
         <div id="reportSite" class="report-site" hidden>
           <button id="reportSiteButton" class="report-site-action" type="button" data-i18n="page.report.action">Report this website</button>
+          <label id="reportAddressRow" class="report-site-address" hidden>
+            <input id="reportAddress" type="checkbox">
+            <span id="reportAddressText"></span>
+          </label>
           <p id="reportSiteNote" class="report-site-note" role="status" aria-live="polite"></p>
         </div>
 
@@ -231,6 +235,27 @@
               </div>
               <p id="colorFormatHelp" class="color-format-help" data-i18n="popup.hexFormat">Hex format: #RRGGBB</p>
 
+              <div id="colorPanel" class="color-panel" role="group" hidden>
+                <div id="colorSwatches" class="color-swatches"></div>
+                <label class="color-slider">
+                  <span data-i18n="popup.pickerHue">Hue</span>
+                  <input id="colorHue" type="range" min="0" max="360">
+                </label>
+                <label class="color-slider">
+                  <span data-i18n="popup.pickerSaturation">Saturation</span>
+                  <input id="colorSaturation" type="range" min="0" max="100">
+                </label>
+                <label class="color-slider">
+                  <span data-i18n="popup.pickerLightness">Lightness</span>
+                  <input id="colorLightness" type="range" min="0" max="100">
+                </label>
+              </div>
+
+              <label class="background-toggle">
+                <input id="showConvertedBackground" type="checkbox" checked disabled>
+                <span data-i18n="popup.showBackground">Show a background behind converted prices</span>
+              </label>
+
               <fieldset class="shape-picker">
                 <legend data-i18n="popup.shape">Shape</legend>
                 <div class="shape-options">
@@ -295,9 +320,11 @@
     <script src="../shared/translations-app.js"></script>
     <script src="../shared/messages.js"></script>
     <script src="../shared/page-access.js"></script>
+    <script src="../shared/page-address.js"></script>
     <script src="../shared/content-script-resources.js"></script>
     <script src="../content/number-parser.js"></script>
     <script src="settings-controller.js"></script>
+    <script src="color-picker.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>
