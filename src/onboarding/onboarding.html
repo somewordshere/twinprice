@@ -26,66 +26,64 @@
       </header>
 
       <section class="card" aria-labelledby="currencyHeading">
-        <div class="step-number" aria-hidden="true"><span>1</span></div>
-        <div class="step-body">
+        <div class="card-head">
+          <div class="step-number" aria-hidden="true"><span>1</span></div>
           <h2 id="currencyHeading" data-i18n="onboarding.currencyHeading">Which currency do you think in?</h2>
-          <p class="help" data-i18n="onboarding.currencyHelp">Prices will be converted into this one. You can change it any time from the toolbar popup.</p>
-          <div class="field">
-            <label class="label" for="homeCurrency" data-i18n="onboarding.yourCurrency">Your currency</label>
-            <select id="homeCurrency" class="select" disabled>
-              <option data-i18n="onboarding.loadingCurrencies">Loading currencies…</option>
-            </select>
-            <p id="currencyNote" class="note" role="status"></p>
-          </div>
+        </div>
+        <p class="help" data-i18n="onboarding.currencyHelp">Prices will be converted into this one. You can change it any time from the toolbar popup.</p>
+        <div class="field">
+          <label class="label" for="homeCurrency" data-i18n="onboarding.yourCurrency">Your currency</label>
+          <select id="homeCurrency" class="select" disabled>
+            <option data-i18n="onboarding.loadingCurrencies">Loading currencies…</option>
+          </select>
+          <p id="currencyNote" class="note" role="status"></p>
         </div>
       </section>
 
       <section class="card" aria-labelledby="tabsHeading">
-        <div class="step-number" aria-hidden="true"><span>2</span></div>
-        <div class="step-body">
+        <div class="card-head">
+          <div class="step-number" aria-hidden="true"><span>2</span></div>
           <h2 id="tabsHeading" data-i18n="onboarding.tabsHeading">Switch on the tabs you already have open</h2>
-          <p class="help" data-i18n="onboarding.tabsHelp">Twinprice loads itself into pages as they open, so tabs you opened before installing it are not being watched yet. This turns them on without a reload. Allow site access if your browser asks.</p>
-          <button id="activateTabs" type="button" class="button" data-i18n="onboarding.activateTabs">Activate my open tabs</button>
-          <p id="tabsNote" class="note" role="status"></p>
         </div>
+        <p class="help" data-i18n="onboarding.tabsHelp">Twinprice loads itself into pages as they open, so tabs you opened before installing it are not being watched yet. This turns them on without a reload. Allow site access if your browser asks.</p>
+        <button id="activateTabs" type="button" class="button" data-i18n="onboarding.activateTabs">Activate my open tabs</button>
+        <p id="tabsNote" class="note" role="status"></p>
       </section>
 
       <section class="card" aria-labelledby="modeHeading">
-        <div class="step-number" aria-hidden="true"><span>3</span></div>
-        <div class="step-body">
+        <div class="card-head">
+          <div class="step-number" aria-hidden="true"><span>3</span></div>
           <h2 id="modeHeading" data-i18n="onboarding.modeHeading">How should Twinprice work?</h2>
-          <p class="help" data-i18n="onboarding.modeHelp">You can change this any time in the popup's Page options.</p>
-          <fieldset class="choices" aria-labelledby="modeHeading">
-            <label class="choice">
-              <span class="choice-mark"><input type="radio" name="mode" value="ask" id="modeAsk" checked disabled></span>
-              <span>
-                <strong data-i18n="onboarding.modeAsk">Ask me on each site</strong>
-                <small data-i18n="onboarding.modeAskHelp">A Convert button appears on pages with prices. On shops you use often, Twinprice offers to convert on every visit.</small>
-              </span>
-            </label>
-            <label class="choice">
-              <span class="choice-mark"><input type="radio" name="mode" value="all" id="modeAll" disabled></span>
-              <span>
-                <strong data-i18n="onboarding.modeAll">Convert every site automatically</strong>
-                <small data-i18n="onboarding.modeAllHelp">Prices are converted as soon as they appear on any website, without asking. Price scanning stays on this device.</small>
-              </span>
-            </label>
-          </fieldset>
-          <p id="modeNote" class="note" role="status"></p>
         </div>
+        <p class="help" data-i18n="onboarding.modeHelp">You can change this any time in the popup's Page options.</p>
+        <fieldset class="choices" aria-labelledby="modeHeading">
+          <label class="choice">
+            <span class="choice-mark"><input type="radio" name="mode" value="ask" id="modeAsk" checked disabled></span>
+            <span>
+              <strong data-i18n="onboarding.modeAsk">Ask me on each site</strong>
+              <small data-i18n="onboarding.modeAskHelp">A Convert button appears on pages with prices. On shops you use often, Twinprice offers to convert on every visit.</small>
+            </span>
+          </label>
+          <label class="choice">
+            <span class="choice-mark"><input type="radio" name="mode" value="all" id="modeAll" disabled></span>
+            <span>
+              <strong data-i18n="onboarding.modeAll">Convert every site automatically</strong>
+              <small data-i18n="onboarding.modeAllHelp">Prices are converted as soon as they appear on any website, without asking. Price scanning stays on this device.</small>
+            </span>
+          </label>
+        </fieldset>
+        <p id="modeNote" class="note" role="status"></p>
       </section>
 
       <section class="card card-quiet" aria-labelledby="accessHeading">
-        <div class="step-body">
-          <h2 id="accessHeading" data-i18n="onboarding.accessHeading">Why the install asked for access to every site</h2>
-          <p class="help" data-i18n="onboarding.accessHelp">A price can be on any shop, so the detector has to be allowed to look at any page. That permission is what lets Twinprice notice a price without you clicking anything first.</p>
-          <ul class="facts">
-            <li><strong data-i18n="onboarding.fact1Title">Reading is all it does.</strong> <span data-i18n="onboarding.fact1Body">Detection, conversion and drawing happen on your machine.</span></li>
-            <li><strong data-i18n="onboarding.fact2Title">No browsing data is sent.</strong> <span data-i18n="onboarding.fact2Body">Not page text, not prices, not the addresses you visit.</span></li>
-            <li><strong data-i18n="onboarding.fact3Title">One thing leaves your browser:</strong> <span id="fact3Body">a three-letter code such as <code>USD</code>, to fetch that day's reference rate.</span></li>
-            <li><strong data-i18n="onboarding.fact4Title">No advertising, analytics or tracking.</strong> <span data-i18n="onboarding.fact4Body">The source is public under the MIT licence.</span></li>
-          </ul>
-        </div>
+        <h2 id="accessHeading" data-i18n="onboarding.accessHeading">Why the install asked for access to every site</h2>
+        <p class="help" data-i18n="onboarding.accessHelp">A price can be on any shop, so the detector has to be allowed to look at any page. That permission is what lets Twinprice notice a price without you clicking anything first.</p>
+        <ul class="facts">
+          <li><strong data-i18n="onboarding.fact1Title">Reading is all it does.</strong> <span data-i18n="onboarding.fact1Body">Detection, conversion and drawing happen on your machine.</span></li>
+          <li><strong data-i18n="onboarding.fact2Title">No browsing data is sent.</strong> <span data-i18n="onboarding.fact2Body">Not page text, not prices, not the addresses you visit.</span></li>
+          <li><strong data-i18n="onboarding.fact3Title">One thing leaves your browser:</strong> <span id="fact3Body">a three-letter code such as <code>USD</code>, to fetch that day's reference rate.</span></li>
+          <li><strong data-i18n="onboarding.fact4Title">No advertising, analytics or tracking.</strong> <span data-i18n="onboarding.fact4Body">The source is public under the MIT licence.</span></li>
+        </ul>
       </section>
 
       <footer class="footer">

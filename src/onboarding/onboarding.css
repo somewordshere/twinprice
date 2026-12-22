@@ -100,8 +100,6 @@ body {
 
 /* Cards ------------------------------------------------------------------- */
 .card {
-  display: flex;
-  gap: 16px;
   padding: 22px;
   margin-bottom: 16px;
   background: var(--bg-card);
@@ -111,6 +109,10 @@ body {
 }
 .card-quiet { background: var(--bg-quiet); box-shadow: none; }
 
+/* Only the title stands beside the number. Everything under it uses the card's whole
+   width, so the space on its left and right is the same. */
+.card-head { display: flex; gap: 12px; align-items: baseline; }
+
 /* Step numbers and radio buttons are centred on the capital letters of the title
    beside them. Centring on its line is a pixel or two off, by an amount that depends
    on the font. So each marker's holder has no height and stands on the title's
@@ -118,7 +120,6 @@ body {
 .step-number {
   position: relative;
   flex: 0 0 28px;
-  align-self: baseline;
   top: -0.5cap;
   height: 0;
   font-size: 17px;
@@ -137,9 +138,9 @@ body {
   color: #fff;
   font-size: 14px;
 }
-.step-body { flex: 1 1 auto; align-self: baseline; min-width: 0; }
-/* As tall as the step number, so the space above both is the same as beside them. */
+/* As tall as the step number, so the number does not reach above the card's padding. */
 .card h2 { margin: 0 0 6px; font-size: 17px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
+.card-head h2 { margin-bottom: 10px; }
 .help { margin: 0 0 14px; color: var(--text-secondary); font-size: 14px; }
 
 /* Field ------------------------------------------------------------------- */
@@ -245,10 +246,5 @@ body {
 
 @media (max-width: 560px) {
   .hero h1 { font-size: 25px; }
-  .card { flex-direction: column; gap: 12px; }
-  /* Above the title here, not beside it. */
-  .step-number { top: 0; align-self: flex-start; }
-  .step-number span { position: static; }
-  .step-body { align-self: stretch; }
   .footer { flex-direction: column-reverse; align-items: stretch; }
 }

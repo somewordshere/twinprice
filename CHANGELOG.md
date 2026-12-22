@@ -34,11 +34,12 @@ Turning **Show conversion notification** on and off a few times made the popup l
 - Measured in the real Chrome popup with the processor slowed six times, one run of each build: one click settled in 319 ms in 2.10.0 and 71 ms now; ten clicks worked the rate out 20 times before and not at all now. Not measured in Firefox.
 - Checks (2026-12-22): Chrome browser tests 124 passed and Firefox runtime tests 6 passed, on this code just before the version number changed; they were not repeated on the packages. With the final version number, project checks and 194 unit tests passed and `lint:firefox` reported 0 errors, 0 notices, 0 warnings. An earlier Chrome run beside four other test jobs had two timeouts; both tests passed when repeated and in the full run counted here.
 
-### Welcome page markers sit level with their titles
+### Welcome page cards are balanced, and markers sit level with their titles
 
+- The content of each welcome page card has the same space on the left and right. The step number took a column of its own, which pushed everything to the right of it. Only the title stands beside the number now, on phones too, and the rest uses the card's whole width.
 - The step numbers and radio buttons on the welcome page are centred on the capital letters beside them. 2.10.0 centred them on the text's line, which left the titles about a pixel too low with the Windows font (`src/onboarding/onboarding.css`).
 - The radio buttons are 16 px and use the page's own colors. Unselected, Chrome drew a brown-grey dot in dark mode.
-- `tests/e2e/setup-regressions.spec.js`: the alignment test now measures capital letters instead of line boxes, and fails on the 2.10.0 layout. The nine Chrome tests for the welcome page and nearby screens passed after this change; the full Chrome and Firefox runs above were made before it and not repeated. In Firefox the layout was measured on the page opened as a file.
+- `tests/e2e/setup-regressions.spec.js`: the alignment test now measures capital letters instead of line boxes, checks that the space left and right of each card's content is the same, and fails on the 2.10.0 layout. `tests/e2e/language.spec.js` follows the new markup. The nine Chrome tests for the welcome page and nearby screens passed after this change; the full Chrome and Firefox runs above were made before it and not repeated. In Firefox the layout was measured on the page opened as a file.
 
 ## 2.10.0 - 2026-12-22
 

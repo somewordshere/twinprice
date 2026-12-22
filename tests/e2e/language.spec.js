@@ -247,7 +247,7 @@ test("the welcome page fits a phone screen in every language and links to help i
     await expect(setup.locator("html")).toHaveAttribute("lang", language);
     const layout = await setup.evaluate(() => ({
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      steps: [...document.querySelectorAll(".step-number")].map((node) => {
+      steps: [...document.querySelectorAll(".step-number span")].map((node) => {
         const box = node.getBoundingClientRect();
         return Math.round(box.width) === Math.round(box.height);
       })

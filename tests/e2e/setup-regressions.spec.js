@@ -134,7 +134,7 @@ test("setup stays on 'ask me' when site access for every site is declined", asyn
   expect(saved).not.toBe(true);
 });
 
-test("welcome page cards line up: step numbers, radio buttons and the space at the bottom", async ({ context, extensionWorker, extensionId }) => {
+test("welcome page cards line up: step numbers, radio buttons and the space around the content", async ({ context, extensionWorker, extensionId }) => {
   await seedExtension(extensionWorker);
   const setup = await context.newPage();
   await setup.goto(`chrome-extension://${extensionId}/onboarding/onboarding.html`);
@@ -156,8 +156,15 @@ test("welcome page cards line up: step numbers, radio buttons and the space at t
     };
     return [...document.querySelectorAll(".card")].map((card) => {
       const number = card.querySelector(".step-number span");
-      const shown = [...card.querySelectorAll(".step-body *")].filter((node) => node.textContent.trim());
+      const shown = [...card.querySelectorAll("*")].filter((node) => node.textContent.trim());
+      const box = card.getBoundingClientRect();
+      // The title may stand beside a number; what is under it starts at the card's edge.
+      const sides = [...card.querySelectorAll(":scope > .help, :scope > .choices")].map((node) => {
+        const inner = node.getBoundingClientRect();
+        return (inner.left - box.left) - (box.right - inner.right);
+      });
       return {
+        sides,
         number: number ? capitalsMiddle(card.querySelector("h2")) - boxMiddle(number) : 0,
         radios: [...card.querySelectorAll(".choice")]
           .map((choice) => capitalsMiddle(choice.querySelector("strong")) - boxMiddle(choice.querySelector("input"))),
@@ -168,6 +175,8 @@ test("welcome page cards line up: step numbers, radio buttons and the space at t
   expect(cards).toHaveLength(4);
   for (const card of cards) {
     for (const offset of [card.number, ...card.radios]) expect(Math.abs(offset)).toBeLessThan(0.5);
+    expect(card.sides.length).toBeGreaterThan(0);
+    for (const difference of card.sides) expect(Math.abs(difference)).toBeLessThan(0.5);
     expect(Math.abs(card.space - cards[0].space)).toBeLessThan(1);
   }
 });
