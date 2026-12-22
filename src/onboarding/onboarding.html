@@ -26,7 +26,7 @@
       </header>
 
       <section class="card" aria-labelledby="currencyHeading">
-        <div class="step-number" aria-hidden="true">1</div>
+        <div class="step-number" aria-hidden="true"><span>1</span></div>
         <div class="step-body">
           <h2 id="currencyHeading" data-i18n="onboarding.currencyHeading">Which currency do you think in?</h2>
           <p class="help" data-i18n="onboarding.currencyHelp">Prices will be converted into this one. You can change it any time from the toolbar popup.</p>
@@ -41,7 +41,7 @@
       </section>
 
       <section class="card" aria-labelledby="tabsHeading">
-        <div class="step-number" aria-hidden="true">2</div>
+        <div class="step-number" aria-hidden="true"><span>2</span></div>
         <div class="step-body">
           <h2 id="tabsHeading" data-i18n="onboarding.tabsHeading">Switch on the tabs you already have open</h2>
           <p class="help" data-i18n="onboarding.tabsHelp">Twinprice loads itself into pages as they open, so tabs you opened before installing it are not being watched yet. This turns them on without a reload. Allow site access if your browser asks.</p>
@@ -51,20 +51,20 @@
       </section>
 
       <section class="card" aria-labelledby="modeHeading">
-        <div class="step-number" aria-hidden="true">3</div>
+        <div class="step-number" aria-hidden="true"><span>3</span></div>
         <div class="step-body">
           <h2 id="modeHeading" data-i18n="onboarding.modeHeading">How should Twinprice work?</h2>
           <p class="help" data-i18n="onboarding.modeHelp">You can change this any time in the popup's Page options.</p>
           <fieldset class="choices" aria-labelledby="modeHeading">
             <label class="choice">
-              <input type="radio" name="mode" value="ask" id="modeAsk" checked disabled>
+              <span class="choice-mark"><input type="radio" name="mode" value="ask" id="modeAsk" checked disabled></span>
               <span>
                 <strong data-i18n="onboarding.modeAsk">Ask me on each site</strong>
                 <small data-i18n="onboarding.modeAskHelp">A Convert button appears on pages with prices. On shops you use often, Twinprice offers to convert on every visit.</small>
               </span>
             </label>
             <label class="choice">
-              <input type="radio" name="mode" value="all" id="modeAll" disabled>
+              <span class="choice-mark"><input type="radio" name="mode" value="all" id="modeAll" disabled></span>
               <span>
                 <strong data-i18n="onboarding.modeAll">Convert every site automatically</strong>
                 <small data-i18n="onboarding.modeAllHelp">Prices are converted as soon as they appear on any website, without asking. Price scanning stays on this device.</small>

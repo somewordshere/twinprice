@@ -144,26 +144,30 @@ test("welcome page cards line up: step numbers, radio buttons and the space at t
       const box = node.getBoundingClientRect();
       return box.top + box.height / 2;
     };
-    const lineMiddle = (node) => {
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      const line = range.getClientRects()[0];
-      return line.top + line.height / 2;
+    // The middle of the title's capital letters, which is what the eye lines up. The
+    // middle of its line is a pixel or two higher, depending on the font.
+    const capitalsMiddle = (node) => {
+      const probe = document.createElement("span");
+      probe.style.cssText = "display: inline-block; width: 0; height: 1cap; vertical-align: baseline";
+      node.prepend(probe);
+      const middle = boxMiddle(probe);
+      probe.remove();
+      return middle;
     };
     return [...document.querySelectorAll(".card")].map((card) => {
-      const number = card.querySelector(".step-number");
+      const number = card.querySelector(".step-number span");
       const shown = [...card.querySelectorAll(".step-body *")].filter((node) => node.textContent.trim());
       return {
-        number: number ? lineMiddle(card.querySelector("h2")) - boxMiddle(number) : 0,
+        number: number ? capitalsMiddle(card.querySelector("h2")) - boxMiddle(number) : 0,
         radios: [...card.querySelectorAll(".choice")]
-          .map((choice) => lineMiddle(choice.querySelector("strong")) - boxMiddle(choice.querySelector("input"))),
+          .map((choice) => capitalsMiddle(choice.querySelector("strong")) - boxMiddle(choice.querySelector("input"))),
         space: card.getBoundingClientRect().bottom - Math.max(...shown.map((node) => node.getBoundingClientRect().bottom))
       };
     });
   });
   expect(cards).toHaveLength(4);
   for (const card of cards) {
-    for (const offset of [card.number, ...card.radios]) expect(Math.abs(offset)).toBeLessThan(0.75);
+    for (const offset of [card.number, ...card.radios]) expect(Math.abs(offset)).toBeLessThan(0.5);
     expect(Math.abs(card.space - cards[0].space)).toBeLessThan(1);
   }
 });

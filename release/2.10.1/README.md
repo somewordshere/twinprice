@@ -7,6 +7,7 @@ Release prepared 2026-12-22.
 - Changing a setting under **Page options** no longer makes the Twinprice window lag, most noticeably when you turned **Show conversion notification** on and off a few times. The converted amount and the rate at the top no longer flash each time.
 - The switch or menu you are using stays in place when a message appears above it. Before, the message pushed it away from the pointer.
 - Turning on **Show conversion notification** now checks the page you are on for prices once instead of twice.
+- On the welcome page, the step numbers and round buttons sit level with their text, and the button that isn't selected no longer looks like a grey dot in dark mode.
 
 ### Privacy
 
@@ -15,12 +16,13 @@ Release prepared 2026-12-22.
 ### Tests
 
 - One new Chrome test covers the rate, the currency lists, the position of the switch and the single page check. It fails on the 2.10.0 package, at the position check.
+- The welcome page's alignment test now measures the letters instead of the lines they stand on. It fails on the 2.10.0 layout.
 - Speed test (2026-12-22): the real Chrome popup with the processor slowed six times, one run of each build, 2.10.0 against this code. One click on **Show conversion notification** settled in 319 ms before and 71 ms after. Ten clicks worked the rate out 20 times before and not at all after.
 - How the popup looks while it is used was not measured in Firefox. The popup code is the same there.
 
 ### Validation
 
-All 124 Chrome browser tests (123 in 2.10.0 plus 1 new) and all 6 Firefox runtime tests passed, none skipped (2026-12-22). They ran on this release's code just before the version number changed from 2.10.0, and were not repeated on the packages in this folder. In an earlier Chrome run, with five test jobs at once, two tests timed out; both passed when repeated and in the full run counted here. Project checks and all 194 unit tests (194 in 2.10.0) passed with the final version number. Firefox package validation reported zero errors, warnings, and notices.
+All 124 Chrome browser tests (123 in 2.10.0 plus 1 new) and all 6 Firefox runtime tests passed, none skipped (2026-12-22). They ran before the version number changed from 2.10.0 and before the welcome page fix, and were not repeated on the packages in this folder. After the welcome page fix, the nine Chrome tests for that page and nearby screens passed. In Firefox its layout was measured on the page opened as a file, not in the installed extension. In an earlier Chrome run, with five test jobs at once, two tests timed out; both passed when repeated and in the full run counted here. Project checks and all 194 unit tests (194 in 2.10.0) passed on the final code. Firefox package validation reported zero errors, warnings, and notices.
 
 No text in the extension's interface or the store descriptions changed in this release.
 

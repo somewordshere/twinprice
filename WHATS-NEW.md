@@ -9,6 +9,7 @@ called Currency Converter Pro.
 - Changing a setting under **Page options** no longer makes the Twinprice window lag, most noticeably when you turned **Show conversion notification** on and off a few times. The converted amount and the rate at the top no longer flash each time.
 - The switch or menu you are using stays in place when a message appears above it. Before, the message pushed it away from the pointer.
 - Turning on **Show conversion notification** now checks the page you are on for prices once instead of twice.
+- On the welcome page, the step numbers and round buttons sit level with their text, and the button that isn't selected no longer looks like a grey dot in dark mode.
 
 ## 2.10.0 · December 22, 2026
 
