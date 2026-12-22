@@ -2395,7 +2395,7 @@ test("real extension popup, injection, dynamic conversion, and undo work togethe
 
   const popup = await openPopupForPage(context, extensionId, shop);
   await popup.setViewportSize({ width: 440, height: 600 });
-  await expect(popup.getByText("Enable converter", { exact: true })).toBeHidden();
+  await expect(popup.getByText("Twinprice is on", { exact: true })).toBeHidden();
   await expect(popup.getByRole("button", { name: "Favorite target currency" })).toHaveCount(0);
   await expect(popup.locator("#clearPage")).toBeHidden();
   await expect(popup.locator("#clearSite")).toBeHidden();
@@ -2405,21 +2405,18 @@ test("real extension popup, injection, dynamic conversion, and undo work togethe
   await expect(popup.getByRole("combobox", { name: "Target currency", exact: true })).toHaveValue(/^EUR/);
   expect(await popup.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight)).toBe(true);
 
-  // The amount row is always visible in 2.0; only Page options stays behind a disclosure.
-  await expect(popup.locator("#quickConverter")).toBeVisible();
-  await expect(popup.locator("#quickSourceRequired")).toBeVisible();
-  await expect(popup.locator("#quickConverterFields")).toBeHidden();
+  // The amount row waits for a source currency; the header says how to get one.
+  await expect(popup.locator("#rateMetaText")).toHaveText("Convert once so AUTO can identify the source currency.");
+  await expect(popup.locator("#quickConverter")).toBeHidden();
   const sourceCurrency = popup.getByRole("combobox", { name: "Source currency", exact: true });
-  await popup.getByRole("button", { name: "Choose source currency" }).click();
-  await expect(sourceCurrency).toBeFocused();
+  await sourceCurrency.click();
   await sourceCurrency.fill("USD");
   await popup.getByRole("option", { name: /^USD/ }).click();
   await expect.poll(() => extensionWorker.evaluate(async () =>
     (await chrome.storage.sync.get("fromCurrency")).fromCurrency
   )).toBe("USD");
   await expect(sourceCurrency).toHaveValue(/^USD/);
-  await expect(popup.locator("#quickSourceRequired")).toBeHidden();
-  await expect(popup.locator("#quickConverterFields")).toBeVisible();
+  await expect(popup.locator("#quickConverter")).toBeVisible();
   await expect(popup.locator("#quickResult")).toContainText("0,90");
   await popup.getByRole("textbox", { name: "Amount", exact: true }).fill("25");
   await expect(popup.locator("#quickResult")).toContainText("22,50");
@@ -2437,7 +2434,7 @@ test("real extension popup, injection, dynamic conversion, and undo work togethe
 
   await popup.getByText("Page options", { exact: true }).click();
   await expect(popup.locator("#pageOptions")).toHaveAttribute("open", "");
-  await expect(popup.getByText("Enable converter", { exact: true })).toBeVisible();
+  await expect(popup.getByText("Twinprice is on", { exact: true })).toBeVisible();
   await chooseSetting(popup, "Price display", "replace");
   await expect(popup.getByRole("combobox", { name: "Price display", exact: true })).toHaveText("Converted only");
   await expect.poll(() => extensionWorker.evaluate(async () =>

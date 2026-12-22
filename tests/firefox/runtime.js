@@ -74,12 +74,12 @@ test("Firefox page access and popup handlers convert and undo a real webpage", {
         "document.querySelector('#siteState').title.includes('provider currencies') && " +
         "!document.querySelector('#convertSite').disabled"
     );
-    const rememberSiteHelp = await evaluatePopup(
+    const siteModeHelp = await evaluatePopup(
       popupScript,
       popupContext.context,
-      "document.querySelector('#rememberSiteHelp').textContent"
+      "document.querySelector('#siteModeHelp').textContent"
     );
-    assert.match(rememberSiteHelp, /Converts prices automatically/);
+    assert.match(siteModeHelp, /^(?:The conversion notification appears here|Nothing appears on the page|Prices are converted automatically here)/);
 
     // Firefox's own color picker is a system window that closes the popup on Windows,
     // so the popup's picker has to take the click and save the color itself.

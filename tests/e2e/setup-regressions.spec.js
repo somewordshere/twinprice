@@ -133,3 +133,37 @@ test("setup stays on 'ask me' when site access for every site is declined", asyn
   const saved = await extensionWorker.evaluate(async () => (await chrome.storage.sync.get("autoConvertAllSites")).autoConvertAllSites);
   expect(saved).not.toBe(true);
 });
+
+test("welcome page cards line up: step numbers, radio buttons and the space at the bottom", async ({ context, extensionWorker, extensionId }) => {
+  await seedExtension(extensionWorker);
+  const setup = await context.newPage();
+  await setup.goto(`chrome-extension://${extensionId}/onboarding/onboarding.html`);
+  await expect(setup.locator("#modeAsk")).toBeEnabled();
+  const cards = await setup.evaluate(() => {
+    const boxMiddle = (node) => {
+      const box = node.getBoundingClientRect();
+      return box.top + box.height / 2;
+    };
+    const lineMiddle = (node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const line = range.getClientRects()[0];
+      return line.top + line.height / 2;
+    };
+    return [...document.querySelectorAll(".card")].map((card) => {
+      const number = card.querySelector(".step-number");
+      const shown = [...card.querySelectorAll(".step-body *")].filter((node) => node.textContent.trim());
+      return {
+        number: number ? lineMiddle(card.querySelector("h2")) - boxMiddle(number) : 0,
+        radios: [...card.querySelectorAll(".choice")]
+          .map((choice) => lineMiddle(choice.querySelector("strong")) - boxMiddle(choice.querySelector("input"))),
+        space: card.getBoundingClientRect().bottom - Math.max(...shown.map((node) => node.getBoundingClientRect().bottom))
+      };
+    });
+  });
+  expect(cards).toHaveLength(4);
+  for (const card of cards) {
+    for (const offset of [card.number, ...card.radios]) expect(Math.abs(offset)).toBeLessThan(0.75);
+    expect(Math.abs(card.space - cards[0].space)).toBeLessThan(1);
+  }
+});

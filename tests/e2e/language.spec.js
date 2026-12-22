@@ -222,14 +222,14 @@ test("the popup's own links, its site messages and the page prompt follow the ch
   await expect(popup.locator(".website-link")).toHaveAttribute("href", "https://twinprice.com/ko/");
   // The test shop runs on the rate provider's own domain, which can never be an
   // automatic site; the background's reason now arrives in Korean.
-  await expect(popup.locator("#rememberSiteHelp")).toHaveText(
+  await expect(popup.locator("#siteModeHelp")).toHaveText(
     "이 환율 제공처에서는 자동 환산을 켤 수 없습니다."
   );
 
   await popup.getByText("페이지 옵션", { exact: true }).click();
   await chooseSetting(popup, "언어", "en");
   await expect(popup.locator(".brand-link")).toHaveAttribute("href", "https://twinprice.com/");
-  await expect(popup.locator("#rememberSiteHelp")).toContainText("cannot be enabled");
+  await expect(popup.locator("#siteModeHelp")).toContainText("cannot be enabled");
 });
 
 test("the welcome page fits a phone screen in every language and links to help in that language", async ({

@@ -605,7 +605,7 @@ button:disabled, select:disabled, input:disabled { cursor: not-allowed; opacity:
 .switch input:focus-visible + .switch-track { outline: 3px solid var(--focus-outline); outline-offset: 2px; }
 
 /* ==========================================================================
-   Amount row — always visible
+   Amount row — shown once a source currency is known
    ========================================================================== */
 
 .quick-converter {
@@ -626,14 +626,6 @@ button:disabled, select:disabled, input:disabled { cursor: not-allowed; opacity:
   white-space: nowrap;
   border: 0;
 }
-.quick-source-required {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-4);
-}
-.quick-source-required p { margin: 0; color: var(--text-secondary); font-size: var(--fs-sm); line-height: 1.35; }
-.quick-source-required button { min-width: 148px; min-height: 32px; padding: var(--sp-2) 9px; font-size: var(--fs-xs); }
 
 .quick-converter-grid {
   display: grid;
@@ -765,7 +757,7 @@ button:disabled, select:disabled, input:disabled { cursor: not-allowed; opacity:
 }
 .select-menu > button:hover:not(:disabled) { border-color: var(--select-arrow); background-color: var(--input-hover); }
 
-.enable-row, .remember-row, .prompt-row {
+.enable-row {
   display: flex;
   align-items: flex-start;
   gap: var(--sp-4);
@@ -773,23 +765,15 @@ button:disabled, select:disabled, input:disabled { cursor: not-allowed; opacity:
   color: var(--text-tertiary);
   cursor: pointer;
 }
-.remember-row input[type="checkbox"], .prompt-row input[type="checkbox"] {
-  flex-shrink: 0;
-  width: 16px;
-  height: 16px;
-  min-height: 16px;
-  margin: 2px 0 0;
-  cursor: pointer;
-}
-.enable-row > span, .remember-row > span, .prompt-row > span { font-size: var(--fs-sm); line-height: 1.4; }
+.enable-row > span { font-size: var(--fs-sm); line-height: 1.4; }
 .enable-row { justify-content: space-between; }
-.enable-row strong, .remember-row strong, .prompt-row strong {
+.enable-row strong {
   display: block;
   color: var(--text-primary);
   font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
 }
-.enable-row small, .remember-row small, .prompt-row small {
+.enable-row small, .site-mode small {
   display: block;
   margin-top: 2px;
   color: var(--text-secondary);
@@ -797,6 +781,25 @@ button:disabled, select:disabled, input:disabled { cursor: not-allowed; opacity:
   line-height: 1.35;
 }
 .enable-row .switch { flex: 0 0 auto; margin-top: 1px; }
+/* The website's own choice, set apart from the switches for every website. Its menu has
+   a line of its own, so the longest translations fit. */
+.site-mode {
+  display: grid;
+  gap: var(--sp-2);
+  margin: var(--sp-4) 2px;
+  padding: var(--sp-4) 0;
+  border-block: 1px solid var(--border-color);
+}
+.site-mode-label {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.site-mode small { margin-top: 0; }
+.site-mode .select-menu-list { width: 100%; max-width: none; }
 
 /* ==========================================================================
    Appearance editor

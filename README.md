@@ -65,7 +65,7 @@ In **Page options**, use **Converted price appearance** to change price colors a
 
 ### Convert a custom amount
 
-In the popup, open **Convert a custom amount** and enter a value. Choose a source currency if **AUTO** hasn’t detected one.
+In the popup, type a value under **Amount**. The field appears once a source currency is known: choose one if **AUTO** hasn’t detected it.
 
 ### Convert one highlighted price
 
@@ -73,11 +73,11 @@ Highlight the price, right-click, and select **Convert selected currency**.
 
 ### Remember a website
 
-In **Page options**, turn on **Convert this site automatically**. Twinprice remembers your source currency or **AUTO** for that site.
+In **Page options**, choose **Convert automatically** in the menu for that website. Twinprice remembers your source currency or **AUTO** for that site.
 
 ### Convert every website
 
-In **Page options**, turn on **Convert all websites automatically** to convert supported prices without a prompt. Turn off **Enable converter** to stop all scanning and conversion.
+In **Page options**, turn on **Convert all websites automatically** to convert supported prices without a prompt. Turn off the **Twinprice is on** switch to stop all scanning and conversion.
 
 ## ⚙️ How it works
 
@@ -206,7 +206,7 @@ Browse all published versions and download packages on [GitHub Releases](https:/
 
 | Version | Highlights | Download |
 | --- | --- | --- |
-| 2.10.0 | **Never show this** on the on-page prompt; picked colors are saved in Firefox on Windows; converted prices can go without a background; website reports say which currency was found and can include the page's address | [Chrome](release/2.10.0/twinprice-2.10.0-chrome.zip) · [Firefox](release/2.10.0/twinprice-2.10.0-firefox.zip) |
+| 2.10.0 | **Never show this** on the on-page prompt; picked colors are saved in Firefox on Windows; converted prices can go without a background; clearer **Page options** with one menu per website; website reports say which currency was found and can include the page's address | [Chrome](release/2.10.0/twinprice-2.10.0-chrome.zip) · [Firefox](release/2.10.0/twinprice-2.10.0-firefox.zip) |
 | 2.9.1 | Faster: about 45% less work on pages that keep changing and 11-13% faster on pages with many prices; money named with its country ("100 pesos argentinos") converts in that country's currency; "RD $" is the Dominican peso; small CFA numbers no longer convert | [Chrome](release/2.9.1/twinprice-2.9.1-chrome.zip) · [Firefox](release/2.9.1/twinprice-2.9.1-firefox.zip) |
 | 2.9.0 | Prices in 60 currencies are recognized on pages (54 before), with many more local spellings, size words such as "$1.5 million", ranges, prices without a currency sign and Taiwanese shops; far fewer non-prices and amounts that were far off; no popup text under 11 px | [Chrome](release/2.9.0/twinprice-2.9.0-chrome.zip) · [Firefox](release/2.9.0/twinprice-2.9.0-firefox.zip) |
 | 2.8.4 | The on-page buttons work on sites that block clicks (such as Guazi); tested on fifteen more Chinese shops | [Chrome](release/2.8.4/twinprice-2.8.4-chrome.zip) · [Firefox](release/2.8.4/twinprice-2.8.4-firefox.zip) |

@@ -578,7 +578,7 @@
     return stopOffering(quietSite, () => announceStopped("page.quiet.done", unquietSite));
   }
 
-  // The same for every site: turns off the popup's "Show the on-page Convert button".
+  // The same for every site: turns off the popup's "Show conversion notification".
   function handlePageNeverAction() {
     return stopOffering(hidePrompt, () => announceStopped("page.never.done", unhidePrompt));
   }

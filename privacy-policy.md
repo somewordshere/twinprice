@@ -42,7 +42,7 @@ The extension stores:
 - A cache of exchange rates, including the rate date and fetch time
 - The origins of websites the user chooses for automatic conversion
 - A source-currency mode for an automatic-conversion website, including a manual currency or `AUTO`
-- The origins of websites where the user chose **Not on this site** (or **Don't offer on this site**), so the on-page prompt and automatic conversion stay away from them
+- The origins of websites where the user chose **Not on this site** (or **Don't offer here**), so the on-page prompt and automatic conversion stay away from them
 - A count of webpages where a conversion succeeded, which of the rating reminders
   (after 5, 40 and 100 such webpages) was last shown on a webpage, and whether the
   user opened or dismissed it, used only to decide when to show that reminder
@@ -172,14 +172,14 @@ Webpage information and selected text are processed only while the relevant webp
 
 Saved settings and automatic-conversion website origins remain until the user
 changes them, clears extension data, or uninstalls the extension. Turning off the
-global **Enable converter** switch stops price scanning, prompts, and automatic
+global **Twinprice is on** switch stops price scanning, prompts, and automatic
 conversion without deleting a saved automatic-conversion origin or its
 source-currency mode.
 
-Turning off **Convert this site automatically** deletes the remembered origin and
+Changing **Convert automatically** back to **Same as all websites** deletes the remembered origin and
 its source-currency mode. Choosing **Not on this site** stores that origin and
-deletes any automatic-conversion choice for it; pressing **Undo** or unticking
-**Don't offer on this site** in the popup deletes it again. Ordinary local price detection and the on-page prompt
+deletes any automatic-conversion choice for it; pressing **Undo**, or choosing
+another option in that website's menu in the popup, deletes it again. Ordinary local price detection and the on-page prompt
 remain available while the global converter is enabled. Turning off **Convert all
 websites automatically** stores that preference and restores the original prices on
 pages it converted, without deleting websites the user marked individually.

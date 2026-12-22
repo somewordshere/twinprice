@@ -23,9 +23,10 @@ const appearanceContrastNode = document.getElementById("appearanceContrast");
 const appearanceAnnouncementNode = document.getElementById("appearanceAnnouncement");
 const resetAppearanceButton = document.getElementById("resetAppearance");
 const showPagePromptInput = document.getElementById("showPagePrompt");
-const rememberSiteInput = document.getElementById("rememberSite");
-const quietSiteInput = document.getElementById("quietSite");
-const rememberSiteHelpNode = document.getElementById("rememberSiteHelp");
+const siteModeSelect = document.getElementById("siteMode");
+const siteModeButton = document.getElementById("siteModeButton");
+const siteModeLabelNode = document.getElementById("siteModeLabel");
+const siteModeHelpNode = document.getElementById("siteModeHelp");
 const autoConvertAllSitesInput = document.getElementById("autoConvertAllSites");
 const convertSiteButton = document.getElementById("convertSite");
 const clearPageButton = document.getElementById("clearPage");
@@ -43,9 +44,6 @@ const quickResultNode = document.getElementById("quickResult");
 const quickRateInfoNode = document.getElementById("quickRateInfo");
 const quickConverterNode = document.getElementById("quickConverter");
 const pageOptionsNode = document.getElementById("pageOptions");
-const quickConverterFieldsNode = document.getElementById("quickConverterFields");
-const quickSourceRequiredNode = document.getElementById("quickSourceRequired");
-const chooseQuickSourceButton = document.getElementById("chooseQuickSource");
 const quickOutputLabelNode = document.getElementById("quickOutputLabel");
 const fromCurrencyDiscNode = document.getElementById("fromCurrencyDisc");
 const toCurrencyDiscNode = document.getElementById("toCurrencyDisc");
@@ -132,13 +130,13 @@ const currencyComboboxes = [
   createCurrencyCombobox(fromCurrencySelect, fromCurrencySearch, fromCurrencyList),
   createCurrencyCombobox(toCurrencySelect, toCurrencySearch, toCurrencyList)
 ];
-const selectMenus = [languageSelect, themeSelect, displayModeSelect].map(createSelectMenu);
+const selectMenus = [siteModeSelect, languageSelect, themeSelect, displayModeSelect].map(createSelectMenu);
 
 // Show the browser's language straight away; the saved choice replaces it once
 // the settings arrive, so nobody sees a flash of English first.
 applyLanguage("auto");
 rateMetaTextNode.textContent = t("popup.rateLoading");
-rememberSiteHelpNode.textContent = t("popup.rememberHelp");
+siteModeLabelNode.textContent = t("popup.currentPage");
 siteStateNode.textContent = t("popup.currentPage");
 quickOutputLabelNode.textContent = t("popup.result");
 
@@ -184,14 +182,7 @@ async function initialize() {
   showPagePromptInput.checked = settings.showPagePrompt;
   autoConvertAllSitesInput.checked = settings.autoConvertAllSites;
   siteStatus = statusResult;
-  rememberSiteInput.checked = Boolean(statusResult?.remembered);
-  rememberSiteInput.disabled = true;
-  quietSiteInput.checked = Boolean(statusResult?.quiet);
-  quietSiteInput.disabled = true;
-  rememberSiteInput.title = statusResult?.ok
-    ? ""
-    : I18n.localize(statusResult)?.error || t("popup.cannotRemember");
-  updateRememberSiteHelp();
+  updateSiteMode();
   // Leftover site data is only ever discovered by a failed remember/forget in
   // this popup session; a freshly opened popup never has cleanup pending.
   clearSiteButton.hidden = true;
@@ -244,15 +235,13 @@ async function initialize() {
   bindAppearanceControls();
   showPagePromptInput.addEventListener("change", () => saveSettings());
   swapButton.addEventListener("click", swapCurrencies);
-  rememberSiteInput.addEventListener("change", handleRememberSiteChange);
-  quietSiteInput.addEventListener("change", handleQuietSiteChange);
+  siteModeSelect.addEventListener("change", handleSiteModeChange);
   autoConvertAllSitesInput.addEventListener("change", handleAutoConvertAllSitesChange);
   convertSiteButton.addEventListener("click", convertWholeSite);
   clearPageButton.addEventListener("click", clearCurrentPage);
   reportSiteButton.addEventListener("click", reportActiveSite);
   clearSiteButton.addEventListener("click", clearWholeSite);
   quickAmountInput.addEventListener("input", scheduleQuickConversion);
-  chooseQuickSourceButton.addEventListener("click", () => fromCurrencySearch.focus());
   openPageOptionsButton.addEventListener("click", () => {
     pageOptionsNode.open = true;
     pageOptionsNode.scrollIntoView({ block: "nearest" });
@@ -352,7 +341,6 @@ function applyLanguage(preference) {
   populateCurrencyLists();
   renderRecentPairs();
   updateSiteState();
-  updateRememberSiteHelp();
   updateSwapState();
   updatePrimaryActionLabel();
   updateAppearancePreview({ announce: false });
@@ -704,7 +692,7 @@ function syncCurrencyComboboxes() {
   currencyComboboxes.forEach(syncCurrencyCombobox);
 }
 
-// Language, theme and price display open the same list as the currency fields, minus
+// The website, language, theme and price display menus open the same list as the currency fields, minus
 // the search box: a button shows the current choice, and the hidden select beside it
 // still holds the value, so saving and restoring settings work as they did.
 function createSelectMenu(select) {
@@ -721,7 +709,10 @@ function createSelectMenu(select) {
   button.addEventListener("keyup", (event) => {
     if (event.key === " ") event.preventDefault();
   });
-  button.addEventListener("blur", () => window.setTimeout(() => closeSelectMenu(state), 100));
+  // Back on the button by then means the list was opened again, and it stays open.
+  button.addEventListener("blur", () => window.setTimeout(() => {
+    if (document.activeElement !== button) closeSelectMenu(state);
+  }, 100));
   listbox.addEventListener("mousedown", (event) => event.preventDefault());
   listbox.addEventListener("click", (event) => {
     const option = event.target.closest("[role='option']");
@@ -1059,7 +1050,6 @@ function setPopupInteractivity(enabled) {
     autoConvertAllSitesInput,
     enabledInput,
     quickAmountInput,
-    chooseQuickSourceButton,
     openPageOptionsButton
   ]) {
     control.disabled = !interactive;
@@ -1068,8 +1058,9 @@ function setPopupInteractivity(enabled) {
     chip.disabled = !interactive;
   }
 
-  rememberSiteInput.disabled = !interactive || !siteStatus?.ok;
-  quietSiteInput.disabled = !interactive || !siteStatus?.ok;
+  // Not every page has a website whose choice can be kept.
+  siteModeSelect.disabled = !interactive || !siteStatus?.ok;
+  siteModeButton.disabled = siteModeSelect.disabled;
   if (!interactive) {
     clearPageButton.disabled = true;
     clearSiteButton.disabled = true;
@@ -1218,110 +1209,89 @@ function updateSwapState() {
     : t("popup.swap");
 }
 
-async function handleRememberSiteChange() {
+async function handleSiteModeChange() {
   const origin = getActiveOrigin();
+  const mode = siteModeSelect.value;
   if (!origin || !siteStatus?.ok) {
-    rememberSiteInput.checked = false;
+    updateSiteMode();
     setStatus(t("popup.cannotRemember"), "error");
     return;
   }
-
-  rememberSiteInput.disabled = true;
-  let setupFailureState = null;
+  const previousMode = currentSiteMode();
+  const host = safeUrl(origin)?.hostname || t("popup.thisSite");
+  siteModeButton.disabled = true;
   try {
-    if (rememberSiteInput.checked) {
-      const result = I18n.localize(await ExtensionAPI.runtime.sendMessage({ type: M.REMEMBER_SITE, origin }));
-      if (!result?.ok) {
-        setupFailureState = result;
-        siteStatus.remembered = Boolean(result?.remembered);
-        siteStatus.cleanupRequired = Boolean(result?.dataRemaining);
-        throw new Error(result?.error || t("popup.rememberFailed"));
-      }
-      siteStatus.remembered = true;
-      siteStatus.cleanupRequired = false;
-      // Remembering a site also ends "Don't offer on this site" for it.
-      siteStatus.quiet = false;
-      quietSiteInput.checked = false;
-      clearSiteButton.hidden = true;
-      updateSecondaryActions();
-      setStatus(t("popup.autoOn", { host: safeUrl(origin)?.hostname || t("popup.thisSite") }), "success");
-    } else {
-      const pageClearResult = await sendToActivePage(M.CLEAR_SITE_CONVERSION, {
-        forgetSite: false,
-        suppressPrompt: true
-      });
-      const result = I18n.localize(await ExtensionAPI.runtime.sendMessage({ type: M.FORGET_SITE, origin }));
-      if (!result?.ok) {
-        setupFailureState = result;
-        siteStatus.remembered = Boolean(result?.remembered);
-        siteStatus.cleanupRequired = Boolean(result?.dataRemaining);
-        clearSiteButton.hidden = false;
-        throw new Error(result?.error || t("popup.forgetFailed"));
-      }
-      siteStatus.remembered = false;
-      siteStatus.cleanupRequired = false;
-      clearSiteButton.hidden = true;
-      if (pageClearResult?.ok) {
-        clearPageButton.disabled = true;
-        clearPageButton.hidden = true;
-      }
-      updateSecondaryActions();
-      setStatus(
-        pageClearResult?.ok
-          ? t("popup.autoOff", { host: safeUrl(origin)?.hostname || t("popup.thisSite") })
-          : t("popup.autoOffReload"),
-        pageClearResult?.ok ? "success" : "warning"
-      );
-    }
+    if (mode === "auto") await rememberActiveSite(origin, host);
+    else if (mode === "quiet") await setActiveSiteQuiet(origin, true, t("popup.quietOn", { host }));
+    else if (previousMode === "auto") await forgetActiveSite(origin);
+    else if (previousMode === "quiet") await setActiveSiteQuiet(origin, false, sameAsAllSitesHelp());
   } catch (error) {
-    clearSiteButton.hidden = !(
-      siteStatus?.cleanupRequired || setupFailureState?.dataRemaining
-    );
-    rememberSiteInput.checked = Boolean(siteStatus?.remembered);
     setStatus(error.message, "error");
   } finally {
-    rememberSiteInput.disabled = !popupReady || popupLocked || !siteStatus?.ok;
+    siteModeButton.disabled = !popupReady || popupLocked || !siteStatus?.ok;
+    // Disabling the button took the focus away from it.
+    if (!document.activeElement || document.activeElement === document.body) siteModeButton.focus();
     updateSiteState();
     updateSecondaryActions();
   }
 }
 
-// "Don't offer on this site". Turning it on also turns off "Convert this site
-// automatically", which the background does in the same step.
-async function handleQuietSiteChange() {
-  const origin = getActiveOrigin();
-  const quiet = quietSiteInput.checked;
-  if (!origin || !siteStatus?.ok) {
-    quietSiteInput.checked = false;
-    setStatus(t("popup.cannotRemember"), "error");
-    return;
+async function rememberActiveSite(origin, host) {
+  const result = I18n.localize(await ExtensionAPI.runtime.sendMessage({ type: M.REMEMBER_SITE, origin }));
+  if (!result?.ok) {
+    siteStatus.remembered = Boolean(result?.remembered);
+    siteStatus.cleanupRequired = Boolean(result?.dataRemaining);
+    clearSiteButton.hidden = !siteStatus.cleanupRequired;
+    throw new Error(result?.error || t("popup.rememberFailed"));
   }
-  quietSiteInput.disabled = true;
-  rememberSiteInput.disabled = true;
-  try {
-    const result = I18n.localize(await ExtensionAPI.runtime.sendMessage({
-      type: M.SET_SITE_QUIET,
-      origin,
-      quiet
-    }));
-    if (!result?.ok) throw new Error(result?.error || t("error.quietFailed", { detail: "" }));
-    siteStatus.quiet = quiet;
-    if (quiet) {
-      siteStatus.remembered = false;
-      siteStatus.cleanupRequired = false;
-      rememberSiteInput.checked = false;
-    }
-    const host = safeUrl(origin)?.hostname || t("popup.thisSite");
-    setStatus(t(quiet ? "popup.quietOn" : "popup.quietOff", { host }), "success");
-  } catch (error) {
-    quietSiteInput.checked = Boolean(siteStatus?.quiet);
-    setStatus(error.message, "error");
-  } finally {
-    quietSiteInput.disabled = !popupReady || popupLocked || !siteStatus?.ok;
-    rememberSiteInput.disabled = !popupReady || popupLocked || !siteStatus?.ok;
-    updateSiteState();
-    updateSecondaryActions();
+  siteStatus.remembered = true;
+  siteStatus.cleanupRequired = false;
+  // Remembering a site also ends "Don't offer here" for it.
+  siteStatus.quiet = false;
+  clearSiteButton.hidden = true;
+  setStatus(t("popup.autoOn", { host }), "success");
+}
+
+async function forgetActiveSite(origin) {
+  // With every website converting, this one goes on converting too: the page redraws
+  // its prices itself once the choice is gone.
+  const staysAutomatic = autoConvertAllSitesInput.checked;
+  const pageClearResult = staysAutomatic
+    ? { ok: true }
+    : await sendToActivePage(M.CLEAR_SITE_CONVERSION, { forgetSite: false, suppressPrompt: true });
+  const result = I18n.localize(await ExtensionAPI.runtime.sendMessage({ type: M.FORGET_SITE, origin }));
+  if (!result?.ok) {
+    siteStatus.remembered = Boolean(result?.remembered);
+    siteStatus.cleanupRequired = Boolean(result?.dataRemaining);
+    clearSiteButton.hidden = !siteStatus.cleanupRequired;
+    throw new Error(result?.error || t("popup.forgetFailed"));
   }
+  siteStatus.remembered = false;
+  siteStatus.cleanupRequired = false;
+  clearSiteButton.hidden = true;
+  if (pageClearResult?.ok && !staysAutomatic) {
+    clearPageButton.disabled = true;
+    clearPageButton.hidden = true;
+  }
+  if (pageClearResult?.ok) setStatus(sameAsAllSitesHelp(), "success");
+  else setStatus(t("popup.autoOffReload"), "warning");
+}
+
+// "Don't offer here" also ends "Convert automatically", which the
+// background does in the same step.
+async function setActiveSiteQuiet(origin, quiet, message) {
+  const result = I18n.localize(await ExtensionAPI.runtime.sendMessage({
+    type: M.SET_SITE_QUIET,
+    origin,
+    quiet
+  }));
+  if (!result?.ok) throw new Error(result?.error || t("error.quietFailed", { detail: "" }));
+  siteStatus.quiet = quiet;
+  if (quiet) {
+    siteStatus.remembered = false;
+    siteStatus.cleanupRequired = false;
+  }
+  setStatus(message, "success");
 }
 
 async function handleAutoConvertAllSitesChange() {
@@ -1329,7 +1299,7 @@ async function handleAutoConvertAllSitesChange() {
   if (turningOn) {
     let granted = false;
     try {
-      // Keep the permission request directly in the checkbox's user gesture.
+      // Keep the permission request directly in the switch's user gesture.
       granted = await ExtensionAPI.permissions.request({ origins: ["http://*/*", "https://*/*"] });
     } catch (_error) {
       granted = false;
@@ -1432,7 +1402,6 @@ async function clearWholeSite() {
   if (!result?.ok) {
     siteStatus.remembered = Boolean(result?.remembered);
     siteStatus.cleanupRequired = true;
-    rememberSiteInput.checked = Boolean(result?.remembered);
     clearSiteButton.hidden = false;
     updateSecondaryActions();
     updateSiteState();
@@ -1441,7 +1410,6 @@ async function clearWholeSite() {
   }
   siteStatus.remembered = false;
   siteStatus.cleanupRequired = false;
-  rememberSiteInput.checked = false;
   moveFocusBeforeHiding(clearSiteButton);
   clearSiteButton.hidden = true;
   updateSecondaryActions();
@@ -1624,14 +1592,12 @@ async function calculateQuickConversion() {
     availableQuoteCurrencies = null;
     availableRatesSource = null;
     populateCurrencyLists();
-    quickSourceRequiredNode.hidden = false;
-    quickConverterFieldsNode.hidden = true;
+    // An amount has nothing to convert from yet. The header says what to do.
+    quickConverterNode.hidden = true;
     setRateHeroMessage(t("popup.needsConvertOnce"), "stale");
-    setQuickConversionState(t("popup.chooseSourceShort"), t("popup.chooseSourceDetail"), "empty");
     return;
   }
-  quickSourceRequiredNode.hidden = true;
-  quickConverterFieldsNode.hidden = false;
+  quickConverterNode.hidden = false;
   if (!currencies.includes(sourceCurrency) || !currencies.includes(targetCurrency)) {
     setRateHeroMessage(t("popup.chooseSupported"), "offline");
     setQuickConversionState(t("popup.chooseCurrencies"), t("popup.chooseSupported"), "error");
@@ -1723,16 +1689,42 @@ function setQuickConversionState(result, details, kind, fullDetails = details) {
   if (kind !== "loading") replayAnimation(quickResultNode, "is-updated");
 }
 
-function updateRememberSiteHelp() {
+// The website's own choice: "auto" (remembered), "quiet" (never offered) or "same",
+// which follows the two switches above it.
+function currentSiteMode() {
+  if (siteStatus?.quiet) return "quiet";
+  return siteStatus?.remembered ? "auto" : "same";
+}
+
+function sameAsAllSitesHelp() {
+  if (autoConvertAllSitesInput.checked) return t("popup.siteSameAuto");
+  return t(showPagePromptInput.checked ? "popup.siteSameOffer" : "popup.siteSameNothing");
+}
+
+function updateEnabledLabel() {
+  document.querySelector("#enabledLabel strong").textContent =
+    t(enabledInput.checked ? "popup.enable" : "popup.enablePaused");
+}
+
+function updateSiteMode() {
   const host = safeUrl(activeTab?.url)?.hostname;
-  rememberSiteHelpNode.textContent = siteStatus?.ok
-    ? host
-      ? t("popup.rememberHelpHost", { host })
-      : t("popup.rememberHelp")
-    : I18n.localize(siteStatus)?.error || t("popup.cannotRemember");
+  const mode = currentSiteMode();
+  siteModeSelect.value = mode;
+  syncSelectMenus();
+  siteModeLabelNode.textContent = host ? t("popup.siteOn", { host }) : t("popup.currentPage");
+  siteModeLabelNode.title = host || "";
+  if (!siteStatus?.ok) {
+    siteModeHelpNode.textContent = I18n.localize(siteStatus)?.error || t("popup.cannotRemember");
+  } else if (mode === "auto") {
+    siteModeHelpNode.textContent = t("popup.rememberHelpHost", { host: host || t("popup.thisSite") });
+  } else {
+    siteModeHelpNode.textContent = mode === "quiet" ? t("popup.quietSiteHelp") : sameAsAllSitesHelp();
+  }
 }
 
 function updateSiteState() {
+  updateEnabledLabel();
+  updateSiteMode();
   const hostname = activeTab?.url ? safeUrl(activeTab.url)?.hostname : "";
   const automatic = siteStatus?.remembered ||
     (autoConvertAllSitesInput.checked && siteStatus?.ok && !siteStatus?.quiet);

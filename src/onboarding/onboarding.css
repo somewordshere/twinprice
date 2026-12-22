@@ -125,7 +125,8 @@ body {
   font-weight: 600;
 }
 .step-body { flex: 1 1 auto; min-width: 0; }
-.card h2 { margin: 2px 0 6px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+/* As tall as the step number, so the number sits level with the first line. */
+.card h2 { margin: 0 0 6px; font-size: 17px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; }
 .help { margin: 0 0 14px; color: var(--text-secondary); font-size: 14px; }
 
 /* Field ------------------------------------------------------------------- */
@@ -157,8 +158,9 @@ body {
 }
 .choice:has(input:checked) { border-color: var(--primary-bg); box-shadow: inset 0 0 0 1px var(--primary-bg); }
 .choice:has(input:disabled) { cursor: default; opacity: 0.6; }
-.choice input { flex: 0 0 auto; margin: 3px 0 0; accent-color: var(--primary-bg); }
-.choice strong { display: block; font-size: 14px; font-weight: 600; }
+/* 4px + half of 13px is the middle of the title's 21px line. */
+.choice input { flex: 0 0 auto; width: 13px; height: 13px; margin: 4px 0 0; accent-color: var(--primary-bg); }
+.choice strong { display: block; font-size: 14px; line-height: 21px; font-weight: 600; }
 .choice small { display: block; margin-top: 2px; color: var(--text-secondary); font-size: 13px; line-height: 1.45; }
 
 /* Buttons ----------------------------------------------------------------- */
@@ -188,11 +190,15 @@ body {
 
 /* Notes and facts --------------------------------------------------------- */
 .note { margin: 9px 0 0; min-height: 1.2em; font-size: 13px; color: var(--text-secondary); }
+/* An empty note takes no room, or its card looks taller at the bottom. It stays in the
+   page rather than display: none, so screen readers still announce its first message. */
+.note:empty { margin: 0; min-height: 0; }
 .note[data-state="ok"] { color: var(--success-color); }
 .note[data-state="error"] { color: var(--error-color); }
 
 .facts { margin: 0; padding-left: 18px; color: var(--text-secondary); font-size: 14px; }
 .facts li { margin-bottom: 7px; }
+.facts li:last-child { margin-bottom: 0; }
 .facts strong { color: var(--text-primary); font-weight: 600; }
 .facts code { font-family: var(--font-mono); font-size: 12.5px; }
 

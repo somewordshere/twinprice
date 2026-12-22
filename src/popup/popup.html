@@ -87,13 +87,9 @@
 
         <button id="convertSite" class="primary" type="button" disabled>Turn on and convert page</button>
 
-        <section id="quickConverter" class="quick-converter" aria-labelledby="quickConverterTitle">
+        <section id="quickConverter" class="quick-converter" aria-labelledby="quickConverterTitle" hidden>
           <h2 id="quickConverterTitle" class="quick-converter-title" data-i18n="popup.quickTitle">Convert a custom amount</h2>
-          <div id="quickSourceRequired" class="quick-source-required" hidden>
-            <p data-i18n="popup.quickNeedsSource">Choose a source currency before converting an amount.</p>
-            <button id="chooseQuickSource" class="secondary" type="button" data-i18n="popup.chooseSource" disabled>Choose source currency</button>
-          </div>
-          <div id="quickConverterFields" class="quick-converter-grid">
+          <div class="quick-converter-grid">
             <label class="field" for="quickAmount">
               <span data-i18n="popup.amount">Amount</span>
               <input id="quickAmount" type="text" inputmode="decimal" autocomplete="off" value="1" disabled>
@@ -137,67 +133,48 @@
           <div class="page-options-content">
             <div class="enable-row">
               <span>
-                <label id="enabledLabel" for="enabled"><strong data-i18n="popup.enable">Enable converter</strong></label>
-                <small id="enabledHelp" data-i18n="popup.enableHelp">Pause or resume price detection and conversion without changing automatic-site choices.</small>
+                <label id="enabledLabel" for="enabled"><strong data-i18n="popup.enable">Twinprice is on</strong></label>
+                <small id="enabledHelp" data-i18n="popup.enableHelp">Turn off to pause Twinprice everywhere. Your settings are kept.</small>
               </span>
               <span class="switch">
-                <input id="enabled" type="checkbox" aria-labelledby="enabledLabel" aria-describedby="enabledHelp" disabled>
+                <input id="enabled" type="checkbox" aria-label="Twinprice" aria-describedby="enabledHelp" disabled>
                 <span class="switch-track" aria-hidden="true"></span>
               </span>
             </div>
 
-            <div class="remember-row">
-              <input id="rememberSite" type="checkbox" aria-labelledby="rememberSiteLabel" aria-describedby="rememberSiteHelp" disabled>
+            <div class="enable-row">
               <span>
-                <label id="rememberSiteLabel" for="rememberSite"><strong data-i18n="popup.rememberSite">Convert this site automatically</strong></label>
-                <small id="rememberSiteHelp">Uses local price detection to convert this site automatically when you visit it.</small>
+                <label id="showPagePromptLabel" for="showPagePrompt"><strong data-i18n="popup.showPrompt">Show conversion notification</strong></label>
+                <small id="showPagePromptHelp" data-i18n="popup.showPromptHelp">Offers to convert when a page has prices.</small>
+              </span>
+              <span class="switch">
+                <input id="showPagePrompt" type="checkbox" aria-labelledby="showPagePromptLabel" aria-describedby="showPagePromptHelp" disabled>
+                <span class="switch-track" aria-hidden="true"></span>
               </span>
             </div>
-
-            <div class="remember-row">
-              <input id="quietSite" type="checkbox" aria-labelledby="quietSiteLabel" aria-describedby="quietSiteHelp" disabled>
-              <span>
-                <label id="quietSiteLabel" for="quietSite"><strong data-i18n="popup.quietSite">Don't offer on this site</strong></label>
-                <small id="quietSiteHelp" data-i18n="popup.quietSiteHelp">Hides the on-page Convert button here and skips automatic conversion. This popup and the keyboard shortcut still convert.</small>
-              </span>
-            </div>
-
-            <div class="remember-row">
-              <input id="autoConvertAllSites" type="checkbox" aria-labelledby="autoConvertAllSitesLabel" aria-describedby="autoConvertAllSitesHelp" disabled>
+            <div class="enable-row">
               <span>
                 <label id="autoConvertAllSitesLabel" for="autoConvertAllSites"><strong data-i18n="popup.autoAllSites">Convert all websites automatically</strong></label>
-                <small id="autoConvertAllSitesHelp" data-i18n="popup.autoAllSitesHelp">Converts prices on every website as soon as they are detected, without asking first. Price scanning stays on this device.</small>
+                <small id="autoConvertAllSitesHelp" data-i18n="popup.autoAllSitesHelp">Converts prices as soon as they are found, without asking.</small>
+              </span>
+              <span class="switch">
+                <input id="autoConvertAllSites" type="checkbox" aria-labelledby="autoConvertAllSitesLabel" aria-describedby="autoConvertAllSitesHelp" disabled>
+                <span class="switch-track" aria-hidden="true"></span>
               </span>
             </div>
 
-            <div class="prompt-row">
-              <input id="showPagePrompt" type="checkbox" aria-labelledby="showPagePromptLabel" aria-describedby="showPagePromptHelp" disabled>
-              <span>
-                <label id="showPagePromptLabel" for="showPagePrompt"><strong data-i18n="popup.showPrompt">Show the on-page Convert button</strong></label>
-                <small id="showPagePromptHelp" data-i18n="popup.showPromptHelp">Appears automatically after a supported price is detected on the page.</small>
-              </span>
-            </div>
-
-            <div class="display-row">
-              <span data-i18n="popup.language">Language</span>
+            <div class="site-mode">
+              <span id="siteModeLabel" class="site-mode-label">Current page</span>
               <span class="select-menu">
-                <button id="languageButton" type="button" role="combobox" aria-haspopup="listbox" aria-label="Language" data-i18n-aria-label="popup.language" aria-expanded="false" aria-controls="languageList" disabled></button>
-                <span id="languageList" class="select-menu-list" role="listbox" aria-label="Language" data-i18n-aria-label="popup.language" hidden></span>
-                <select id="language" aria-hidden="true" tabindex="-1" disabled></select>
-              </span>
-            </div>
-
-            <div class="display-row">
-              <span data-i18n="popup.theme">App theme</span>
-              <span class="select-menu">
-                <button id="themeButton" type="button" role="combobox" aria-haspopup="listbox" aria-label="App theme" data-i18n-aria-label="popup.theme" aria-expanded="false" aria-controls="themeList" disabled></button>
-                <span id="themeList" class="select-menu-list" role="listbox" aria-label="App theme" data-i18n-aria-label="popup.theme" hidden></span>
-                <select id="theme" aria-hidden="true" tabindex="-1" disabled>
-                  <option value="system" data-i18n="popup.themeSystem">Match system</option>
-                  <option value="light" data-i18n="popup.themeLight">Light</option>
-                  <option value="dark" data-i18n="popup.themeDark">Dark</option>
+                <button id="siteModeButton" type="button" role="combobox" aria-haspopup="listbox" aria-labelledby="siteModeLabel" aria-describedby="siteModeHelp" aria-expanded="false" aria-controls="siteModeList" disabled></button>
+                <span id="siteModeList" class="select-menu-list" role="listbox" aria-labelledby="siteModeLabel" hidden></span>
+                <select id="siteMode" aria-hidden="true" tabindex="-1" disabled>
+                  <option value="same" data-i18n="popup.siteSame">Same as all websites</option>
+                  <option value="auto" data-i18n="popup.rememberSite">Convert automatically</option>
+                  <option value="quiet" data-i18n="popup.quietSite">Don't offer here</option>
                 </select>
               </span>
+              <small id="siteModeHelp"></small>
             </div>
 
             <div class="display-row">
@@ -293,6 +270,28 @@
               <span id="appearanceAnnouncement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></span>
               <button id="resetAppearance" class="reset-appearance" type="button" data-i18n="popup.resetAppearance" disabled>Reset appearance</button>
             </fieldset>
+
+            <div class="display-row">
+              <span data-i18n="popup.language">Language</span>
+              <span class="select-menu">
+                <button id="languageButton" type="button" role="combobox" aria-haspopup="listbox" aria-label="Language" data-i18n-aria-label="popup.language" aria-expanded="false" aria-controls="languageList" disabled></button>
+                <span id="languageList" class="select-menu-list" role="listbox" aria-label="Language" data-i18n-aria-label="popup.language" hidden></span>
+                <select id="language" aria-hidden="true" tabindex="-1" disabled></select>
+              </span>
+            </div>
+
+            <div class="display-row">
+              <span data-i18n="popup.theme">App theme</span>
+              <span class="select-menu">
+                <button id="themeButton" type="button" role="combobox" aria-haspopup="listbox" aria-label="App theme" data-i18n-aria-label="popup.theme" aria-expanded="false" aria-controls="themeList" disabled></button>
+                <span id="themeList" class="select-menu-list" role="listbox" aria-label="App theme" data-i18n-aria-label="popup.theme" hidden></span>
+                <select id="theme" aria-hidden="true" tabindex="-1" disabled>
+                  <option value="system" data-i18n="popup.themeSystem">Match system</option>
+                  <option value="light" data-i18n="popup.themeLight">Light</option>
+                  <option value="dark" data-i18n="popup.themeDark">Dark</option>
+                </select>
+              </span>
+            </div>
           </div>
         </details>
       </div>

@@ -588,7 +588,7 @@
     return result?.ok ? { ok: true } : { ok: false };
   }
 
-  // The popup's "Show the on-page Convert button", for every site. As above, the
+  // The popup's "Show conversion notification", for every site. As above, the
   // storage change hides or offers the prompt.
   async function setPagePromptShown(showPagePrompt) {
     const result = await ExtensionAPI.runtime.sendMessage({

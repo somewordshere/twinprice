@@ -93,7 +93,10 @@ async function seedExtension(extensionWorker, options = {}) {
   // for initialization so a live network retry cannot delay the test fixture.
   await stubRateProvider(extensionWorker, options.provider);
   await expect.poll(async () => extensionWorker.evaluate(async () => (
-    typeof (await chrome.storage.sync.get("enabled")).enabled === "boolean"
+    // Installation ends by tidying the saved websites, the quiet ones last. Seeding
+    // before that would have the tidying overwrite what a test saved.
+    typeof (await chrome.storage.sync.get("enabled")).enabled === "boolean" &&
+    Boolean((await chrome.storage.local.get("quietSites")).quietSites)
   )), {
     message: "extension installation to initialize sync storage",
     timeout: 15_000

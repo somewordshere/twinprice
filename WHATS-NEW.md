@@ -6,11 +6,14 @@ called Currency Converter Pro.
 
 ## 2.10.0 · December 22, 2026
 
-- The offer to convert has a new button, **Never show this**, which turns it off on every website. You can undo it right away, or turn it back on under **Page options** with **Show the on-page Convert button**.
+- The offer to convert has a new button, **Never show this**, which turns it off on every website. You can undo it right away, or turn it back on under **Page options** with **Show conversion notification**.
 - Colors you pick for converted prices are now saved. In Firefox on Windows, choosing a color closed the Twinprice window and the color was lost. The colors now open inside the window, with twelve ready-made ones and sliders for your own.
 - You can turn off the background behind converted prices, so they appear as plain colored text: **Show a background behind converted prices**, under **Converted price appearance**.
 - **Report this website** now also sends which currency Twinprice found on the page and whether you picked the source currency yourself, so problems are easier to fix. You can add the page's address by ticking **Include this page's address**. It is off unless you tick it, shows exactly what would be sent, and leaves out everything after "?" or "#". Reports are public.
 - If you picked a source currency yourself and the page clearly uses another one, Twinprice no longer suggests reporting the website, because the website is not the problem.
+- **Page options** is easier to read. Three switches for every website come first: **Twinprice is on** (it was called **Enable converter**), **Show conversion notification** (it was called **Show the on-page Convert button**) and **Convert all websites automatically**. Below them, one menu decides what happens on the website you are visiting: **Same as all websites**, **Convert automatically** or **Don't offer here**. Your earlier choices are kept.
+- The popup no longer shows the "Choose a source currency" row. The amount converter appears once a currency is picked or found on the page.
+- The cards on the welcome page line up.
 
 ## 2.9.1 · December 21, 2026
 

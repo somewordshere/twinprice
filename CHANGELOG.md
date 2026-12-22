@@ -23,9 +23,9 @@ whose `package.json` declares the release version.
 
 ### "Never show this" on the on-page prompt
 
-Asked for in a Chrome Web Store review. The setting already existed (**Show the on-page Convert button** in **Page options**), but nothing on the prompt led to it.
+Asked for in a Chrome Web Store review. The setting already existed (then called **Show the on-page Convert button**, in **Page options**), but nothing on the prompt led to it.
 
-- The untouched on-page prompt has a second small button, **Never show this**, beside **Not on this site**. It turns off **Show the on-page Convert button** for every website, closes the prompt in all open tabs, and shows a notice with **Undo** that says where to turn it back on. No new stored data.
+- The untouched on-page prompt has a second small button, **Never show this**, beside **Not on this site**. It turns off **Show conversion notification** for every website, closes the prompt in all open tabs, and shows a notice with **Undo** that says where to turn it back on. No new stored data.
 - `src/content/content.js`: a change to `showPagePrompt` alone no longer reloads the page's settings in full, which would have cleared the notice and its **Undo**.
 - The new text is translated into all fifteen languages. Native speakers have not reviewed the translations.
 - `tests/e2e/remember-site.spec.js`: a new test covers the button, a second open tab, **Undo** and a later visit.
@@ -56,9 +56,24 @@ A report for www.thomann.ro said "No prices were found", but its shop pages conv
 - `src/content/converter.js`: **Report this website** is no longer offered when the source currency was picked by hand and the page clearly uses another one. The message still names the currency that was not found. A page whose currency is unsure, or is the picked one, still offers the report.
 - `tests/e2e/site-report.spec.js`: a page in pounds with US dollars picked offers no report in the notice or the popup.
 
+### Clearer Page options
+
+- Three switches for every website come first: **Twinprice is on** (was **Enable converter**; it reads "Twinprice is paused" when off), **Show conversion notification** (was **Show the on-page Convert button**) and **Convert all websites automatically**.
+- One menu, **On <website>**, replaces the checkboxes **Convert this site automatically** and **Don't offer on this site**, which could not both be on. Its choices are **Same as all websites**, **Convert automatically** and **Don't offer here**, and a line under it says what happens on that website. Stored data did not change, so earlier choices are kept.
+- Setting a website back to **Same as all websites** while every website converts automatically keeps its prices converted. Unticking the old checkbox cleared them.
+- **Language** and **App theme** moved to the bottom, and the help texts are shorter.
+- `src/popup/popup.js`: a menu opened again within 100 ms of losing focus no longer closes by itself.
+- The new text is translated into all fifteen languages, and the README, the privacy policy and the website's guide, home and about pages (all twenty-two languages) use the new names. Native speakers have not reviewed the translations.
+- `tests/e2e/remember-site.spec.js`: two new tests cover the menu's choices and what the page does after each. `tests/e2e/harness.js` waits until installation has finished tidying the saved websites, which could overwrite what a test had just saved.
+
+### Welcome page and popup tidied
+
+- The welcome page lines up: every card has the same space at the bottom (two had about 25 px extra, reserved for a message that was not there), and the step numbers and radio buttons sit level with their text. `tests/e2e/setup-regressions.spec.js` measures it.
+- The popup no longer shows the "Choose a source currency before converting an amount" row. Its button only moved the cursor to the **From** box above it, and the header already says what to do. The amount converter appears once a source currency is picked or detected. Four unused texts are removed in all fifteen languages.
+
 ### Checks for all of the above
 
-- 2026-12-22, on the packaged build: `npm run verify` 194 passed; `lint:firefox` 0 errors, 0 notices, 0 warnings; Chrome browser tests 120 passed; Firefox runtime tests 6 passed. None failed or were skipped.
+- 2026-12-22, on the packaged build: `npm run verify` 194 passed; `lint:firefox` 0 errors, 0 notices, 0 warnings; Chrome browser tests 123 passed; Firefox runtime tests 6 passed. None failed or were skipped.
 
 ## 2.9.1 - 2026-12-21
 
