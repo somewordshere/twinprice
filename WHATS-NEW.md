@@ -4,6 +4,14 @@ Changes you can see, newest first. The technical history for developers is in
 [CHANGELOG.md](CHANGELOG.md). There was no 2.2.1. Before 2.1.0, Twinprice was
 called Currency Converter Pro.
 
+## 2.10.0 · December 22, 2026
+
+- The offer to convert has a new button, **Never show this**, which turns it off on every website. You can undo it right away, or turn it back on under **Page options** with **Show the on-page Convert button**.
+- Colors you pick for converted prices are now saved. In Firefox on Windows, choosing a color closed the Twinprice window and the color was lost. The colors now open inside the window, with twelve ready-made ones and sliders for your own.
+- You can turn off the background behind converted prices, so they appear as plain colored text: **Show a background behind converted prices**, under **Converted price appearance**.
+- **Report this website** now also sends which currency Twinprice found on the page and whether you picked the source currency yourself, so problems are easier to fix. You can add the page's address by ticking **Include this page's address**. It is off unless you tick it, shows exactly what would be sent, and leaves out everything after "?" or "#". Reports are public.
+- If you picked a source currency yourself and the page clearly uses another one, Twinprice no longer suggests reporting the website, because the website is not the problem.
+
 ## 2.9.1 · December 21, 2026
 
 - Twinprice is faster and lighter on your browser. On pages that keep changing, such as shops with sliding banners or endless scrolling, it now uses about 45% less processing time: 1.1 seconds instead of 2.0 over 8 seconds of activity in our tests. A page with 6,000 prices converts 11% faster and a saved Amazon page 13% faster. Other shop pages we tested convert about as fast as before. Every price converts exactly as it did in 2.9.0.

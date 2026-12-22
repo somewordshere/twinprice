@@ -19,7 +19,7 @@ GitHub's automatically generated source archives contain the tagged commit's sou
 The tag annotations record this distinction. Other release tags identify source
 whose `package.json` declares the release version.
 
-## Unreleased
+## 2.10.0 - 2026-12-22
 
 ### "Never show this" on the on-page prompt
 
@@ -38,7 +38,7 @@ A report named only the website, which was too little to find what failed (issue
 - **Include this page's address**: a box beside the report button in the on-page prompt, the conversion notice, the popup and Firefox's consent window. It starts unticked every time and shows exactly what would be sent, such as `shop.example/cart`. Anything after `?` or `#` and any `;jsessionid=` part is removed (`src/shared/page-address.js`), and a path over 300 characters is not offered.
 - The note beside the button now says that details of the failure are sent and that reports are public.
 - `website/worker.js` checks the new fields against fixed formats and adds them to the GitHub issue. Reports from versions up to 2.9.1 still work. **Deploy the website before this version reaches the stores**, or the new details are ignored.
-- `privacy-policy.md`, the Chrome privacy answers and the website's guide and about pages describe the new fields. The website's privacy page is rebuilt from the policy at release.
+- `privacy-policy.md`, the Chrome privacy answers and the website's guide and about pages describe the new fields. The website's privacy page is rebuilt from the policy. All fifteen Chrome and Firefox store descriptions, which list what a report sends, now say so too.
 - The new text is translated into all fifteen languages, and the website's into all twenty-two. Native speakers have not reviewed the translations.
 - Tests cover the path cleaning, the fields the service refuses, an unticked box in the prompt, a ticked one in the notice and the popup, and the unticked box in Firefox's consent window. Pressing **Send report** in that window is not tested, because Firefox's own permission question follows it.
 
@@ -58,7 +58,7 @@ A report for www.thomann.ro said "No prices were found", but its shop pages conv
 
 ### Checks for all of the above
 
-- 2026-12-22: `npm run verify` 194 passed; `lint:firefox` 0 errors, 0 notices, 0 warnings; Chrome browser tests 120 passed; Firefox runtime tests 6 passed. None failed or were skipped.
+- 2026-12-22, on the packaged build: `npm run verify` 194 passed; `lint:firefox` 0 errors, 0 notices, 0 warnings; Chrome browser tests 120 passed; Firefox runtime tests 6 passed. None failed or were skipped.
 
 ## 2.9.1 - 2026-12-21
 

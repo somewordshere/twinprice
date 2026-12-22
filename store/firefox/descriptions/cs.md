@@ -28,7 +28,7 @@ Funguje ve Firefoxu ve Windows, macOS a Linuxu a také ve **Firefoxu pro Android
 
 **Proč Firefox žádá o přístup ke všem webům a uvádí obsah webových stránek**
 
-Cena může být v jakémkoli obchodě, takže Twinprice musí číst stránky, které otevřete, aby si jí všiml. Čte je **jen ve vašem zařízení**. Obsah stránek, ceny ani weby, které navštívíte, nikdy neopustí váš prohlížeč. Jediné, co se kamkoli odesílá, je třípísmenný kód měny, například EUR, pro získání referenčního kurzu daného dne. Jedinou výjimkou je **Nahlásit tento web**: když se stránka nepřevede a vy ho stisknete, odešle se na twinprice.com název webu, například shop.example, spolu s důvodem selhání, vaší cílovou měnou a verzí Twinprice, prohlížečem a jazykem a zveřejní se jako veřejné issue na GitHubu, aby šel opravit. Firefox se vás poprvé zeptá na svolení. Žádné reklamy, žádná analytika, žádné sledování.
+Cena může být v jakémkoli obchodě, takže Twinprice musí číst stránky, které otevřete, aby si jí všiml. Čte je **jen ve vašem zařízení**. Obsah stránek, ceny ani weby, které navštívíte, nikdy neopustí váš prohlížeč. Jediné, co se kamkoli odesílá, je třípísmenný kód měny, například EUR, pro získání referenčního kurzu daného dne. Jedinou výjimkou je **Nahlásit tento web**: když se stránka nepřevede a vy ho stisknete, odešle se na twinprice.com název webu, například shop.example, spolu s důvodem selhání, vaší cílovou měnou a verzí Twinprice, prohlížečem a jazykem a zveřejní se jako veřejné issue na GitHubu, aby šel opravit. Firefox se vás poprvé zeptá na svolení. Hlášení také uvádí, jaká měna byla na stránce nalezena a zda jste zdrojovou měnu vybrali sami. Adresa stránky se přidá, jen když zaškrtnete příslušné políčko. Žádné reklamy, žádná analytika, žádné sledování.
 
 **O kurzech**
 
