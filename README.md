@@ -6,9 +6,9 @@ Twinprice is a Chrome and Firefox extension that converts prices on shopping pag
 
 Detection, conversion, and rendering all happen inside your browser. The only thing that leaves it on its own is an ISO currency code such as `USD` or `EUR` — never page content or prices. A site's name is sent only when you press **Report this website** on a page that would not convert.
 
-**Current version:** 2.10.0 · **Platforms:** Chrome and Firefox Manifest V3 · **Firefox:** 140+ · Android 142+ · **License:** MIT
+**Current version:** 2.10.1 · **Platforms:** Chrome and Firefox Manifest V3 · **Firefox:** 140+ · Android 142+ · **License:** MIT
 
-[![Verify](https://github.com/somewordshere/twinprice/actions/workflows/verify.yml/badge.svg)](https://github.com/somewordshere/twinprice/actions/workflows/verify.yml) [![Chrome Web Store](https://img.shields.io/badge/Chrome-Store-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/twinprice-currency-conver/mocmiipnkiobjgjkfehpcmlapgjaepfk) [![Firefox Add-ons](https://img.shields.io/badge/Firefox-Add--ons-FF7139?logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/en-US/firefox/addon/twinprice/) [![Chrome build](https://img.shields.io/badge/Chrome-Build-4285F4?logo=googlechrome&logoColor=white)](release/2.10.0/twinprice-2.10.0-chrome.zip) [![Firefox build](https://img.shields.io/badge/Firefox-Build-FF7139?logo=firefoxbrowser&logoColor=white)](release/2.10.0/twinprice-2.10.0-firefox.zip)
+[![Verify](https://github.com/somewordshere/twinprice/actions/workflows/verify.yml/badge.svg)](https://github.com/somewordshere/twinprice/actions/workflows/verify.yml) [![Chrome Web Store](https://img.shields.io/badge/Chrome-Store-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/twinprice-currency-conver/mocmiipnkiobjgjkfehpcmlapgjaepfk) [![Firefox Add-ons](https://img.shields.io/badge/Firefox-Add--ons-FF7139?logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/en-US/firefox/addon/twinprice/) [![Chrome build](https://img.shields.io/badge/Chrome-Build-4285F4?logo=googlechrome&logoColor=white)](release/2.10.1/twinprice-2.10.1-chrome.zip) [![Firefox build](https://img.shields.io/badge/Firefox-Build-FF7139?logo=firefoxbrowser&logoColor=white)](release/2.10.1/twinprice-2.10.1-firefox.zip)
 
 **[What’s new →](WHATS-NEW.md)**
 
@@ -206,6 +206,7 @@ Browse all published versions and download packages on [GitHub Releases](https:/
 
 | Version | Highlights | Download |
 | --- | --- | --- |
+| 2.10.1 | Changing settings in the popup no longer lags or makes the rate flash, and the setting you are using stays in place | [Chrome](release/2.10.1/twinprice-2.10.1-chrome.zip) · [Firefox](release/2.10.1/twinprice-2.10.1-firefox.zip) |
 | 2.10.0 | **Never show this** on the on-page prompt; picked colors are saved in Firefox on Windows; converted prices can go without a background; clearer **Page options** with one menu per website; website reports say which currency was found and can include the page's address | [Chrome](release/2.10.0/twinprice-2.10.0-chrome.zip) · [Firefox](release/2.10.0/twinprice-2.10.0-firefox.zip) |
 | 2.9.1 | Faster: about 45% less work on pages that keep changing and 11-13% faster on pages with many prices; money named with its country ("100 pesos argentinos") converts in that country's currency; "RD $" is the Dominican peso; small CFA numbers no longer convert | [Chrome](release/2.9.1/twinprice-2.9.1-chrome.zip) · [Firefox](release/2.9.1/twinprice-2.9.1-firefox.zip) |
 | 2.9.0 | Prices in 60 currencies are recognized on pages (54 before), with many more local spellings, size words such as "$1.5 million", ranges, prices without a currency sign and Taiwanese shops; far fewer non-prices and amounts that were far off; no popup text under 11 px | [Chrome](release/2.9.0/twinprice-2.9.0-chrome.zip) · [Firefox](release/2.9.0/twinprice-2.9.0-firefox.zip) |

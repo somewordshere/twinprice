@@ -98,6 +98,9 @@ const colorPicker = CurrencyPopupColorPicker.create({
   titleFor: (input) => t(input === convertedTextColorInput ? "popup.textColor" : "popup.background")
 });
 let quickConversionRequestId = 0;
+// The pair the rate on screen is for, or being fetched for. Null after a failure,
+// so the next saved setting tries again.
+let quickConversionPair = null;
 let rateHistoryRequestId = 0;
 let renderedHistoryPair = null;
 let pageConversionError = null;
@@ -373,7 +376,12 @@ function populateCurrencyLists() {
   syncCurrencyComboboxes();
 }
 
+// Each list holds about 160 currencies, so it is rebuilt only when what it shows
+// has changed: the currencies, their order or the language.
 function populateCurrencyList(list, options) {
+  const contents = [I18n.language(), ...options].join(" ");
+  if (list.dataset.contents === contents && list.selectedIndex !== -1) return;
+  list.dataset.contents = contents;
   list.innerHTML = "";
   for (const currency of options) {
     const option = document.createElement("option");
@@ -1133,7 +1141,7 @@ async function finalizeSavedSettings(settings, { syncPage, isCurrent }) {
   }
   if (!isCurrent()) return;
 
-  scheduleQuickConversion({ immediate: true });
+  refreshQuickConversionForPair();
   setStatus(
     settings.enabled
       ? t("popup.status.ready")
@@ -1176,7 +1184,7 @@ function applySettingsToControls(settings) {
   updatePrimaryActionLabel();
   updateSwapState();
   updateSiteState();
-  scheduleQuickConversion({ immediate: true });
+  refreshQuickConversionForPair();
 }
 
 function applyTheme(theme) {
@@ -1554,7 +1562,19 @@ async function reportActiveSite() {
   reportSiteNode.dataset.state = "error";
 }
 
+// The message sits above Page options and changes height with its text. While
+// someone is using a setting below it, the popup scrolls by the same amount, so
+// the setting stays under the pointer.
 function setStatus(message, kind = "") {
+  const anchored = pageOptionsNode.contains(document.activeElement);
+  const topBefore = anchored ? pageOptionsNode.getBoundingClientRect().top : 0;
+  renderStatus(message, kind);
+  if (!anchored) return;
+  const shift = pageOptionsNode.getBoundingClientRect().top - topBefore;
+  if (shift) popupAppNode.scrollTop += shift;
+}
+
+function renderStatus(message, kind) {
   statusNode.textContent = message;
   if (kind) {
     statusNode.dataset.kind = kind;
@@ -1579,12 +1599,26 @@ function scheduleQuickConversion({ immediate = false } = {}) {
   quickConversionTimer = window.setTimeout(calculateQuickConversion, immediate ? 0 : 250);
 }
 
+// Most saved settings leave the currencies alone. Working the rate out again for
+// those made the result and the rate flash on every click.
+function refreshQuickConversionForPair() {
+  if (currentQuickConversionPair() === quickConversionPair) return;
+  scheduleQuickConversion({ immediate: true });
+}
+
+function quickConversionSource() {
+  return fromCurrencySelect.value === "AUTO" ? lastDetectedCurrency : fromCurrencySelect.value;
+}
+
+function currentQuickConversionPair() {
+  return `${quickConversionSource() || ""}:${toCurrencySelect.value}`;
+}
+
 async function calculateQuickConversion() {
   quickConversionTimer = null;
   const requestId = ++quickConversionRequestId;
-  const sourceCurrency = fromCurrencySelect.value === "AUTO"
-    ? lastDetectedCurrency
-    : fromCurrencySelect.value;
+  quickConversionPair = currentQuickConversionPair();
+  const sourceCurrency = quickConversionSource();
   const targetCurrency = toCurrencySelect.value;
   const amountText = quickAmountInput.value.trim();
 
@@ -1644,6 +1678,7 @@ async function calculateQuickConversion() {
   }
   const rate = result?.rates?.[targetCurrency];
   if (!result?.ok || !Number.isFinite(rate)) {
+    quickConversionPair = null;
     const unavailable = result?.error ||
       t("popup.noRate", { from: sourceCurrency, to: targetCurrency });
     setRateHeroMessage(unavailable, "offline");
@@ -1787,11 +1822,16 @@ function normalizeRecentPairs(value) {
 async function storeRecentCurrencies(settings) {
   const candidates = [settings.fromCurrency, settings.toCurrency, ...recentCurrencies]
     .filter((currency) => currency !== "AUTO");
-  recentCurrencies = [...new Set(candidates)].slice(0, 6);
-  recentPairs = normalizeRecentPairs([
+  const nextCurrencies = [...new Set(candidates)].slice(0, 6);
+  const nextPairs = normalizeRecentPairs([
     { from: settings.fromCurrency, to: settings.toCurrency },
     ...recentPairs
   ]);
+  if (
+    JSON.stringify([nextCurrencies, nextPairs]) === JSON.stringify([recentCurrencies, recentPairs])
+  ) return;
+  recentCurrencies = nextCurrencies;
+  recentPairs = nextPairs;
   await ExtensionAPI.storage.local.set({ recentCurrencies, recentPairs });
   populateCurrencyLists();
   renderRecentPairs();

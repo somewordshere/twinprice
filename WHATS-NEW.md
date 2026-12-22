@@ -4,6 +4,12 @@ Changes you can see, newest first. The technical history for developers is in
 [CHANGELOG.md](CHANGELOG.md). There was no 2.2.1. Before 2.1.0, Twinprice was
 called Currency Converter Pro.
 
+## 2.10.1 · December 22, 2026
+
+- Changing a setting under **Page options** no longer makes the Twinprice window lag, most noticeably when you turned **Show conversion notification** on and off a few times. The converted amount and the rate at the top no longer flash each time.
+- The switch or menu you are using stays in place when a message appears above it. Before, the message pushed it away from the pointer.
+- Turning on **Show conversion notification** now checks the page you are on for prices once instead of twice.
+
 ## 2.10.0 · December 22, 2026
 
 - The offer to convert has a new button, **Never show this**, which turns it off on every website. You can undo it right away, or turn it back on under **Page options** with **Show conversion notification**.

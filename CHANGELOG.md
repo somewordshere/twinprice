@@ -19,6 +19,21 @@ GitHub's automatically generated source archives contain the tagged commit's sou
 The tag annotations record this distinction. Other release tags identify source
 whose `package.json` declares the release version.
 
+## 2.10.1 - 2026-12-22
+
+### Settings in the popup no longer lag or flash
+
+Turning **Show conversion notification** on and off a few times made the popup lag. Every saved setting worked the exchange rate out again and rebuilt both currency lists, although neither had changed.
+
+- Changing a setting under **Page options** no longer makes the converted amount flash "Converting…" or the rate at the top fade out and in. The rate is worked out again only when the currencies change, or when the last try failed (`src/popup/popup.js`, `refreshQuickConversionForPair`).
+- The two currency lists, about 160 entries each, are rebuilt only when their currencies, order or language change. One click used to rebuild them up to three times.
+- The message above **Page options** no longer pushes the setting being used away from the pointer: the popup scrolls by the message's height.
+- Recent currencies are written to storage only when they change.
+- `src/content/content.js`: turning the notification on read the open page for prices twice, once for the saved setting and once for the popup's request. It now reads it once.
+- `tests/e2e/extension.spec.js`: a new test covers the rate, the lists, the position of the switch and the single page check, and that a new currency still gets its own rate.
+- Measured in the real Chrome popup with the processor slowed six times, one run of each build: one click settled in 319 ms in 2.10.0 and 71 ms now; ten clicks worked the rate out 20 times before and not at all now. Not measured in Firefox.
+- Checks (2026-12-22): Chrome browser tests 124 passed and Firefox runtime tests 6 passed, on this code just before the version number changed; they were not repeated on the packages. With the final version number, project checks and 194 unit tests passed and `lint:firefox` reported 0 errors, 0 notices, 0 warnings. An earlier Chrome run beside four other test jobs had two timeouts; both tests passed when repeated and in the full run counted here.
+
 ## 2.10.0 - 2026-12-22
 
 ### "Never show this" on the on-page prompt

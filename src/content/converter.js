@@ -537,6 +537,10 @@
     discoveryCallback = null;
   }
 
+  function isDiscovering() {
+    return discoveryCallback !== null;
+  }
+
   function collectOpenRoots(root, output) {
     output.add(root);
     if (root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return;
@@ -1401,6 +1405,7 @@
     ratesCacheChangeAffectsActiveRates,
     startDiscovering,
     stopDiscovering,
+    isDiscovering,
     startWatching,
     stopWatching,
     onWatchedConversion

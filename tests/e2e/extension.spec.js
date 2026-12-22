@@ -2312,6 +2312,89 @@ test("converted price appearance previews live, persists, and styles the page", 
   await expect(reopenedPopup.getByRole("button", { name: "Reset appearance" })).toBeFocused();
 });
 
+test("a setting that leaves the currencies alone does not redo the rate, the lists or the page check", async ({
+  context,
+  extensionWorker,
+  extensionId
+}) => {
+  await seedExtension(extensionWorker, {
+    settings: { fromCurrency: "USD", toCurrency: "EUR", showPagePrompt: false },
+    // Saved by any earlier use of the popup; the first save would reorder the lists.
+    local: {
+      recentCurrencies: ["USD", "EUR"],
+      recentPairs: [{ from: "USD", to: "EUR" }]
+    }
+  });
+  const shop = await context.newPage();
+  await shop.route(SHOP_URL, (route) => route.fulfill({
+    status: 200,
+    contentType: "text/html; charset=utf-8",
+    body: "<!doctype html><html lang=\"en-US\"><body><p>Nothing for sale here</p></body></html>"
+  }));
+  await shop.goto(SHOP_URL);
+  const popup = await openPopupForPage(context, extensionId, shop);
+  await popup.setViewportSize({ width: 440, height: 600 });
+  await expect(popup.locator("#quickResult")).toContainText("0,90");
+  await popup.getByText("Page options", { exact: true }).click();
+
+  const inPage = (func) => extensionWorker.evaluate(async ({ url, source }) => {
+    const tab = (await chrome.tabs.query({})).find((candidate) => candidate.url === url);
+    const func = source === "count"
+      ? () => {
+        globalThis.__walks = 0;
+        const createTreeWalker = document.createTreeWalker.bind(document);
+        document.createTreeWalker = (root, what, ...rest) => {
+          if (root === document.body && what === NodeFilter.SHOW_TEXT) globalThis.__walks += 1;
+          return createTreeWalker(root, what, ...rest);
+        };
+      }
+      : () => globalThis.__walks;
+    const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func });
+    return result;
+  }, { url: SHOP_URL, source: func });
+  await inPage("count");
+
+  await popup.evaluate(() => {
+    globalThis.__changes = [];
+    const watch = (selector) => new MutationObserver((records) => {
+      globalThis.__changes.push(...records.map(() => selector));
+    }).observe(document.querySelector(selector), { childList: true, characterData: true, subtree: true });
+    ["#fromCurrency", "#toCurrency", "#quickResult", "#rateValue"].forEach(watch);
+  });
+
+  const promptSwitch = popup.locator("#showPagePrompt");
+  const top = () => popup.locator("#showPagePromptLabel").evaluate((node) => node.getBoundingClientRect().top);
+  await popup.locator("#showPagePromptLabel").scrollIntoViewIfNeeded();
+  const topBefore = await top();
+  await popup.locator("#showPagePromptLabel").click();
+  await expect(promptSwitch).toBeChecked();
+  await expect(popup.locator("#status")).not.toBeEmpty();
+  expect(Math.abs(await top() - topBefore)).toBeLessThanOrEqual(1);
+  // The popup and the saved setting both reach the page; only one reads it.
+  await expect.poll(() => inPage("read")).toBeGreaterThan(0);
+  await popup.waitForTimeout(500);
+  const pageReads = await inPage("read");
+
+  for (const checked of [false, true, false]) {
+    await popup.locator("#showPagePromptLabel").click();
+    await expect.poll(() => extensionWorker.evaluate(async () =>
+      (await chrome.storage.sync.get("showPagePrompt")).showPagePrompt
+    )).toBe(checked);
+  }
+  await popup.waitForTimeout(500);
+  expect(await popup.evaluate(() => globalThis.__changes)).toEqual([]);
+  expect(await inPage("read")).toBe(pageReads * 2);
+  expect(pageReads).toBe(1);
+
+  // A new pair still gets its own rate.
+  const targetCurrency = popup.getByRole("combobox", { name: "Target currency", exact: true });
+  await targetCurrency.click();
+  await targetCurrency.fill("CHF");
+  await popup.getByRole("option", { name: /^CHF/ }).click();
+  await expect(popup.locator("#rateValue")).toHaveText("0.8000");
+  await expect(popup.locator("#rateTo")).toHaveText("CHF");
+});
+
 test("colors are picked inside the popup and saved, and the background can be turned off", async ({
   context,
   extensionWorker,

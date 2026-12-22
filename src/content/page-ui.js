@@ -691,6 +691,10 @@
     removePageConvertPrompt();
   }
 
+  function hasPageConvertPrompt() {
+    return Boolean(pageConvertPrompt?.isConnected);
+  }
+
   function removePageConvertPrompt({ restoreFocus = true } = {}) {
     const shouldRestoreFocus = Boolean(
       restoreFocus && pageConvertPrompt?.contains(document.activeElement)
@@ -1210,6 +1214,7 @@
     configure,
     installSelectionListeners,
     showPageConvertPrompt,
+    hasPageConvertPrompt,
     setPageConvertPromptRate,
     refreshLanguage,
     removePageConvertPrompt,

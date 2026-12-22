@@ -166,9 +166,13 @@
       case M.SHOW_CONVERT_PROMPT: {
         const commandGeneration = pageCommandGeneration;
         return ensureSettingsLoaded().then(async () => {
+          // The settings change behind this message has usually offered already.
+          // Asking again would read the whole page a second time for nothing.
           if (
             commandGeneration === pageCommandGeneration &&
-            !CurrencyPageConverter.hasConversions()
+            !CurrencyPageConverter.hasConversions() &&
+            !CurrencyPageConverter.isDiscovering() &&
+            !CurrencyPageUi.hasPageConvertPrompt()
           ) {
             await applySitePreference(commandGeneration);
           }
