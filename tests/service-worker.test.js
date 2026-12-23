@@ -422,7 +422,7 @@ test("context-menu and keyboard events delegate page actions for supported tabs"
 
   assert.deepEqual(sentMessages, [
     { tabId: 17, message: { type: context.CurrencyMessages.CONTENT_READY } },
-    { tabId: 17, message: { type: context.CurrencyMessages.CONVERT_SELECTION } }
+    { tabId: 17, message: { type: context.CurrencyMessages.CONVERT_SELECTION, text: "$10" } }
   ]);
 
   sentMessages.length = 0;
@@ -1028,6 +1028,26 @@ test("Undo of 'Not on this site' brings back automatic conversion and its source
 
   // A site that did not convert automatically has nothing to bring back.
   assert.equal((await send({ quiet: true })).autoConvert, undefined);
+});
+
+test("Undo of 'Not on this site' never makes a site convert a currency to itself", async () => {
+  const origin = "https://shop.example";
+  const background = createBackground({
+    sync: { ...DEFAULT_SYNC_SETTINGS, toCurrency: "EUR" },
+    local: {
+      autoConvertSites: { [origin]: true },
+      siteSourceCurrencies: { [origin]: "USD" },
+      quietSites: {}
+    }
+  });
+  const sites = background.context.CurrencySitePreferences;
+  const { autoConvert } = await sites.setQuiet(origin, true);
+  await background.context.ExtensionAPI.storage.sync.set({ toCurrency: "USD" });
+
+  const undone = await sites.setQuiet(origin, false, autoConvert);
+
+  assert.equal(undone.remembered, true);
+  assert.deepEqual(background.localStore.siteSourceCurrencies, { [origin]: "AUTO" });
 });
 
 test("remembering a quiet site ends 'Not on this site' for it", async () => {

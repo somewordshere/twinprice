@@ -236,6 +236,7 @@
         ))
       }))
       .filter((plan) => plan.matches.length);
+    const applicablePlans = joinSizeWordPlans(textPlans);
     const splitPlans = collectSplitPricePlans(scanRoots, textScan.splitCandidates);
     const bases = collectSourceCurrencies(textPlans, splitPlans);
 
@@ -245,12 +246,15 @@
     }
 
     const baseList = [...bases];
-    const rateResults = await Promise.all(baseList.map(ensureRates));
+    // A tab can stay open for days with the rates its offer fetched. A pass over the
+    // whole page asks again (the background answers from its cache while that is
+    // fresh); prices the page adds later keep the rate of the ones beside them.
+    const rateResults = await Promise.all(baseList.map((base) => ensureRates(base, { refresh: roots === null })));
     if (!isCurrentRun(generation, runSettings)) return cancelledConversionResult();
     const rateError = rateResults.find((result) => !result.ok);
     const failedBases = baseList.filter((_base, index) => !rateResults[index].ok);
     const applied = await applyPlansInBatches(
-      textPlans,
+      applicablePlans,
       splitPlans,
       generation,
       runSettings
@@ -381,7 +385,7 @@
       };
     }
 
-    const ratesResult = await ensureRates(match.currency);
+    const ratesResult = await ensureRates(match.currency, { refresh: !hasConversions() });
     if (!isCurrentRun(generation, runSettings)) {
       return { ok: false, cancelled: true, error: t("convert.selectionCancelled") };
     }
@@ -481,7 +485,7 @@
       .filter((currency) => currency && currency !== settings?.toCurrency)
       .slice(0, 3);
     if (!bases.length) return Promise.resolve([]);
-    return Promise.allSettled(bases.map(ensureRates));
+    return Promise.allSettled(bases.map((base) => ensureRates(base)));
   }
 
   // Read-only view of an already-loaded rate, for surfaces that want to show what
@@ -679,27 +683,65 @@
   // word is in a text node of its own, and the amount read without it is a
   // trillionth of itself (and its three decimals read as thousands). The amount at
   // the end of a text node is read again with the text that follows it in the same
-  // element; the badge stays where it was.
+  // element. The match then also covers the nodes that hold the size word (its tail):
+  // the badge goes after the word, and "converted only" hides the word too, or the
+  // page would read "4,500,000 € million".
   function withSizeWordAfter(node, matches) {
     const value = node.nodeValue || "";
     const last = matches[matches.length - 1];
     if (!last || value.slice(last.index + last.raw.length).trim() || !node.parentElement) return matches;
-    const following = followingText(node, 24);
+    const nodes = followingTextNodes(node, 24);
+    const following = nodes.map((next) => next.nodeValue).join("").slice(0, 24);
     if (!/^[\s\u00a0\u202f]*\p{L}/u.test(following)) return matches;
     const sized = CurrencyDetector.findMatchesForContext(`${value}${following}`, node.parentElement, settings)
       .find((match) => match.index === last.index && match.index + match.raw.length > value.length);
-    return sized && sized.currency === last.currency
-      ? [...matches.slice(0, -1), { ...last, amount: sized.amount }]
-      : matches;
+    if (!sized || sized.currency !== last.currency) return matches;
+    const tail = [];
+    let remaining = sized.index + sized.raw.length - value.length;
+    for (const next of nodes) {
+      if (remaining <= 0) break;
+      const text = next.nodeValue;
+      const length = Math.min(text.length, remaining);
+      remaining -= length;
+      if (!text.slice(0, length).trim()) continue;
+      const parent = next.parentElement;
+      // A size word that cannot be marked leaves the price as it is: read without the
+      // word it would be a millionth of itself.
+      if (
+        !parent || isSkippedElement(parent) || parent.isContentEditable || isHiddenPriceElement(parent) ||
+        !isRendered(parent) || parent.closest(OWNED_OR_UI_SELECTOR)
+      ) return matches.slice(0, -1);
+      tail.push({ node: next, originalText: text, length });
+    }
+    return [...matches.slice(0, -1), { ...last, raw: value.slice(last.index), amount: sized.amount, tail }];
   }
 
-  // Up to limit characters of the text after a text node, inside its own element.
-  function followingText(node, limit) {
+  // The text nodes after a text node, inside its own element, up to limit characters.
+  function followingTextNodes(node, limit) {
     const walker = document.createTreeWalker(node.parentElement, NodeFilter.SHOW_TEXT);
     walker.currentNode = node;
-    let text = "";
-    while (text.length < limit && walker.nextNode()) text += walker.currentNode.nodeValue || "";
-    return text.slice(0, limit);
+    const nodes = [];
+    let length = 0;
+    while (length < limit && walker.nextNode()) {
+      nodes.push(walker.currentNode);
+      length += walker.currentNode.nodeValue.length;
+    }
+    return nodes;
+  }
+
+  // A node that holds another price's size word is written together with that price, so
+  // its own plan, if it has one ("trillion, up from $2"), goes along with the word.
+  function joinSizeWordPlans(plans) {
+    const planOf = new Map(plans.map((plan) => [plan.node, plan]));
+    const joined = new Set();
+    for (const { matches } of plans) {
+      const tail = matches.at(-1)?.tail;
+      for (const part of tail || []) {
+        part.plan = planOf.get(part.node) || null;
+        if (part.plan) joined.add(part.plan);
+      }
+    }
+    return joined.size ? plans.filter((plan) => !joined.has(plan)) : plans;
   }
 
   function collectSplitPricePlans(roots, discoveredElements = []) {
@@ -743,7 +785,7 @@
       ) continue;
 
       const text = element.textContent?.trim();
-      if (!text || text.length > 100) continue;
+      if (!text || text.length > 100 || element.closest("code, pre")) continue;
       const matches = CurrencyDetector.findMatchesForContext(splitPriceText(element, text), element, settings);
       if (!matches.length || elementHasCompletePriceNode(element)) continue;
       plans.push({ element, originalText: text, matches: [matches[0]] });
@@ -923,8 +965,11 @@
     return false;
   }
 
+  // Highlighted code wraps its strings and numbers in elements of their own, so code is
+  // skipped by what surrounds the element too.
   function isSkippedElement(element) {
-    return SKIP_TAGS.has(element.tagName) || element.namespaceURI === SVG_NAMESPACE;
+    return SKIP_TAGS.has(element.tagName) || element.namespaceURI === SVG_NAMESPACE ||
+      Boolean(element.closest("code, pre"));
   }
 
   // Whether the element's text is spread over more than one node, so no single
@@ -972,12 +1017,20 @@
     return bases;
   }
 
-  async function ensureRates(baseCurrency) {
-    if (activeRatesByBase[baseCurrency]?.[settings.toCurrency]) return { ok: true };
-    const result = await ExtensionAPI.runtime.sendMessage({
-      type: CurrencyMessages.GET_RATES,
-      baseCurrency
-    });
+  async function ensureRates(baseCurrency, { refresh = false } = {}) {
+    const held = Boolean(activeRatesByBase[baseCurrency]?.[settings.toCurrency]);
+    if (held && !refresh) return { ok: true };
+    let result;
+    try {
+      result = await ExtensionAPI.runtime.sendMessage({
+        type: CurrencyMessages.GET_RATES,
+        baseCurrency
+      });
+    } catch (error) {
+      if (held) return { ok: true };
+      throw error;
+    }
+    if (!result?.ok && held) return { ok: true };
     if (result?.ok) {
       activeRatesByBase[baseCurrency] = result.rates;
       activeRateMetaByBase[baseCurrency] = {
@@ -1051,21 +1104,56 @@
   }
 
   function applyTextPlan({ node, originalText, matches }) {
-    if (!node.parentNode || node.nodeValue !== originalText) return 0;
-    const usable = matches.filter((match) => activeRatesByBase[match.currency]?.[settings.toCurrency]);
-    if (!usable.length) return 0;
+    if (!node.parentNode || node.nodeValue !== originalText) return applyTailPlans(matches);
+    const usable = matches.filter((match) =>
+      activeRatesByBase[match.currency]?.[settings.toCurrency] &&
+      (match.tail || []).every((part) => part.node.isConnected && part.node.nodeValue === part.originalText));
+    if (!usable.length) return applyTailPlans(matches);
 
     const text = node.nodeValue;
-    const fragment = document.createDocumentFragment();
+    const pieces = [];
     let lastIndex = 0;
     for (const match of usable) {
-      fragment.append(document.createTextNode(text.slice(lastIndex, match.index)));
-      fragment.append(buildConvertedNode(match));
+      pieces.push(document.createTextNode(text.slice(lastIndex, match.index)));
+      pieces.push(buildConvertedNode(match, { badge: !match.tail?.length && !match.continues }));
       lastIndex = match.index + match.raw.length;
     }
-    fragment.append(document.createTextNode(text.slice(lastIndex)));
+    pieces.push(document.createTextNode(text.slice(lastIndex)));
+    const fragment = document.createDocumentFragment();
+    fragment.append(...pieces);
+    CurrencyConversionRegistry.trackPieces(pieces);
     node.parentNode.replaceChild(fragment, node);
-    return usable.length;
+
+    let count = usable.filter((match) => !match.tail?.length && !match.continues).length;
+    const sized = usable.at(-1);
+    if (sized.tail) count += applySizeWord(sized);
+    else count += applyTailPlans(matches);
+    return count;
+  }
+
+  // The nodes that hold the size word of a price already written. The last one takes
+  // the badge.
+  function applySizeWord({ currency, amount, tail }) {
+    let count = 0;
+    tail.forEach((part, position) => {
+      const start = part.originalText.length - part.originalText.trimStart().length;
+      const word = {
+        currency,
+        amount,
+        index: start,
+        raw: part.originalText.slice(start, part.length),
+        continues: position < tail.length - 1
+      };
+      const others = (part.plan?.matches || []).filter((match) => match.index >= part.length);
+      count += applyTextPlan({ ...part, matches: [word, ...others] });
+    });
+    return count;
+  }
+
+  // The size word's nodes keep their own prices when the price before them is not written.
+  function applyTailPlans(matches) {
+    return (matches.at(-1)?.tail || [])
+      .reduce((count, part) => count + (part.plan ? applyTextPlan(part.plan) : 0), 0);
   }
 
   function applySplitPlan({ element, originalText, matches }) {
@@ -1156,7 +1244,8 @@
     return value?.displayMode === "replace" ? "replace" : "beside";
   }
 
-  function buildConvertedNode(match) {
+  // Without a badge: the part of a price before its size word, in a node of its own.
+  function buildConvertedNode(match, { badge = true } = {}) {
     const displayMode = normalizeDisplayMode(settings);
     const wrapper = document.createElement("ccp-conversion");
     wrapper.dataset.ccpOwned = "true";
@@ -1172,10 +1261,8 @@
       displayMode === "replace" ? "none" : "inline",
       "important"
     );
-    const converted = createConvertedBadge(match, {
-      adjacent: displayMode !== "replace"
-    });
-    wrapper.append(original, converted);
+    wrapper.append(original);
+    if (badge) wrapper.append(createConvertedBadge(match, { adjacent: displayMode !== "replace" }));
     conversionRegistry.add(wrapper);
     return wrapper;
   }
@@ -1395,6 +1482,12 @@
     return conversionRegistry.hasAny();
   }
 
+  // The converted prices on the page now. A price whose size word is in another node
+  // has two wrappers and one badge.
+  function conversionCount() {
+    return conversionRegistry.count((wrapper) => Boolean(wrapper.querySelector(".ccp-badge")));
+  }
+
   global.CurrencyPageConverter = Object.freeze({
     configure,
     updatePresentation,
@@ -1406,6 +1499,7 @@
     detectPagePrices,
     prefetchRates,
     describeRate,
+    conversionCount,
     ratesCacheChangeAffectsActiveRates,
     startDiscovering,
     stopDiscovering,

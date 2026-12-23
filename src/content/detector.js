@@ -201,7 +201,12 @@
   // Single letters ("$5 M", "£30 K", "₹ 85 L") count only when no clothing size or
   // word follows them: "$19.99 M L XL" lists sizes, "$5 M&Ms" is a sweet.
   // Nor when "size" follows: "₹ 299 L size T-shirt" is a large shirt.
-  const SINGLE_LETTER_END = "(?![&/'’\\-])(?![\\s\\u00a0\\u202f]+(?:X{0,3}[SML]|XXL|sizes?|sized)(?![\\p{L}\\p{N}]))";
+  // A slash after the letter lists sizes too ("$19.99 M/L"), unless a period or an area
+  // follows it: "$50 K/year", "₹85 L/acre".
+  const SIZED_PER = "(?:years?|yrs?|annum|months?|mos?|mth|weeks?|wks?|days?|hours?|hrs?|acres?)(?![\\p{L}\\p{N}])";
+  const SINGLE_LETTER_END =
+    `(?![&'’\\-]|\\/(?![\\s\\u00a0\\u202f]*${SIZED_PER}))` +
+    "(?![\\s\\u00a0\\u202f]+(?:X{0,3}[SML]|XXL|sizes?|sized)(?![\\p{L}\\p{N}]))";
   const MAGNITUDE_WORDS = Object.freeze([
     // Mexican "M.N." (moneda nacional) after a peso price names the currency.
     { pattern: "m\\.\\s?n\\.", value: 1, only: ["MXN"] },
@@ -479,7 +484,11 @@
     }
     return total + section + (digit ?? 0);
   }
-  const EURO_CENTS_PATTERN = /(?<![\p{L}\p{N}.,€])([0-9]{1,5})€([0-9]{2})(?!\p{N})/gu;
+  const EURO_CENTS_PATTERN = /(?<![\p{L}\p{N}.,€])([0-9]{1,3}(?:[\s\u00a0\u202f][0-9]{3})+|[0-9]{1,5})€([0-9]{2})(?!\p{N})/gu;
+  // French menus also set the symbol off: "12 €50". Elsewhere that is a count and a
+  // price ("Pack of 12 €50").
+  const SPACED_EURO_CENTS_PATTERN =
+    /(?<![\p{L}\p{N}.,€])([0-9]{1,3}(?:[\s\u00a0\u202f][0-9]{3})+|[0-9]{1,5})[\s\u00a0\u202f]?€([0-9]{2})(?![.,]?\p{N})/gu;
   const PENCE_PATTERN = /(?<![\p{L}\p{N}.,£$€/])([0-9]{1,2})p(?![\p{L}\p{N}])/gu;
   const FRAME_RATES = new Set(["24", "25", "30", "48", "50", "60"]);
   const VIDEO_CONTEXT = /(?<![\p{L}\p{N}])(?:[48]K|1080|720|2160|fps|video|RAW|HDR|frame rates?|record(?:s|ing)?)(?![\p{L}])/iu;
@@ -750,7 +759,52 @@
     return matches;
   }
 
+  // A range written tight, with a symbol or a size on its near end, hides its hyphen
+  // from the reading below: "10€-20€" read as 10 and minus 20 euros, "$50K-$70K" as
+  // 50,000 alone, and "₹50 L-₹1 Cr" as 50 rupees. An en dash there is read as a range,
+  // so the hyphen is read as one. It is one only when both ends carry the same symbol,
+  // or both carry a size. The wave dash "〜" is read as the "～" it stands for. Every
+  // change is one character for another, so positions in the text stay the same.
+  const RANGE_HYPHEN = "[\\-‐‑−]";
+  const RANGE_GAP = "[\\s\\u00a0\\u202f]?";
+  const RANGE_NUMBER = `${DIGIT}(?:[.,，．'’\\s\\u00a0\\u202f]?${DIGIT})*`;
+  const RANGE_SYMBOL = "(?:\\p{Sc}|(?<![\\p{L}\\p{N}])[\\p{L}\\p{Sc}][\\p{L}\\p{Sc}./]{0,4})";
+  const TIGHT_RANGES = [
+    // The symbol after each amount: "10 zł-20 zł", "5 Mio. €-10 Mio. €"; or, for a
+    // currency sign, on either side of the far one: "10€-€20".
+    `(${DIGIT}${RANGE_GAP}(?:\\p{L}{1,8}\\.?${RANGE_GAP})?(\\p{Sc}|\\p{L}[\\p{L}\\p{M}\\p{Sc}.]{0,7}))${RANGE_HYPHEN}` +
+      `(?=${RANGE_NUMBER}${RANGE_GAP}(?:\\p{L}{1,8}\\.?${RANGE_GAP})?\\2(?!\\p{L})|(?=\\p{Sc})\\2${RANGE_GAP}${DIGIT})`,
+    // The symbol before each amount, with a size or a period written onto the near one or
+    // a size word after it: "$50K-$70K", "$5 million-$10 million", "Rp15.000-Rp20.000".
+    `((${RANGE_SYMBOL})${RANGE_GAP}${RANGE_NUMBER}(?:\\p{L}{1,5}|${RANGE_GAP}\\p{L}{2,10}\\.?)?(?:\\/\\p{L}{1,6})?)${RANGE_HYPHEN}` +
+      `(?=\\2${RANGE_GAP}${DIGIT})`,
+    // A size letter set off by a space may be a clothing size, so the far end must carry
+    // a size of the same kind: "₹50 L-₹1 Cr", "$5 M-10 M".
+    `(\\p{Sc}${RANGE_GAP}${RANGE_NUMBER}[\\s\\u00a0\\u202f](?:k|m|b))${RANGE_HYPHEN}` +
+      `(?=\\p{Sc}?${RANGE_GAP}${RANGE_NUMBER}${RANGE_GAP}(?:k|m|b|mn|bn|thousand|million|billion)(?![\\p{L}\\p{N}]))`,
+    `((?:₹|₨|Rs\\.?|INR)${RANGE_GAP}${RANGE_NUMBER}[\\s\\u00a0\\u202f]l)${RANGE_HYPHEN}` +
+      `(?=(?:₹|₨|Rs\\.?|INR)?${RANGE_GAP}${RANGE_NUMBER}${RANGE_GAP}(?:l|lakhs?|lacs?|cr|crores?)(?![\\p{L}\\p{N}]))`
+  ].map((pattern) => new RegExp(pattern, "giu"));
+  const MAY_HOLD_TIGHT_RANGE = new RegExp(`[^\\s\\p{N}]${RANGE_HYPHEN}[\\p{N}\\p{L}\\p{Sc}]|${DIGIT}${RANGE_HYPHEN}[\\p{L}\\p{Sc}]`, "u");
+
+  function withReadableRanges(text) {
+    let read = text.includes("〜") ? text.replaceAll("〜", "～") : text;
+    if (MAY_HOLD_TIGHT_RANGE.test(read) && ANY_DIGIT.test(read)) {
+      for (const pattern of TIGHT_RANGES) read = read.replace(pattern, "$1–");
+    }
+    return read;
+  }
+
   function readCurrencyMatches(text, options = {}) {
+    const read = text ? withReadableRanges(text) : text;
+    if (read === text) return readVisibleMatches(text, options);
+    return readVisibleMatches(read, options).map((match) => ({
+      ...match,
+      raw: text.slice(match.index, match.index + match.raw.length)
+    }));
+  }
+
+  function readVisibleMatches(text, options) {
     INVISIBLE_CHARACTERS.lastIndex = 0;
     if (!text || !INVISIBLE_CHARACTERS.test(text)) return findCurrencyMatchesInText(text, options);
     // The text as read, and where each of its characters stands in the page's text.
@@ -807,7 +861,7 @@
     // "Europe" the euro's "Euro"). Kanji amounts are read below, without digits.
     const hasDigit = ANY_DIGIT.test(text);
     const upperText = hasDigit ? text.toUpperCase() : "";
-    const lowerText = hasDigit ? text.toLocaleLowerCase() : "";
+    const lowerText = hasDigit ? text.toLowerCase() : "";
     // Only the codes and symbols the text holds, in the catalog's order.
     for (const currency of [...codesIn(upperText)].sort(byCodeOrder)) {
       // A code counts only as written (writesCodeExactly), so one the text never
@@ -1088,7 +1142,7 @@
         (attached ? "" : "(?![\\p{L}\\p{M}])"),
       "iu"
     ),
-    currencyOf: new Map(after.map(([name, currency]) => [name.toLocaleLowerCase(), currency]))
+    currencyOf: new Map(after.map(([name, currency]) => [name.toLowerCase(), currency]))
   }));
   function withCountryWord(text, match) {
     const written = match.raw.trimEnd();
@@ -1096,7 +1150,7 @@
     if (!entry) return match;
     const found = entry.pattern.exec(text.slice(match.index + written.length));
     if (!found) return match;
-    const currency = entry.currencyOf.get(found[1].toLocaleLowerCase());
+    const currency = entry.currencyOf.get(found[1].toLowerCase());
     if (!currency) return null;
     return { ...match, currency, raw: written + found[0] };
   }
@@ -1236,10 +1290,10 @@
   }
 
   function writesMarkerExactly(match, markers) {
-    const lowerRaw = match.raw.toLocaleLowerCase();
+    const lowerRaw = match.raw.toLowerCase();
     const present = markers.filter((marker) =>
       (EXACT_CASE_MARKERS.has(marker) || /^[A-Z]{3}$/.test(marker)) &&
-      lowerRaw.includes(marker.toLocaleLowerCase()));
+      lowerRaw.includes(marker.toLowerCase()));
     return !present.length || present.some((marker) => match.raw.includes(marker));
   }
 
@@ -1255,9 +1309,12 @@
     };
     let found;
     if (text.includes("€")) {
-      EURO_CENTS_PATTERN.lastIndex = 0;
-      while ((found = EURO_CENTS_PATTERN.exec(text)) !== null) {
-        add(found, Number(found[1]) + Number(found[2]) / 100, "EUR");
+      const pattern = /^fr(?:[-_]|$)/i.test(global.document?.documentElement?.lang?.trim() || "")
+        ? SPACED_EURO_CENTS_PATTERN
+        : EURO_CENTS_PATTERN;
+      pattern.lastIndex = 0;
+      while ((found = pattern.exec(text)) !== null) {
+        add(found, Number(found[1].replace(/\s/g, "")) + Number(found[2]) / 100, "EUR");
       }
     }
     // Amounts in kanji numerals: 五千円 is 5,000 yen, 一万円 10,000. Only with a
@@ -1320,9 +1377,19 @@
     return mergeNonOverlappingMatches([
       ...findMatchesWithMarkers(text, [currency], currency, "code"),
       ...findMatchesWithMarkers(text, symbols, currency, "symbol")
-        .filter((match) => writesMarkerExactly(match, symbols)),
+        .filter((match) => writesMarkerExactly(match, symbols))
+        .map((match) => inChosenCurrency(text, match))
+        .filter(Boolean),
       ...findSymbollessPrices(text, { currency, confidence: "high" })
     ]);
+  }
+
+  // A price whose text names another currency is not in the chosen one: with US dollars
+  // chosen, "$49.99 CAD" is still Canadian, and "100 dollars canadiens" too.
+  function inChosenCurrency(text, match) {
+    const read = withCountryWord(text, match);
+    const named = read && (dollarCodeBeside(text, read) || read);
+    return named?.currency === match.currency ? named : null;
   }
 
   function priceSymbols(meta) {
@@ -1351,6 +1418,9 @@
     regex.lastIndex = 0;
     const reading = amountReading(currency);
     const parse = (value) => parseLocaleNumber(value, reading);
+    // An amount as its price reads it, decimals included: see threeDecimalValue.
+    const parseAmount = (value, after, size) =>
+      threeDecimalValue(value, after, size, currency, strength) ?? parse(value);
     const results = [];
     const push = (raw, amount, index, sized = false) => {
       const scale = sized ? undefined : MARKER_SCALES_BY_CURRENCY.get(currency)?.find((entry) => entry.pattern.test(raw));
@@ -1449,14 +1519,18 @@
       // A size word this currency leaves open: no amount is better than a wrong one.
       if (!size) continue;
       const units = found[3] || found[5];
-      const value = threeDecimalValue(amountText, after, size, currency, strength) ?? number;
+      // Both ends of a range are read by what follows its far end: "$3.499-3.899/gal".
+      const afterRange = rangeEnd && !rangeEnd.marked
+        ? after.slice(rangeEnd.offset + rangeEnd.raw.length)
+        : after;
+      const value = threeDecimalValue(amountText, afterRange, size, currency, strength) ?? number;
 
       // "99-149 kr" and "99-199元": a range written with one symbol, after its far
       // end. The near end takes the far end's symbol and size.
       if (!prefixed) {
         const near = RANGE_NEAR_END_PATTERN.exec(text.slice(0, found.index));
         if (near) {
-          const nearNumber = parse(near[1]);
+          const nearNumber = parseAmount(near[1], after, size);
           const nearAmount = units && !/[0-9０-９]/.test(units) ? eastAsianAmount(nearNumber, units) : nearNumber;
           // "60–70 T€": a symbol that carries a size sizes the near end too, but not
           // a near end above the far one ("500 - 10k €").
@@ -1474,7 +1548,7 @@
         const sizedEnd = rangeEndAfter(after.slice(size.length), currency, prefixPattern);
         if (sizedEnd && !sizedEnd.marked && sizedEnd.size && sizedEnd.size !== NO_MAGNITUDE) {
           const at = end + size.length + sizedEnd.offset;
-          push(sizedEnd.raw, parse(sizedEnd.number) * sizedEnd.size.value, at, true);
+          push(sizedEnd.raw, parseAmount(sizedEnd.number, "", sizedEnd.size) * sizedEnd.size.value, at, true);
           regex.lastIndex = at + sizedEnd.raw.length;
         }
       }
@@ -1482,7 +1556,7 @@
       // "₹ 6.49 - 9.64 lakh" and "¥99-199": the far end has no symbol of its own, so
       // it would not be read at all.
       if (rangeEnd && !rangeEnd.marked) {
-        push(rangeEnd.raw, parse(rangeEnd.number) * rangeEnd.size.value, end + rangeEnd.offset);
+        push(rangeEnd.raw, parseAmount(rangeEnd.number, afterRange, rangeEnd.size) * rangeEnd.size.value, end + rangeEnd.offset);
         regex.lastIndex = end + rangeEnd.offset + rangeEnd.raw.length;
       }
     }
@@ -2025,7 +2099,7 @@
   // their own, ambiguous ones only corroborate a currency another signal named.
   function addVisiblePriceMarkerSignals(bodyText, scores, add) {
     if (!bodyText) return;
-    const lowerBodyText = bodyText.toLocaleLowerCase();
+    const lowerBodyText = bodyText.toLowerCase();
     for (const markers of SINGLE_CURRENCY_MARKER_PATTERNS) {
       const { currency, needsContext, lowerMarkers } = markers;
       if (needsContext && !scores[currency]) continue;
@@ -2481,7 +2555,7 @@
     for (const [currency, meta] of Object.entries(CURRENCY_META)) {
       const shared = new Set(meta.sharedSymbols || []);
       for (const symbol of priceSymbols(meta)) {
-        const key = symbol.toLocaleLowerCase();
+        const key = symbol.toLowerCase();
         const group = groups.get(key) || {
           markers: [], lowerMarkers: [], currencies: [], owners: [], needsContext: false, exactCase: false
         };

@@ -610,13 +610,19 @@ function createCurrencyCombobox(select, input, listbox) {
   return state;
 }
 
+// Letters without case or accents, the same in every browser language: a Turkish
+// browser writes the small "I" as "ı", so "inr" did not find "INR".
+function foldForSearch(value) {
+  return value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i");
+}
+
 function openCurrencyCombobox(state, query = "") {
   for (const combobox of currencyComboboxes) {
     if (combobox !== state) closeCurrencyCombobox(combobox, true);
   }
-  const normalizedQuery = query.trim().toLocaleLowerCase();
+  const normalizedQuery = foldForSearch(query);
   state.matches = [...state.select.options].filter((option) =>
-    !normalizedQuery || option.textContent.toLocaleLowerCase().includes(normalizedQuery)
+    !normalizedQuery || foldForSearch(option.textContent).includes(normalizedQuery)
   );
   state.activeIndex = Math.max(0, state.matches.findIndex((option) => option.value === state.select.value));
   renderCurrencyOptions(state);
@@ -808,10 +814,10 @@ function handleSelectMenuKeydown(event, state) {
   else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
     // Typing jumps to the first choice that starts with the typed letters.
     const now = Date.now();
-    state.typed = (now - state.typedAt > 600 ? "" : state.typed) + event.key.toLocaleLowerCase();
+    state.typed = (now - state.typedAt > 600 ? "" : state.typed) + event.key;
     state.typedAt = now;
     const match = [...state.select.options].findIndex((option) =>
-      option.textContent.trim().toLocaleLowerCase().startsWith(state.typed)
+      foldForSearch(option.textContent).startsWith(foldForSearch(state.typed))
     );
     if (match < 0) return;
     next = match;

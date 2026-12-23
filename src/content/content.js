@@ -31,7 +31,11 @@
   // and source currency, or null when it did not convert automatically.
   let endedAutoConvert = null;
   let currentRoute = readRouteKey();
-  CurrencyPageConverter.onWatchedConversion(recordSuccess);
+  // Prices the page adds later count on the toolbar button too.
+  CurrencyPageConverter.onWatchedConversion(() => {
+    updateBadge(CurrencyPageConverter.conversionCount());
+    recordSuccess();
+  });
 
   ExtensionAPI.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message?.type === M.CONTENT_READY) {
@@ -194,7 +198,7 @@
         });
       }
       case M.CONVERT_SELECTION:
-        return ensureSettingsLoaded().then(convertCurrentSelection);
+        return ensureSettingsLoaded().then(() => convertCurrentSelection(message.text));
       default:
         return null;
     }
@@ -653,19 +657,28 @@
     return change?.oldValue?.[origin] === true && change?.newValue?.[origin] !== true;
   }
 
-  async function convertCurrentSelection() {
+  // clickedText is what the right-click menu says is selected. It is used when the page's
+  // own selection is something else: the text is then in a frame or a text field.
+  async function convertCurrentSelection(clickedText = "") {
     if (!settings?.enabled) {
       CurrencyPageUi.showToast(t("toast.turnOnFirst"));
       return { ok: false, error: t("error.off") };
     }
     const selection = window.getSelection();
-    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {
+    const selected = selection && selection.rangeCount > 0 && !selection.isCollapsed
+      ? selection.toString().trim()
+      : "";
+    const clicked = typeof clickedText === "string" ? clickedText.trim() : "";
+    // The menu's copy may join lines and be cut short, so only its beginning is compared.
+    const bare = (value) => value.replace(/\s+/g, "");
+    const inPage = Boolean(selected) && (!clicked || bare(selected).startsWith(bare(clicked).slice(0, 50)));
+    const text = inPage ? selected : clicked;
+    if (!text) {
       CurrencyPageUi.showToast(t("toast.selectPrice"));
       return { ok: false, error: t("error.noSelection") };
     }
 
-    const text = selection.toString().trim();
-    const result = await convertSelectionText(text, selection.anchorNode?.parentElement);
+    const result = await convertSelectionText(text, inPage ? selection.anchorNode?.parentElement : null);
     const stale = result?.staleRates
       ? ` ${t(result.cacheAgeLabel ? "rate.cachedAge" : "rate.cached", { age: result.cacheAgeLabel })}`
       : "";

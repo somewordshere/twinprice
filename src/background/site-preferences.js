@@ -93,7 +93,14 @@
             delete quietSites[site.origin];
             if (restore) {
               preferences[site.origin] = true;
-              if (autoConvert.sourceCurrency) siteSources[site.origin] = autoConvert.sourceCurrency;
+              // The target may have become the site's own currency since. Prices cannot be
+              // converted to themselves, so the site then goes back to automatic detection.
+              const { toCurrency } = await api.storage.sync.get("toCurrency");
+              if (autoConvert.sourceCurrency) {
+                siteSources[site.origin] = autoConvert.sourceCurrency === toCurrency
+                  ? "AUTO"
+                  : autoConvert.sourceCurrency;
+              }
             }
             remembered = preferences[site.origin] === true;
             await api.storage.local.set({

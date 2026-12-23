@@ -127,3 +127,37 @@ test("updates presentation in place for connected conversions only", () => {
   assert.equal(registry.size(), 1);
   assert.equal(registry.hasAny(), true);
 });
+
+test("restoring joins the pieces of one text node again, and never the site's own neighbours", () => {
+  // Just enough of a parent and its children for replaceWith, remove and siblings.
+  const children = [];
+  const at = (node, step) => children[children.indexOf(node) + step] || null;
+  const inParent = (node) => Object.defineProperties(node, {
+    previousSibling: { get: () => at(node, -1) },
+    nextSibling: { get: () => at(node, 1) }
+  });
+  const text = (nodeValue) => inParent({
+    nodeType: 3,
+    nodeValue,
+    remove() { children.splice(children.indexOf(this), 1); }
+  });
+  const wrapper = (raw) => inParent({
+    nodeType: 1,
+    isConnected: true,
+    dataset: {},
+    ownerDocument: { createTextNode: text },
+    querySelector: () => ({ textContent: raw }),
+    replaceWith(node) { children.splice(children.indexOf(this), 1, node); }
+  });
+  const pieces = [text("Loft "), wrapper("$80"), text(""), wrapper("-120"), text("")];
+  children.push(text("Site: "), ...pieces, text(" a night"));
+  context.CurrencyConversionRegistry.trackPieces(pieces);
+  const registry = create();
+  registry.add(pieces[1]);
+  registry.add(pieces[3]);
+
+  assert.equal(registry.count(() => true), 2);
+  registry.restoreAll();
+
+  assert.deepEqual(children.map((node) => node.nodeValue), ["Site: ", "Loft $80-120", " a night"]);
+});

@@ -152,3 +152,24 @@ test("aborts a rate request after its timeout", async () => {
   });
   await assert.rejects(service.fetchWithTimeout("https://example.test", 10), /request aborted/);
 });
+
+test("the request limit also ends an answer whose body stalls", async () => {
+  const context = vm.createContext({
+    setTimeout,
+    clearTimeout,
+    AbortController,
+    // The headers arrive; the body never does, until the request is aborted.
+    fetch: async (_url, { signal }) => ({
+      ok: true,
+      json: () => new Promise((_resolve, reject) => {
+        signal.addEventListener("abort", () => reject(new Error("aborted")));
+      })
+    })
+  });
+  vm.runInContext(
+    fs.readFileSync(path.resolve(__dirname, "../src/background/http.js"), "utf8"),
+    context
+  );
+  const response = await context.CurrencyHttp.fetchWithTimeout("https://rates.example", 20);
+  await assert.rejects(response.json(), /aborted/);
+});

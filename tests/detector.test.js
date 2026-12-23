@@ -2068,4 +2068,99 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
   assert.equal(bare("total", "49,99", "Summe 49,99"), "49.99 EUR");
 }
 
+// Review of 2026-12-23: ranges written tight, size letters before a slash, amounts below
+// one, French cents after a spaced euro sign, and a chosen dollar beside another's code.
+{
+  const reader = (currency, lang, hostname) => {
+    const page = detectorForDocument({
+      hostname,
+      lang,
+      metas: [{ selector: "meta[itemprop='priceCurrency']", content: currency }]
+    });
+    assert.equal(page.getPageCurrencyDetection().currency, currency);
+    return (text, fromCurrency = "AUTO") => {
+      const matches = page.findMatchesForContext(text, element("", text), { fromCurrency, toCurrency: "CHF" });
+      for (const match of matches) {
+        assert.equal(text.slice(match.index, match.index + match.raw.length), match.raw, "the page's own text is kept");
+      }
+      return matches.map((match) => match.amount).join(" ");
+    };
+  };
+  const us = reader("USD", "en-US", "www.example.com");
+  const german = reader("EUR", "de-DE", "www.example.de");
+  const french = reader("EUR", "fr-FR", "www.example.fr");
+  const irish = reader("EUR", "en-IE", "www.example.ie");
+  const indian = reader("INR", "en-IN", "www.example.in");
+  for (const [read, text, expected] of [
+    // The far end is not negative.
+    [german, "10€-20€", "10 20"],
+    [german, "1.299,00 €-1.499,00 €", "1299 1499"],
+    [german, "10€-€20", "10 20"],
+    [german, "5 Mio. €-10 Mio. €", "5000000 10000000"],
+    [reader("KRW", "ko", "www.example.kr"), "10,000원-20,000원", "10000 20000"],
+    [reader("VND", "vi", "www.example.vn"), "199.000₫-299.000₫", "199000 299000"],
+    // Nor left out.
+    [us, "$50K-$70K", "50000 70000"],
+    [us, "5$-10$", "5 10"],
+    [us, "$50/hr-$70/hr", "50 70"],
+    [us, "$5 million-$10 million", "5000000 10000000"],
+    [reader("PLN", "pl", "www.example.pl"), "10 zł-20 zł", "10 20"],
+    [reader("IDR", "id", "www.example.co.id"), "Rp15.000-Rp20.000", "15000 20000"],
+    [reader("JPY", "ja", "www.example.jp"), "3,000〜5,000円", "3000 5000"],
+    // A size letter set off by a space, before a hyphen or a slash.
+    [us, "$5 M-$10 M", "5000000 10000000"],
+    [us, "$50 K/year", "50000"],
+    [indian, "₹50 L-₹1 Cr", "5000000 10000000"],
+    [indian, "₹85 L/acre", "8500000"],
+    // Clothing sizes and other words after a hyphen or a slash are still not sizes of money.
+    [us, "$19.99 M-XL", "19.99"],
+    [us, "$19.99 M-$24.99 L", "19.99"],
+    [us, "$19.99 M/L", "19.99"],
+    [us, "$5-555-1234", ""],
+    [german, "UVP 20€ -5€", "20 -5"],
+    // Below one, three digits are decimals at both ends.
+    [us, "$0.125-0.250", "0.125 0.25"],
+    [german, "0,125-0,250 €", "0.125 0.25"],
+    [german, "1,789-1,899 €", "1.789 1.899"],
+    // "12 €50" is 12.50 in French, and a count and a price elsewhere.
+    [french, "Menu 12 €50", "12.5"],
+    [french, "1 299 €50", "1299.5"],
+    [french, "Menu 12 € et 15 €", "12 15"],
+    [irish, "Pack of 12 €50", "50"]
+  ]) assert.equal(read(text), expected, text);
+
+  assert.equal(us("$49.99 CAD", "USD"), "");
+  assert.equal(us("AUD $49.99", "USD"), "");
+  assert.equal(us("100 dollars canadiens", "USD"), "");
+  assert.equal(us("$49.99 USD", "USD"), "49.99");
+  assert.equal(us("$49.99", "USD"), "49.99");
+}
+
+// A browser in Turkish lowercases "I" to "ı", which hid markers written with one.
+{
+  const turkish = vm.createContext({
+    console,
+    URL,
+    document: {
+      body: { innerText: "" },
+      documentElement: { innerHTML: "", lang: "en-US" },
+      querySelectorAll: () => [],
+      querySelector: () => null
+    },
+    window: { location: { hostname: "www.example.com", href: "https://www.example.com/", pathname: "/" } }
+  });
+  vm.runInContext(
+    "const lower = String.prototype.toLocaleLowerCase;" +
+    "String.prototype.toLocaleLowerCase = function () { return lower.call(this, 'tr'); };",
+    turkish
+  );
+  for (const file of ["src/shared/currencies.js", "src/content/number-parser.js", "src/content/detector.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(root, file), "utf8"), turkish);
+  }
+  const read = (text) => turkish.CurrencyDetector.findCurrencyMatches(text)
+    .map((match) => `${match.amount} ${match.currency}`).join("; ");
+  assert.equal(read("RUPIAH 5000"), "5000 IDR");
+  assert.equal(read("NIS 2"), "");
+}
+
 console.log("detector tests passed");

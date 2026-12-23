@@ -19,6 +19,31 @@ GitHub's automatically generated source archives contain the tagged commit's sou
 The tag annotations record this distinction. Other release tags identify source
 whose `package.json` declares the release version.
 
+## 2.10.3 - 2026-12-23
+
+### Prices read wrongly or left out
+
+- A range kept only its first price when the page was converted again: "$80-120" became "$80" alone after **Convert again**, after restoring, when the target currency changed and when rates refreshed. Restoring left the text cut in pieces; the pieces of one text node are now joined again (`conversion-registry.js`).
+- A range written tight is read as a range. "10€-20€" showed a negative second price, "$50K-$70K", "10 zł-20 zł", "Rp15.000-Rp20.000" and "3,000〜5,000円" lost one end, and "$5 M-$10 M" and "₹50 L-₹1 Cr" lost their size (`withReadableRanges` in `detector.js`). "$50 K/year" and "₹85 L/acre" keep their size too.
+- Three digits after a lone zero are decimals: "0.125" was read as 125 in the popup and at one end of a range. Both ends of "1,789-1,899 €" are read the same way.
+- On French pages "12 €50" is 12.50 euros, not 50.
+- With US dollars chosen as the source, "$49.99 CAD" and "100 dollars canadiens" are no longer converted as US dollars. The same holds for every other chosen currency.
+- A tab left open converts with the newest rates instead of the ones its notification fetched.
+- When a website puts "million" or "trillion" in an element of its own, the converted price goes after that word, and "converted only" hides the word too. It read "4.500.000,00 € million".
+- A browser in Turkish read some capitals wrongly ("NIS 2" as shekels, "RUPIAH 5000" not at all), and typing "inr" in the popup's currency list did not find INR. The list now also ignores accents.
+
+### Other fixes
+
+- The number on the toolbar button counts prices the page adds later, for example while scrolling.
+- Highlighted code is left alone, like plain code.
+- The right-click conversion works on text selected inside a frame or a text field.
+- **Undo** after **Not on this site** no longer gives the website a source currency equal to the target; it then detects the currency automatically.
+- The 5-second limit on requests now covers the whole answer, not only its headers (`http.js`).
+
+### Tests
+
+- New `tests/e2e/conversion-regressions.spec.js` (9 tests), and new cases in the detector, number parser, conversion registry, rates and service worker tests.
+
 ## 2.10.2 - 2026-12-23
 
 ### The switches under Page options work wherever they are clicked

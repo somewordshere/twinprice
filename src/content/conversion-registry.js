@@ -1,4 +1,28 @@
 (function initializeConversionRegistry(global) {
+  // Converting a price cuts its text node into pieces around the badge. Which pieces
+  // came from one node is kept here, so restoring puts the text back in one node: cut
+  // up, "$80-120" was "$80" and "-120", and converting it again missed the 120.
+  const textPieces = new WeakMap();
+
+  function trackPieces(nodes) {
+    const text = {};
+    for (const node of nodes) textPieces.set(node, text);
+  }
+
+  function joinPieces(node) {
+    const text = textPieces.get(node);
+    if (!text) return;
+    const joins = (sibling) => sibling?.nodeType === 3 && textPieces.get(sibling) === text;
+    while (joins(node.previousSibling)) {
+      node.nodeValue = node.previousSibling.nodeValue + node.nodeValue;
+      node.previousSibling.remove();
+    }
+    while (joins(node.nextSibling)) {
+      node.nodeValue += node.nextSibling.nodeValue;
+      node.nextSibling.remove();
+    }
+  }
+
   function create({
     restoreWrapper = restoreConvertedWrapper,
     updateWrapperPresentation = () => {}
@@ -49,6 +73,11 @@
       return wrappers.size;
     }
 
+    function count(matches) {
+      prune();
+      return [...wrappers].filter(matches).length;
+    }
+
     return Object.freeze({
       add,
       prune,
@@ -56,7 +85,8 @@
       restoreAll,
       restore,
       updatePresentation,
-      size
+      size,
+      count
     });
   }
 
@@ -69,8 +99,13 @@
     }
     const originalText = wrapper.querySelector?.(".ccp-original")?.textContent || "";
     const ownerDocument = wrapper.ownerDocument || global.document;
-    wrapper.replaceWith(ownerDocument.createTextNode(originalText));
+    const restored = ownerDocument.createTextNode(originalText);
+    wrapper.replaceWith(restored);
+    if (textPieces.has(wrapper)) {
+      textPieces.set(restored, textPieces.get(wrapper));
+      joinPieces(restored);
+    }
   }
 
-  global.CurrencyConversionRegistry = Object.freeze({ create, restoreConvertedWrapper });
+  global.CurrencyConversionRegistry = Object.freeze({ create, restoreConvertedWrapper, trackPieces });
 })(globalThis);

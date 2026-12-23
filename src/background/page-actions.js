@@ -20,7 +20,12 @@
       if (info.menuItemId !== "convert-selection" || !isSupportedTab(tab)) return;
       try {
         await ensureContentScripts(tab.id);
-        await api.tabs.sendMessage(tab.id, { type: messages.CONVERT_SELECTION });
+        // The page cannot see a selection inside a frame or a text field; the click
+        // brings its text.
+        await api.tabs.sendMessage(tab.id, {
+          type: messages.CONVERT_SELECTION,
+          text: typeof info.selectionText === "string" ? info.selectionText : ""
+        });
       } catch (error) {
         console.info(
           "Twinprice could not access this page. Reload the page and try again.",

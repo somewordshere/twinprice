@@ -59,8 +59,8 @@ screenshots are rebuilt.
 | Privacy policy | Paste `privacy-policy.md` from the repository root. Mozilla asks for the text in the listing, not only a link. Update it whenever the policy version changes. |
 | License | MIT |
 
-These notes are written to match Twinprice version 2.10.2 and the privacy policy
-dated December 23, 2026. 2.10.1 and 2.10.2 changed only its version line and date. 2.10.0 changed what the policy says a website report sends:
+These notes are written to match Twinprice version 2.10.3 and the privacy policy
+dated December 23, 2026. 2.10.1, 2.10.2 and 2.10.3 changed only its version line and date. 2.10.0 changed what the policy says a website report sends:
 currency details, and the page's path if the user ticks its box. Paste the whole current text
 into the Privacy policy field with that upload. If
 the permissions, data collection, stored data, or network requests change, update

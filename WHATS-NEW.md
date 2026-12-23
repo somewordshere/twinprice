@@ -4,6 +4,21 @@ Changes you can see, newest first. The technical history for developers is in
 [CHANGELOG.md](CHANGELOG.md). There was no 2.2.1. Before 2.1.0, Twinprice was
 called Currency Converter Pro.
 
+## 2.10.3 · December 23, 2026
+
+- A price range such as "$80-120" keeps both converted prices. Before, the second one went missing when the page was converted again, when you changed your currency or when the exchange rates were updated.
+- Ranges written without spaces are read correctly. "10€-20€" no longer shows a negative price, and "$50K-$70K", "10 zł-20 zł" and "₹50 L-₹1 Cr" show both prices at their full size.
+- Amounts below one with three decimals are right: 0.125 was converted as 125, in the Twinprice window and in some ranges on websites.
+- "$5 million" and "$5 trillion" read correctly on websites that style the word separately. Before, **Converted only** could show "4.500.000 € million".
+- "$49.99 CAD" is no longer converted as US dollars when you chose US dollars as the source currency, and "12 €50" on French websites is 12.50 euros.
+- A tab you left open converts with the newest exchange rate, not the one from when you opened it.
+- The number on the Twinprice button counts prices that load while you scroll.
+- **Convert selected currency** in the right-click menu works in embedded frames and text fields.
+- Code examples with colored text are no longer converted.
+- **Undo** after **Not on this site** keeps working if you changed your currency in between.
+- In a browser set to Turkish, prices written in capitals are read correctly, and searching the currency list finds currencies such as INR. The search also ignores accents.
+- Twinprice no longer waits endlessly when the exchange rate service stops answering halfway.
+
 ## 2.10.2 · December 23, 2026
 
 - The switches under **Page options** work wherever you click them. Before, a click on the white circle of a switch that was on did nothing, so it seemed to lag or ignore you.

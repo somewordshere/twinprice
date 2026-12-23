@@ -70,7 +70,10 @@
     ) return NaN;
     let normalized = compact;
 
-    if (lastDot > -1 && lastComma > -1) {
+    if (/^[+-]?0[.,]\d{3}$/.test(compact)) {
+      // Thousands never start with a lone zero: "0.125" is an eighth, not 125.
+      normalized = compact.replace(",", ".");
+    } else if (lastDot > -1 && lastComma > -1) {
       normalized = lastDot > lastComma
         ? compact.replace(/,/g, "")
         : compact.replace(/\./g, "").replace(",", ".");

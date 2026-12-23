@@ -103,3 +103,11 @@ test("a number groups its thousands with one kind of mark", () => {
     assert.equal(capture.exec(text)?.[1], number, text);
   }
 });
+
+test("a lone zero before three digits is a decimal, never a thousand", () => {
+  assert.equal(parseLocaleNumber("0.125"), 0.125);
+  assert.equal(parseLocaleNumber("0,125"), 0.125);
+  assert.equal(parseLocaleNumber("-0.005"), -0.005);
+  assert.equal(parseLocaleNumber("0,750", { allowThreeDecimals: true, threeDecimalComma: false }), 0.75);
+  assert.equal(parseLocaleNumber("10.125"), 10125);
+});
