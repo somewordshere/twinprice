@@ -4,6 +4,22 @@ Changes you can see, newest first. The technical history for developers is in
 [CHANGELOG.md](CHANGELOG.md). There was no 2.2.1. Before 2.1.0, Twinprice was
 called Currency Converter Pro.
 
+## 2.10.4 · December 23, 2026
+
+- Converted prices keep up when a website changes a price by itself, for example when you pick another size or color. Before, the old price could stay on the page, even after **Restore original prices**.
+- Converting prices no longer causes errors on websites that later remove those prices themselves.
+- On websites that open the next page without reloading, new prices are converted, websites set to **Convert automatically** do so on every page, and the offer to convert appears even when prices load late.
+- Repeated prices, such as in image carousels, change with your currency and go back to the original with the rest.
+- Selecting a price with Shift in a text editor no longer moves the cursor out, so what you type next stays in the text.
+- "15 000 F CFA" is read with every kind of space French websites put in it.
+- Prices inside some website building blocks that were skipped before are converted.
+- The number on the Twinprice button goes down when prices leave the page, and pages Chrome loads ahead of time no longer change it.
+- Holding an arrow key on a color slider no longer ends in an error and a lost color.
+- If your computer's clock was set back, Twinprice gets new exchange rates instead of keeping old ones.
+- Your currency is no longer changed to euros when the currency list cannot be loaded.
+- When you turn Twinprice on for the tabs you already have open, one tab that does not answer no longer holds up the others.
+- **Undo** on a page left open while Twinprice was updated no longer says that it failed.
+
 ## 2.10.3 · December 23, 2026
 
 - A price range such as "$80-120" keeps both converted prices. Before, the second one went missing when the page was converted again, when you changed your currency or when the exchange rates were updated.

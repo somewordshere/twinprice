@@ -860,8 +860,10 @@
     // through them: its words alone started dozens ("form" the ringgit's "RM",
     // "Europe" the euro's "Euro"). Kanji amounts are read below, without digits.
     const hasDigit = ANY_DIGIT.test(text);
-    const upperText = hasDigit ? text.toUpperCase() : "";
-    const lowerText = hasDigit ? text.toLowerCase() : "";
+    // "15 000 F CFA" is written with a no-break space inside the marker too.
+    const plainText = hasDigit ? text.replace(/[\u00a0\u202f]/g, " ") : "";
+    const upperText = plainText.toUpperCase();
+    const lowerText = plainText.toLowerCase();
     // Only the codes and symbols the text holds, in the catalog's order.
     for (const currency of [...codesIn(upperText)].sort(byCodeOrder)) {
       // A code counts only as written (writesCodeExactly), so one the text never

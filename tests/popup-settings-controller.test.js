@@ -52,7 +52,8 @@ function createHarness(overrides = {}) {
       if (overrides.onSaved) await overrides.onSaved(settings, details);
     },
     reportError: (phase, error) => events.reports.push({ phase, message: error.message }),
-    describeError: (error) => error?.message || String(error)
+    describeError: (error) => error?.message || String(error),
+    now: overrides.now
   });
   assert.deepEqual(controller.initialize(setting("initial")), setting("initial"));
   return { controller, events };
@@ -228,4 +229,63 @@ test("preserves every canonical settings field through ambiguous-write reconcili
     Object.keys(saved[0]).sort(),
     plain(settingsSchema.KEYS).sort()
   );
+});
+
+test("a held arrow key saves in turn, and the last choice always gets written", async () => {
+  let time = 0;
+  const timers = new Map();
+  let nextTimer = 1;
+  context.setTimeout = (run, delay) => {
+    timers.set(nextTimer, { run, at: time + delay });
+    return nextTimer++;
+  };
+  context.clearTimeout = (id) => timers.delete(id);
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  const written = [];
+  const { controller, events } = createHarness({
+    now: () => time,
+    persist: async (payload) => {
+      written.push({ value: payload.value, time });
+      return { ok: true, settings: payload };
+    }
+  });
+  try {
+    // Thirty steps a second for ten seconds, as a keyboard repeats a held key.
+    const saves = [];
+    for (let step = 1; step <= 300; step += 1) {
+      time += 33;
+      for (const [id, timer] of [...timers]) {
+        if (timer.at > time) continue;
+        timers.delete(id);
+        timer.run();
+      }
+      saves.push(controller.save(setting(`step ${step}`)));
+      await settle();
+    }
+    // The popup closes right after the last step.
+    controller.flush();
+    const results = await Promise.all(saves);
+    assert.equal(written.at(-1).value, "step 300");
+    // The browser allows 120 writes a minute.
+    assert.ok(written.length <= 36, `${written.length} writes in ten seconds`);
+    assert.ok(written.length >= 20, "a few choices in a row are written at once");
+    assert.ok(results.every((saved) => saved === true));
+    assert.equal(events.applied.at(-1), "step 300");
+    assert.equal(timers.size, 0);
+    assert.deepEqual(events.locked, []);
+    assert.deepEqual(events.reports, []);
+  } finally {
+    delete context.setTimeout;
+    delete context.clearTimeout;
+  }
+});
+
+test("setting the computer's clock back does not hold up a save", async () => {
+  let time = 10_000_000;
+  const { controller, events } = createHarness({ now: () => time });
+  await controller.save(setting("before"));
+  time = 0;
+  // No timers exist here, so a save that waited would fail.
+  await controller.save(setting("after"));
+  assert.deepEqual(events.saved.map((entry) => entry.value), ["before", "after"]);
 });

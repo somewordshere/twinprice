@@ -121,8 +121,7 @@
   }
 
   function getCacheAgeMs(entry) {
-    const fetchedAt = Date.parse(entry?.fetchedAt || "");
-    return Number.isFinite(fetchedAt) ? Math.max(0, Date.now() - fetchedAt) : Infinity;
+    return CurrencyHttp.ageOf(entry?.fetchedAt);
   }
 
   // English only, for the error and warning text above. Pages word the age in their

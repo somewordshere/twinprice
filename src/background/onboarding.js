@@ -1,12 +1,15 @@
 (function initializeOnboarding(global) {
   const ONBOARDING_PAGE = "onboarding/onboarding.html";
+  const TAB_ANSWER_TIMEOUT_MS = 5000;
+  const TABS_AT_ONCE = 10;
 
   function createOnboardingService({
     api,
     contentScriptResources = global.CurrencyContentScriptResources,
     i18n = global.CurrencyI18n,
     messages = global.CurrencyMessages,
-    pageAccess = global.CurrencyPageAccess
+    pageAccess = global.CurrencyPageAccess,
+    tabTimeoutMs = TAB_ANSWER_TIMEOUT_MS
   }) {
     const ensureContentScripts = contentScriptResources.createInjector({ api, messages });
 
@@ -51,21 +54,37 @@
 
       let activated = 0;
       let skipped = 0;
+      const waiting = [];
       for (const tab of tabs) {
         if (tab.url?.startsWith(api.runtime.getURL(""))) continue;
-        if (!tab?.id || pageAccess.unsupportedPageMessage(tab.url)) {
-          skipped += 1;
-          continue;
-        }
-        try {
-          await ensureContentScripts(tab.id);
-          activated += 1;
-        } catch (_error) {
-          // A tab that refuses injection is not worth failing the whole sweep for.
-          skipped += 1;
-        }
+        if (!tab?.id || pageAccess.unsupportedPageMessage(tab.url)) skipped += 1;
+        // Put to sleep to save memory: it loads again, with the converter, when opened.
+        else if (tab.discarded) activated += 1;
+        else waiting.push(tab.id);
       }
+      // Several at once, each for a few seconds at most: a tab that is stuck, or still
+      // loading, never answers, and one of those kept all tabs after it waiting.
+      const activateNext = async () => {
+        while (waiting.length) {
+          try {
+            await withinTime(ensureContentScripts(waiting.shift()));
+            activated += 1;
+          } catch (_error) {
+            // A tab that refuses injection is not worth failing the whole sweep for.
+            skipped += 1;
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: TABS_AT_ONCE }, activateNext));
       return { ok: true, activated, skipped };
+    }
+
+    function withinTime(task) {
+      let timer;
+      const limit = new Promise((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error("The tab did not answer.")), tabTimeoutMs);
+      });
+      return Promise.race([task, limit]).finally(() => clearTimeout(timer));
     }
 
     return Object.freeze({

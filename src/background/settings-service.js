@@ -10,7 +10,7 @@
     resolveLocale = () => global.navigator?.language
   }) {
     async function initializeDefaults() {
-      const catalog = await resolveService(catalogService, "catalog").getCurrencies();
+      const catalog = await keepSavedCurrencies(await resolveService(catalogService, "catalog").getCurrencies());
       const supportedCodes = catalog.currencies.map((currency) => currency.code);
       const stored = await api.storage.sync.get(settingsSchema.KEYS);
       await api.storage.sync.set(settingsSchema.sanitize(seedHomeCurrency(stored), supportedCodes));
@@ -143,7 +143,18 @@
     }
 
     async function getCatalogSnapshot() {
-      return catalogSnapshot.read(resolveService(catalogService, "catalog"));
+      return keepSavedCurrencies(await catalogSnapshot.read(resolveService(catalogService, "catalog")));
+    }
+
+    async function keepSavedCurrencies(catalog) {
+      if (!catalog.builtIn) return catalog;
+      const [stored, siteSources] = await Promise.all([
+        api.storage.sync.get(["fromCurrency", "toCurrency"]),
+        sitePreferences.getSourceCurrencies()
+      ]);
+      return catalogSnapshot.withSaved(catalog, [
+        stored?.fromCurrency, stored?.toCurrency, ...Object.values(siteSources)
+      ]);
     }
 
     return Object.freeze({

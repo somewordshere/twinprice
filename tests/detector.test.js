@@ -1298,6 +1298,11 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
     [senegal, "1 FCFA = 0,0015 €", "0,0015 €=EUR:0.0015"],
     [senegal, "CFA 500", "CFA 500=XOF:500"],
     [senegal, "50 F CFA", "50 F CFA=XOF:50"],
+    // French writes these spaces, and browsers' own price formatting does.
+    [senegal, "15 000 F\u202fCFA", "15 000 F\u202fCFA=XOF:15000"],
+    [senegal, "15\u202f000\u00a0F\u202fCFA", "15\u202f000\u00a0F\u202fCFA=XOF:15000"],
+    [senegal, "15 000 F\u00a0CFA", "15 000 F\u00a0CFA=XOF:15000"],
+    [cameroon, "15 000 F\u202fCFA", "15 000 F\u202fCFA=XAF:15000"],
     [cameroon, "Level 2 CFA", ""],
     [cameroon, "CFA 25,000", "CFA 25,000=XAF:25000"]
   ]) {

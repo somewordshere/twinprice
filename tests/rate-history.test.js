@@ -187,3 +187,25 @@ test("rate history shares one in-flight request per pair", async () => {
   assert.equal(first.ok, true);
   assert.equal(second.ok, true);
 });
+
+test("rate history dated in the future is fetched again, since the clock was set back", async () => {
+  let fetchCount = 0;
+  const { service, local } = loadService({
+    fetchImpl: async () => {
+      fetchCount += 1;
+      return jsonResponse(SERIES);
+    }
+  });
+  await service.getHistory("USD", "EUR");
+  const nextYear = new Date(Date.now() + 400 * 24 * 60 * 60 * 1000).toISOString();
+  const later = JSON.parse(JSON.stringify(local).replace(/("fetchedAt":")[^"]+/g, `$1${nextYear}`));
+  const { service: restarted } = loadService({
+    store: later,
+    fetchImpl: async () => {
+      fetchCount += 1;
+      return jsonResponse(SERIES);
+    }
+  });
+  await restarted.getHistory("USD", "EUR");
+  assert.equal(fetchCount, 2);
+});

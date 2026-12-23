@@ -9,7 +9,8 @@ const {
   openPopupForPage,
   runContentUiScenario,
   runPageCommand,
-  seedExtension
+  seedExtension,
+  waitForAnimations
 } = require("./harness");
 
 const UNAPPROVED_SHOP_URL = "https://unapproved-shop.example.test/";
@@ -2421,6 +2422,7 @@ test("a setting that leaves the currencies alone does not redo the rate, the lis
   const promptSwitch = popup.locator("#showPagePrompt");
   const top = () => popup.locator("#showPagePromptLabel").evaluate((node) => node.getBoundingClientRect().top);
   await popup.locator("#showPagePromptLabel").scrollIntoViewIfNeeded();
+  await waitForAnimations(popup);
   const topBefore = await top();
   await popup.locator("#showPagePromptLabel").click();
   await expect(promptSwitch).toBeChecked();

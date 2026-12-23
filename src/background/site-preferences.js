@@ -437,7 +437,9 @@
     }
 
     async function loadSupportedCodes() {
-      return catalogSnapshot.readCodes(catalogService);
+      const catalog = await catalogSnapshot.read(catalogService);
+      return catalogSnapshot.withSaved(catalog, Object.values(await getSourceCurrencies()))
+        .currencies.map((currency) => currency.code);
     }
 
     async function cleanupLegacyArtifacts() {

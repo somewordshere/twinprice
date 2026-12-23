@@ -30,5 +30,15 @@
     return response;
   }
 
-  global.CurrencyHttp = Object.freeze({ DEFAULT_TIMEOUT_MS, fetchWithTimeout });
+  // How long ago something was saved, in milliseconds. A computer's clock can be set
+  // back, and an answer dated next year would then count as new until next year, so a
+  // date still to come says nothing about the age. A few minutes are the clock being
+  // corrected.
+  const CLOCK_CORRECTION_MS = 5 * 60 * 1000;
+  function ageOf(savedAt) {
+    const age = Date.now() - Date.parse(savedAt || "");
+    return age >= -CLOCK_CORRECTION_MS ? Math.max(0, age) : Infinity;
+  }
+
+  global.CurrencyHttp = Object.freeze({ DEFAULT_TIMEOUT_MS, fetchWithTimeout, ageOf });
 })(globalThis);

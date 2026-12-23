@@ -684,6 +684,22 @@
     if (pagePromptRate) setPageConvertPromptRate(pagePromptRate);
   }
 
+  // Copies of notices that came with a page put back from the website's own cache. Nothing
+  // answers their buttons.
+  function removeCopies() {
+    for (const notice of document.querySelectorAll(".ccp-page-prompt, .ccp-toast, .ccp-selection-popup")) {
+      if (!isolatedRoots.has(notice)) notice.remove();
+    }
+  }
+
+  // The website replaced its <body> and stayed on the same page.
+  function moveToNewBody() {
+    for (const notice of [pageConvertPrompt, toastNode, reviewRequestNode]) {
+      if (notice && !notice.isConnected) document.body.appendChild(notice);
+    }
+    placeNotices();
+  }
+
   function handlePagePromptKeydown(event) {
     if (event.key !== "Escape") return;
     event.preventDefault();
@@ -723,9 +739,18 @@
     }
   }
 
+  // Focus moves to the button here, so that Enter presses it. Someone selecting text to
+  // type over it would find their typing going nowhere.
   function handleKeyboardSelection(event) {
-    if (event.key !== "Shift") return;
+    if (event.key !== "Shift" || isEditingText()) return;
     window.setTimeout(() => showSelectionPopup({ focus: true }), 0);
+  }
+
+  function isEditingText() {
+    let active = document.activeElement;
+    while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+    return document.designMode === "on" || Boolean(active?.isContentEditable) ||
+      Boolean(active?.matches?.("input, textarea, select"));
   }
 
   function showSelectionPopup({ focus = false } = {}) {
@@ -1220,6 +1245,8 @@
     removePageConvertPrompt,
     showToast,
     showReviewRequest,
-    clearTransientUi
+    clearTransientUi,
+    removeCopies,
+    moveToNewBody
   });
 })(globalThis);

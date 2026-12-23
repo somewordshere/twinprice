@@ -20,7 +20,7 @@
     if (isUsableCache(cache)) {
       return buildResult(cache.currencies, true, !isFresh(cache));
     }
-    return buildResult(buildFallbackCurrencies(), true, true,
+    return buildFallbackResult(
       "Using the built-in currency list while the provider catalog refreshes.", "popup.catalogBuiltIn");
   }
 
@@ -46,8 +46,14 @@
     } catch (error) {
       const warning = error instanceof Error ? error.message : "Could not refresh currencies.";
       if (isUsableCache(cache)) return buildResult(cache.currencies, true, true, warning, "popup.catalogRefreshFailed");
-      return buildResult(buildFallbackCurrencies(), true, true, warning, "popup.catalogRefreshFailed");
+      return buildFallbackResult(warning, "popup.catalogRefreshFailed");
     }
+  }
+
+  // builtIn: these are only the currencies Twinprice knows how to read. The provider has
+  // more, so one missing here is not known to be unsupported.
+  function buildFallbackResult(warning, warningKey) {
+    return { ...buildResult(buildFallbackCurrencies(), true, true, warning, warningKey), builtIn: true };
   }
 
   function sanitizeCurrencyResponse(value) {
@@ -96,8 +102,7 @@
   // built-in list could be reset while offline.
   function isFresh(cache) {
     if (!isUsableCache(cache) || cache.currenciesOnly !== true) return false;
-    const fetchedAt = Date.parse(cache.fetchedAt || "");
-    return Number.isFinite(fetchedAt) && Date.now() - fetchedAt < FRESH_FOR_MS;
+    return CurrencyHttp.ageOf(cache.fetchedAt) < FRESH_FOR_MS;
   }
 
   function buildResult(currencies, cached, stale, warning = null, warningKey = null) {

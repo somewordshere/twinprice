@@ -19,6 +19,37 @@ GitHub's automatically generated source archives contain the tagged commit's sou
 The tag annotations record this distinction. Other release tags identify source
 whose `package.json` declares the release version.
 
+## 2.10.4 - 2026-12-23
+
+### Prices on pages that change
+
+- A price a website changes in its own text is converted again. React, Vue, Angular and Svelte write into the text node they made; Twinprice had taken that node off the page, so the old price stayed, also after restoring. The node now stays where it is, and the converted price follows it (`conversion-registry.js`).
+- A website that removes such a text no longer gets a `NotFoundError` in its own code.
+- When a website replaces its whole `<body>` (Turbo, htmx, Astro), new prices keep converting, websites set to convert automatically do so on the next page, and the offer appears there even when prices load late.
+- Copies a website makes of converted prices, for example in a carousel, follow a new target currency and are restored with the rest.
+- Prices written directly into a web component's shadow root are converted.
+- "15 000 F CFA" is read with the narrow or non-breaking spaces that French formatting puts before "CFA".
+
+### Other fixes
+
+- Selecting a price with Shift in a text editor no longer moves the cursor out of the editor.
+- The number on the toolbar button goes down when prices leave the page.
+- A page Chrome preloads in the background no longer changes the number on the visible tab or counts as a use.
+- **Undo** on a page left open during an extension update no longer says that it failed.
+- Holding an arrow key on a color slider no longer runs into the browser's limit for saved settings. After a burst, writes wait their turn, and the last choice is saved even when the popup closes (`settings-controller.js`).
+- Rates and currency lists dated in the future, after the computer's clock was set back, are fetched again.
+- A saved currency outside the built-in list is kept while the provider's list cannot be loaded; it was reset to EUR.
+- Converting the tabs already open during setup works on ten tabs at once and gives each five seconds, so one that never answers does not hold up the others.
+
+### Known limit
+
+- When a website writes a price and copies its element in the same instant, the copy can show the old price beside the new one.
+
+### Tests
+
+- New `tests/e2e/page-changes.spec.js` (18 tests), and new cases in the conversion registry, mutation scheduler, settings controller, catalog, rates, rate history, onboarding, service worker and detector tests.
+- Three browser tests no longer depend on how fast the popup draws in a background tab.
+
 ## 2.10.3 - 2026-12-23
 
 ### Prices read wrongly or left out

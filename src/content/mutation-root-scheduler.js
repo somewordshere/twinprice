@@ -22,12 +22,18 @@
     let scheduledHandle = null;
     let scheduledWithIdleCallback = false;
     let active = false;
+    let startedRoot = null;
     let flushing = false;
     let lifecycle = 0;
 
+    // Starting again on the root already watched does nothing. Another root takes over:
+    // Turbo and htmx replace the whole <body>, and the old one never changes again.
     function start(root = rootProvider()) {
-      if (active || !root || typeof MutationObserverCtor !== "function") return false;
+      if (!root || typeof MutationObserverCtor !== "function") return false;
+      if (active && root === startedRoot) return false;
+      if (active) stop();
       active = true;
+      startedRoot = root;
       lifecycle += 1;
       flushing = false;
       observedRoots = new WeakSet();
@@ -39,6 +45,7 @@
 
     function stop() {
       active = false;
+      startedRoot = null;
       lifecycle += 1;
       flushing = false;
       observer?.disconnect();
@@ -160,8 +167,24 @@
       pendingRoots.clear();
     }
 
+    // The extension writes into the page it watches. Handling what the website did
+    // before such a write, and dropping the records the write itself left, means every
+    // change handled is one the website made.
+    function deliverRecords() {
+      const records = observer?.takeRecords?.() || [];
+      if (records.length) handleMutations(records);
+    }
+
     function discardRecords() {
       observer?.takeRecords?.();
+    }
+
+    function isActive() {
+      return active;
+    }
+
+    function isBusy() {
+      return flushing || pendingRoots.size > 0;
     }
 
     const controller = Object.freeze({
@@ -170,14 +193,18 @@
       queue,
       flushNow,
       clearPending,
-      discardRecords
+      deliverRecords,
+      discardRecords,
+      isActive,
+      isBusy
     });
     return controller;
   }
 
   function normalizePendingRoot(node) {
     if (!node) return null;
-    if (node.nodeType === TEXT_NODE) return node.parentElement;
+    // A text directly in a shadow root has no parent element.
+    if (node.nodeType === TEXT_NODE) return node.parentElement || node.parentNode || null;
     return node.nodeType === ELEMENT_NODE || node.nodeType === DOCUMENT_FRAGMENT_NODE
       ? node
       : null;

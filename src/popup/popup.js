@@ -135,6 +135,7 @@ const settingsController = CurrencyPopupSettingsController.create({
   describeError: errorMessage,
   translate: (key, _fallback, params) => t(key, params)
 });
+window.addEventListener("pagehide", () => settingsController.flush());
 const currencyComboboxes = [
   createCurrencyCombobox(fromCurrencySelect, fromCurrencySearch, fromCurrencyList),
   createCurrencyCombobox(toCurrencySelect, toCurrencySearch, toCurrencyList)

@@ -121,7 +121,8 @@ test("an existing choice survives the seeding, including one that matches no reg
 });
 
 function createOnboarding({
-  tabs = [], injectFails = new Set(), queryThrows = false, granted = true, browserLanguage = "en-US"
+  tabs = [], injectFails = new Set(), neverAnswers = new Set(), queryThrows = false, granted = true,
+  browserLanguage = "en-US"
 } = {}) {
   const created = [];
   const injected = [];
@@ -133,6 +134,8 @@ function createOnboarding({
     "shared/content-script-resources.js",
     "background/onboarding.js"
   ], {
+    setTimeout,
+    clearTimeout,
     // The real background load order puts these before onboarding.js, so the
     // module-level singleton can resolve them the same way it does at runtime.
     ExtensionAPI: {
@@ -157,12 +160,14 @@ function createOnboarding({
     },
     contentScriptResources: {
       createInjector: () => async (tabId) => {
+        if (neverAnswers.has(tabId)) await new Promise(() => {});
         if (injectFails.has(tabId)) throw new Error("This page refused injection.");
         injected.push(tabId);
       }
     },
     messages: context.CurrencyMessages,
-    pageAccess: context.CurrencyPageAccess
+    pageAccess: context.CurrencyPageAccess,
+    tabTimeoutMs: 40
   });
   return { service, created, injected, uninstallUrls };
 }
@@ -266,6 +271,33 @@ test("one tab refusing injection does not abandon the rest", async () => {
   assert.deepEqual(injected, [1, 3]);
   assert.equal(result.activated, 2);
   assert.equal(result.skipped, 1);
+});
+
+test("tabs that never answer hold up neither the others nor the result", async () => {
+  const tabs = Array.from({ length: 40 }, (_, index) => ({ id: index + 1, url: `https://shop${index}.example/` }));
+  // One is still loading at each of the first ten places, where a sweep starts.
+  const { service, injected } = createOnboarding({
+    tabs, neverAnswers: new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+  });
+  const startedAt = Date.now();
+  const result = await service.activateOpenTabs();
+  assert.equal(result.activated, 30);
+  assert.equal(result.skipped, 10);
+  assert.deepEqual([...injected].sort((left, right) => left - right), tabs.slice(10).map((tab) => tab.id));
+  assert.ok(Date.now() - startedAt < 2000);
+});
+
+test("a tab put to sleep is left asleep and gets the converter when it is opened", async () => {
+  const { service, injected } = createOnboarding({
+    tabs: [
+      { id: 1, url: "https://shop.example/" },
+      { id: 2, url: "https://asleep.example/", discarded: true }
+    ]
+  });
+  const result = await service.activateOpenTabs();
+  assert.deepEqual(injected, [1]);
+  assert.equal(result.activated, 2);
+  assert.equal(result.skipped, 0);
 });
 
 test("a browser that refuses to list tabs reports the failure instead of throwing", async () => {

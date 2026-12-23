@@ -1,6 +1,13 @@
 (function exposePopupSettingsController(root) {
   "use strict";
 
+  // The browser takes 120 writes of synced settings a minute and refuses the rest. An
+  // arrow key held on a slider or a list asks for that many within seconds, and the
+  // refusal then threw the choice away. After a burst, writes wait their turn, and the
+  // newest one takes the place of those still waiting.
+  const WRITE_BURST = 20;
+  const WRITE_SPACING_MS = 750;
+
   function create(options = {}) {
     const normalize = requireFunction(options.normalize, "normalize");
     const matches = requireFunction(options.matches, "matches");
@@ -25,6 +32,11 @@
     let draftRevision = 0;
     let latestWrite = Promise.resolve(true);
     let latestDispatchedWrite = Promise.resolve(null);
+    const now = options.now || (() => Date.now());
+    const waits = new Set();
+    let dispatchRevision = 0;
+    let allowance = WRITE_BURST;
+    let allowanceAt = now();
 
     function initialize(settings) {
       const normalized = normalize(settings);
@@ -46,7 +58,8 @@
       if (validationError) {
         outcomePromise = reconcileLocalValidationFailure(validationError);
       } else {
-        outcomePromise = persistAndReconcile(payload);
+        dispatchRevision += 1;
+        outcomePromise = persistInTurn(payload, dispatchRevision);
         latestDispatchedWrite = outcomePromise;
       }
 
@@ -102,6 +115,40 @@
         settings: actualSettings || confirmedSettings,
         error: validationError
       };
+    }
+
+    async function persistInTurn(payload, dispatch) {
+      refillAllowance();
+      if (allowance < 1) {
+        await waitUntilFlushed((1 - allowance) * WRITE_SPACING_MS);
+        if (dispatch !== dispatchRevision) return latestDispatchedWrite;
+        refillAllowance();
+      }
+      allowance = Math.max(0, allowance - 1);
+      return persistAndReconcile(payload);
+    }
+
+    function refillAllowance() {
+      const time = now();
+      allowance = Math.min(WRITE_BURST, allowance + Math.max(0, time - allowanceAt) / WRITE_SPACING_MS);
+      allowanceAt = time;
+    }
+
+    function waitUntilFlushed(delayMs) {
+      return new Promise((resolve) => {
+        const done = () => {
+          root.clearTimeout(timer);
+          waits.delete(done);
+          resolve();
+        };
+        const timer = root.setTimeout(done, delayMs);
+        waits.add(done);
+      });
+    }
+
+    // The popup is closing: what waits is written now or never.
+    function flush() {
+      for (const done of [...waits]) done();
     }
 
     async function persistAndReconcile(payload) {
@@ -186,7 +233,7 @@
       return true;
     }
 
-    return Object.freeze({ initialize, markDraft, save });
+    return Object.freeze({ initialize, markDraft, save, flush });
   }
 
   function requireFunction(value, name) {

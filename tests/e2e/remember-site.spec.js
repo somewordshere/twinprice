@@ -1,7 +1,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { test, expect } = require("./fixtures");
-const { chooseSetting, seedExtension } = require("./harness");
+const { chooseSetting, seedExtension, waitForAnimations } = require("./harness");
 
 const SHOP_URL = "https://remember-shop.twinprice-fixture.com/catalog?page=2";
 const SHOP_ORIGIN = "https://remember-shop.twinprice-fixture.com";
@@ -472,6 +472,7 @@ test("the website menu stays in place while it saves, and the popup cannot scrol
   await popup.locator("#popupApp").evaluate((app) => { app.scrollTop = 200; });
   await popup.locator("#siteModeButton").focus();
   const top = () => popup.locator("#siteModeButton").evaluate((button) => button.getBoundingClientRect().top);
+  await waitForAnimations(popup);
   const before = await top();
   for (const mode of ["auto", "quiet", "same"]) {
     // Set from the page, because Playwright scrolls to an element before it clicks it.

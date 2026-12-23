@@ -1,5 +1,5 @@
 (function initializeContentEntry() {
-  if (globalThis.__ccpContentInitialized) return;
+  if (globalThis.__ccpContentInitialized === true) return;
   globalThis.__ccpContentInitialized = true;
 
   const M = CurrencyMessages;
@@ -31,11 +31,28 @@
   // and source currency, or null when it did not convert automatically.
   let endedAutoConvert = null;
   let currentRoute = readRouteKey();
-  // Prices the page adds later count on the toolbar button too.
-  CurrencyPageConverter.onWatchedConversion(() => {
-    updateBadge(CurrencyPageConverter.conversionCount());
-    recordSuccess();
+  // The page's <body> and the route it came with: see handleNewBody.
+  let currentBody = document.body;
+  let bodyRoute = currentRoute;
+  let badgeCount = 0;
+  // Prices the page adds or takes away later count on the toolbar button too.
+  CurrencyPageConverter.onWatchedChange((count, added) => {
+    if (added || count !== badgeCount) updateBadge(count);
+    if (added) recordSuccess(added);
   });
+
+  // After an update of the extension, the one from before is still running in a tab that
+  // was open, with nobody to talk to. The one that replaces it there announces itself
+  // with this event, and the old one puts the page back and stops.
+  const HANDOVER_EVENT = "ccp-handover";
+  document.dispatchEvent(new Event(HANDOVER_EVENT));
+  document.addEventListener(HANDOVER_EVENT, () => {
+    if (ExtensionAPI.runtime?.id) return;
+    invalidatePendingPageCommands();
+    failClosedSettingsReload(pageCommandGeneration);
+  });
+  // Firefox stops the old one itself and leaves its notices on the page.
+  CurrencyPageUi.removeCopies();
 
   ExtensionAPI.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message?.type === M.CONTENT_READY) {
@@ -127,7 +144,17 @@
 
   CurrencyPageUi.installSelectionListeners();
   installRouteChangeWatcher();
-  settingsLoadPromise = loadSettings(pageCommandGeneration, { failClosed: true });
+  settingsLoadPromise = whenPageIsShown(() => loadSettings(pageCommandGeneration, { failClosed: true }));
+
+  // Chrome loads a page it expects someone to open next in the background, in the same
+  // tab as the page still on screen. Converting there put its count on the toolbar
+  // button of the visible page and counted a page nobody may ever see.
+  function whenPageIsShown(task) {
+    if (!document.prerendering) return task();
+    return new Promise((resolve) => {
+      document.addEventListener("prerenderingchange", resolve, { once: true });
+    }).then(task);
+  }
 
   // Single-page apps swap the whole catalogue without reloading the document, so
   // the one-shot offer made at document_idle is the only one a visitor ever gets
@@ -137,6 +164,30 @@
     window.addEventListener("hashchange", handleRouteChange);
     globalThis.navigation?.addEventListener?.("navigatesuccess", handleRouteChange);
     window.setInterval(handleRouteChange, ROUTE_POLL_INTERVAL_MS);
+    new MutationObserver(handleNewBody).observe(document.documentElement, { childList: true });
+  }
+
+  // Turbo, htmx and Astro open the next page by replacing the whole <body>, usually some
+  // time after the address has changed. Nothing that was watched is on the page then, and
+  // an offer made in between went with the old body.
+  function handleNewBody() {
+    if (!document.body || document.body === currentBody) return;
+    currentBody = document.body;
+    const route = readRouteKey();
+    const samePage = route === bodyRoute;
+    bodyRoute = route;
+    currentRoute = route;
+    // A body kept from an earlier visit holds the prices and notices of that visit.
+    CurrencyPageUi.removeCopies();
+    CurrencyPageConverter.takeBackAllCopies();
+    CurrencyDetector.resetPageCurrencyDetection();
+    if (samePage) CurrencyPageUi.moveToNewBody();
+    if (samePage || CurrencyPageConverter.isWatching()) {
+      CurrencyPageConverter.followNewBody();
+      return;
+    }
+    CurrencyPageUi.removePageConvertPrompt();
+    queueSettingsTask(() => applySitePreference(pageCommandGeneration));
   }
 
   function handleRouteChange() {
@@ -146,6 +197,7 @@
     // Converted pages are already watched: their observer resets detection and
     // rescans on its own, and re-offering over live conversions would be noise.
     if (CurrencyPageConverter.hasConversions()) return;
+    CurrencyPageConverter.takeBackAllCopies();
     CurrencyDetector.resetPageCurrencyDetection();
     CurrencyPageUi.removePageConvertPrompt();
     queueSettingsTask(() => applySitePreference(pageCommandGeneration));
@@ -326,7 +378,7 @@
   // notices on the page alone.
   async function reloadOffer() {
     const generation = pageCommandGeneration;
-    const result = await ExtensionAPI.runtime.sendMessage({ type: M.GET_SETTINGS }).catch(() => null);
+    const result = await sendSafely({ type: M.GET_SETTINGS });
     if (!result?.ok) return;
     adoptSettings(result.settings, settings);
     if (settings.enabled) await applySitePreference(generation, { offerOnly: true });
@@ -774,10 +826,22 @@
     return result || { ok: false, error: t("error.reportFailed") };
   }
 
+  // Once the extension has been updated, this page's copy of it cannot send at all, and
+  // the browser says so by throwing: Undo then put the prices back and called it failed.
+  async function sendSafely(message) {
+    try {
+      return await ExtensionAPI.runtime.sendMessage(message);
+    } catch (_error) {
+      return null;
+    }
+  }
+
   // An open popup hears this message too, and keeps its buttons in step with the page.
   function updateBadge(count) {
-    return ExtensionAPI.runtime.sendMessage({ type: M.SET_BADGE, count, page: readPageState() })
-      .catch(() => {});
+    // The button still belongs to the page on screen: see whenPageIsShown.
+    if (document.prerendering) return Promise.resolve();
+    badgeCount = count;
+    return sendSafely({ type: M.SET_BADGE, count, page: readPageState() });
   }
 
   function readPageState() {
@@ -795,11 +859,9 @@
   function recordSuccess(count) {
     if (successRecorded) return;
     successRecorded = true;
-    ExtensionAPI.runtime.sendMessage({ type: M.RECORD_SUCCESS, count: Number.isInteger(count) ? count : 1 })
-      .then((result) => {
-        if (result?.askOnPage) window.setTimeout(askForRating, RATING_ASK_DELAY_MS);
-      })
-      .catch(() => {});
+    sendSafely({ type: M.RECORD_SUCCESS, count: Number.isInteger(count) ? count : 1 }).then((result) => {
+      if (result?.askOnPage) window.setTimeout(askForRating, RATING_ASK_DELAY_MS);
+    });
   }
 
   // The page that brings the count to five asks once. The short wait lets the
@@ -808,7 +870,7 @@
     CurrencyPageUi.showReviewRequest({
       onRate: () => ExtensionAPI.runtime.sendMessage({ type: M.OPEN_REVIEW_PAGE }),
       onDismiss: () => {
-        ExtensionAPI.runtime.sendMessage({ type: M.DISMISS_REVIEW_PROMPT }).catch(() => {});
+        sendSafely({ type: M.DISMISS_REVIEW_PROMPT });
       },
       onReport: () => reportCurrentSite({ reason: "failed" }),
       onHelp: () => ExtensionAPI.runtime.sendMessage({

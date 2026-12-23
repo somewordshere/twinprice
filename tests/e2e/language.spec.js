@@ -33,6 +33,9 @@ test("the language menu offers fifteen languages and retranslates the popup and 
   await seedExtension(extensionWorker, { settings: { fromCurrency: "USD", showPagePrompt: true } });
   const shop = await openShop(context);
   await expect(shop.locator(".ccp-page-prompt")).toContainText("Convert visible prices");
+  // An untouched offer closes after six seconds, less than the popup may take in the
+  // background tab it is tested in. It waits while the pointer is on it.
+  await shop.locator(".ccp-page-prompt").hover();
 
   const popup = await openPopupForPage(context, extensionId, shop);
   await expect(popup.locator("#popupApp")).toHaveAttribute("aria-busy", "false");

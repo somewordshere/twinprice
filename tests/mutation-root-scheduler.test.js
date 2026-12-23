@@ -19,7 +19,13 @@ function loadScheduler() {
       this.observed.push(target);
     }
 
-    disconnect() {}
+    takeRecords() {
+      return (this.records || []).splice(0);
+    }
+
+    disconnect() {
+      this.disconnected = true;
+    }
   }
   const context = vm.createContext({
     MutationObserver: FakeMutationObserver,
@@ -143,6 +149,70 @@ test("re-observes existing shadow roots after the scheduler restarts", () => {
   assert.equal(observers.length, 2);
   assert.equal(observers[0].observed.includes(shadowRoot), true);
   assert.equal(observers[1].observed.includes(shadowRoot), true);
+  scheduler.stop();
+});
+
+test("starting on another root leaves the old one, as when a website replaces its body", async () => {
+  const { create, observers } = loadScheduler();
+  const [first, second] = [element("first"), element("second")];
+  const flushed = [];
+  const scheduler = create({
+    rootProvider: () => second,
+    onFlush: (roots) => flushed.push(Array.from(roots, (node) => node.name)),
+    fallbackDelay: 10000
+  });
+  assert.equal(scheduler.start(first), true);
+  assert.equal(scheduler.start(second), true);
+  assert.equal(scheduler.start(second), false);
+  assert.equal(observers[0].disconnected, true);
+  assert.deepEqual(observers[1].observed, [second]);
+  observers[0].callback([{ type: "childList", addedNodes: [element("late", first)] }]);
+  observers[1].callback([{ type: "childList", addedNodes: [element("new", second)] }]);
+  await scheduler.flushNow();
+  assert.deepEqual(flushed, [["late", "new"]]);
+  scheduler.stop();
+  assert.equal(scheduler.isActive(), false);
+});
+
+test("changes waiting to be reported are handled before a write, and the write's own are dropped", async () => {
+  const { create, observers } = loadScheduler();
+  const body = element("body");
+  const [theirs, ours] = [element("theirs", body), element("ours", body)];
+  const seen = [];
+  const scheduler = create({
+    rootProvider: () => body,
+    onBeforeMutations: (records) => seen.push(records.length),
+    onFlush: () => {},
+    fallbackDelay: 10000
+  });
+  scheduler.start(body);
+  observers[0].records = [{ type: "childList", addedNodes: [theirs] }];
+  scheduler.deliverRecords();
+  assert.deepEqual(seen, [1]);
+  assert.equal(scheduler.isBusy(), true);
+  observers[0].records = [{ type: "childList", addedNodes: [ours] }];
+  scheduler.discardRecords();
+  scheduler.deliverRecords();
+  assert.deepEqual(seen, [1]);
+  scheduler.stop();
+});
+
+test("a text directly in a shadow root asks for that shadow root", async () => {
+  const { create, observers } = loadScheduler();
+  const body = element("body");
+  const shadowRoot = { name: "shadow", nodeType: 11, children: [], contains: () => false };
+  const flushed = [];
+  const scheduler = create({
+    rootProvider: () => body,
+    onFlush: (roots) => flushed.push(Array.from(roots, (node) => node.name)),
+    fallbackDelay: 10000
+  });
+  scheduler.start(body);
+  observers[0].callback([{
+    type: "characterData", target: { nodeType: 3, parentElement: null, parentNode: shadowRoot }
+  }]);
+  await scheduler.flushNow();
+  assert.deepEqual(flushed, [["shadow"]]);
   scheduler.stop();
 });
 

@@ -173,3 +173,27 @@ test("the request limit also ends an answer whose body stalls", async () => {
   const response = await context.CurrencyHttp.fetchWithTimeout("https://rates.example", 20);
   await assert.rejects(response.json(), /aborted/);
 });
+
+test("rates dated in the future are fetched again, since the clock was set back", async () => {
+  const answer = [
+    { date: "2026-07-08", base: "EUR", quote: "USD", rate: 1.2 },
+    { date: "2026-07-08", base: "EUR", quote: "PLN", rate: 4.3 }
+  ];
+  let fetches = 0;
+  const online = createRateService({
+    cache: null,
+    fetchImpl: async () => {
+      fetches += 1;
+      return { ok: true, status: 200, json: async () => answer };
+    }
+  });
+  await online.service.getRates("EUR");
+  await online.service.getRates("EUR");
+  assert.equal(fetches, 1);
+  const entry = online.storage.ratesCache.bases.EUR;
+  entry.fetchedAt = new Date(Date.now() + 400 * 24 * 60 * 60 * 1000).toISOString();
+  const fresh = await online.service.getRates("EUR");
+  assert.equal(fetches, 2);
+  assert.equal(fresh.stale, false);
+  assert.ok(Date.parse(online.storage.ratesCache.bases.EUR.fetchedAt) <= Date.now());
+});

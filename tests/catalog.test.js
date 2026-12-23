@@ -153,3 +153,39 @@ test("uses a stale provider catalog when refresh fails", async () => {
   assert.match(result.warning, /503/);
   assert.equal(result.currencies.length, 2);
 });
+
+test("a list dated in the future is fetched again, since the clock was set back", async () => {
+  const currencies = [
+    { code: "EUR", name: "Euro", symbol: "€" },
+    { code: "USD", name: "United States Dollar", symbol: "$" }
+  ];
+  const cachedAt = (ms) => ({
+    version: 1, currenciesOnly: true, fetchedAt: new Date(Date.now() + ms).toISOString(), currencies
+  });
+  for (const [ahead, fetches] of [[-60_000, 0], [60_000, 0], [400 * 24 * 60 * 60 * 1000, 1]]) {
+    let fetched = 0;
+    const { service } = createCatalogService({
+      cache: cachedAt(ahead),
+      fetchImpl: async () => {
+        fetched += 1;
+        return { ok: false, status: 503 };
+      }
+    });
+    await service.getCurrencies();
+    assert.equal(fetched, fetches, `${ahead} ms ahead`);
+  }
+});
+
+test("only the list Twinprice brings along is marked as built in", async () => {
+  const { service } = createCatalogService({ fetchImpl: async () => ({ ok: false, status: 503 }) });
+  assert.equal((await service.getCurrencies()).builtIn, true);
+  const { service: saved } = createCatalogService({
+    cache: {
+      version: 1,
+      fetchedAt: "2020-01-01T00:00:00.000Z",
+      currencies: [{ code: "EUR", name: "Euro" }, { code: "USD", name: "United States Dollar" }]
+    },
+    fetchImpl: async () => ({ ok: false, status: 503 })
+  });
+  assert.equal((await saved.getCurrencies()).builtIn, undefined);
+});

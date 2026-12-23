@@ -17,6 +17,11 @@
   const MAX_SHADOW_HOSTS_PER_SCAN = 10000;
   const MAX_PENDING_ROOTS = 100;
   const DOM_WRITE_BATCH_SIZE = 200;
+  const COUNT_CHECK_DELAY_MS = 1000;
+  // How often a price is written again when something on the page takes it back at
+  // once, and how often copies in one place are taken back, before both are left alone.
+  const MAX_REPEATED_WRITES = 5;
+  const TAKEN_BACK_AT_ONCE_MS = 100;
   const MAX_DISCOVERY_TEXT_NODES = 6000;
   const MAX_DISCOVERY_PRICE_ELEMENTS = 300;
   // Digits, or a kanji amount before 円 or 元 ("五千円", "一万円").
@@ -80,12 +85,18 @@
   let queuedConversion = null;
   let conversionGeneration = 0;
   let discoveryCallback = null;
-  let watchedConversionListener = null;
+  let watchedChangeListener = null;
+  let countCheckTimer = null;
   let observedUrl = window.location.href;
   let splitPriceRecords = new WeakMap();
   // Badge → the inline styles it set to hide a split price's own nodes. A Map, not
   // a WeakMap, so clearing can reach badges the shop already took off the page.
   const hiddenOriginals = new Map();
+  // The website's text node → when its prices were last written and how often the
+  // website put its own text back at once.
+  const rewrites = new WeakMap();
+  // The parent of copied prices → how often copies there were taken back.
+  const takenBack = new WeakMap();
   const conversionRegistry = CurrencyConversionRegistry.create({
     restoreWrapper: (wrapper) => {
       releaseOriginalContent(wrapper);
@@ -132,7 +143,18 @@
       nextSettings[key]
     ]));
     settings = Object.freeze({ ...settings, ...presentation });
-    conversionRegistry.updatePresentation(settings);
+    writeToPage(() => conversionRegistry.updatePresentation(settings));
+  }
+
+  // Every change the extension makes to a watched page goes through here, so that the
+  // changes the observer reports are the website's own.
+  function writeToPage(write) {
+    conversionScheduler.deliverRecords();
+    try {
+      return write();
+    } finally {
+      conversionScheduler.discardRecords();
+    }
   }
 
   function runSiteConversion(options = {}) {
@@ -222,8 +244,9 @@
     roots = null
   } = {}, generation, runSettings) {
     if (!isCurrentRun(generation, runSettings)) return cancelledConversionResult();
-    if (clearExisting) removeConversionsOnly();
+    if (clearExisting) writeToPage(removeConversionsOnly);
     const scanRoots = normalizeRoots(roots || [document.body]);
+    writeToPage(() => takeBackCopies(scanRoots));
     const textScan = collectTextNodes(scanRoots);
     const textPlans = textScan.nodes
       .map((node) => ({
@@ -231,7 +254,7 @@
         originalText: node.nodeValue,
         matches: withSizeWordAfter(node, CurrencyDetector.findMatchesForContext(
           node.nodeValue,
-          node.parentElement,
+          elementAround(node),
           settings
         ))
       }))
@@ -253,6 +276,9 @@
     if (!isCurrentRun(generation, runSettings)) return cancelledConversionResult();
     const rateError = rateResults.find((result) => !result.ok);
     const failedBases = baseList.filter((_base, index) => !rateResults[index].ok);
+    // Before the prices are written: writing thousands leaves pauses in which the
+    // website can change the ones already there.
+    if (observe) startWatching();
     const applied = await applyPlansInBatches(
       applicablePlans,
       splitPlans,
@@ -263,8 +289,6 @@
       return cancelledConversionResult();
     }
     const count = applied.count;
-    conversionScheduler.discardRecords();
-    if (observe) startWatching();
 
     const usedMeta = baseList
       .filter((base) => !failedBases.includes(base))
@@ -469,7 +493,7 @@
     if (!acceptTextNode(node)) return [];
     return usableDiscoveryCurrencies(CurrencyDetector.findMatchesForContext(
       node.nodeValue,
-      node.parentElement,
+      elementAround(node),
       settings
     ));
   }
@@ -531,6 +555,8 @@
 
   function inspectDiscoveryRoots(roots) {
     if (!roots.length || !settings?.enabled) return;
+    takeBackCopies(normalizeRoots(roots));
+    discoveryScheduler.discardRecords();
     if (settings.fromCurrency === "AUTO") CurrencyDetector.recheckPageCurrencyDetection();
     const detection = detectPagePrices({ roots });
     if (!detection.found) return;
@@ -658,7 +684,7 @@
     if (!node.nodeValue?.trim() || !POSSIBLE_PRICE_TEXT_PATTERN.test(node.nodeValue)) {
       return false;
     }
-    const parent = node.parentElement;
+    const parent = elementAround(node);
     if (
       !parent ||
       isSkippedElement(parent) ||
@@ -677,6 +703,12 @@
       return false;
     }
     return true;
+  }
+
+  // The element a text stands in. For a text directly in a shadow root that is the
+  // element the root belongs to.
+  function elementAround(node) {
+    return node.parentElement || node.parentNode?.host || null;
   }
 
   // Wikipedia writes "$31.856<span class="nowrap">&nbsp;</span>trillion": the size
@@ -1064,24 +1096,16 @@
 
   async function applyPlansInBatches(textPlans, splitPlans, generation, runSettings) {
     let count = 0;
-    let processed = 0;
-    for (const plan of textPlans) {
+    const writes = [
+      ...textPlans.map((plan) => () => applyTextPlan(plan)),
+      ...splitPlans.map((plan) => () => applySplitPlan(plan))
+    ];
+    for (let start = 0; start < writes.length; start += DOM_WRITE_BATCH_SIZE) {
+      if (start) await yieldToMainThread();
       if (!isCurrentRun(generation, runSettings)) return { count, cancelled: true };
-      count += applyTextPlan(plan);
-      processed += 1;
-      if (processed % DOM_WRITE_BATCH_SIZE === 0) {
-        await yieldToMainThread();
-        if (!isCurrentRun(generation, runSettings)) return { count, cancelled: true };
-      }
-    }
-    for (const plan of splitPlans) {
-      if (!isCurrentRun(generation, runSettings)) return { count, cancelled: true };
-      count += applySplitPlan(plan);
-      processed += 1;
-      if (processed % DOM_WRITE_BATCH_SIZE === 0) {
-        await yieldToMainThread();
-        if (!isCurrentRun(generation, runSettings)) return { count, cancelled: true };
-      }
+      writeToPage(() => {
+        for (const write of writes.slice(start, start + DOM_WRITE_BATCH_SIZE)) count += write();
+      });
     }
     return { count, cancelled: false };
   }
@@ -1108,26 +1132,31 @@
     const usable = matches.filter((match) =>
       activeRatesByBase[match.currency]?.[settings.toCurrency] &&
       (match.tail || []).every((part) => part.node.isConnected && part.node.nodeValue === part.originalText));
-    if (!usable.length) return applyTailPlans(matches);
-
+    const rewritten = rewrites.get(node);
     const text = node.nodeValue;
-    const pieces = [];
-    let lastIndex = 0;
+    if (!usable.length || (rewritten?.text === text && rewritten.times >= MAX_REPEATED_WRITES)) {
+      return applyTailPlans(matches);
+    }
+
+    const parts = [];
+    let lastIndex = usable[0].index;
     for (const match of usable) {
-      pieces.push(document.createTextNode(text.slice(lastIndex, match.index)));
-      pieces.push(buildConvertedNode(match, { badge: !match.tail?.length && !match.continues }));
+      if (match.index > lastIndex) parts.push(document.createTextNode(text.slice(lastIndex, match.index)));
+      parts.push(buildConvertedNode(match, { badge: !match.tail?.length && !match.continues }));
       lastIndex = match.index + match.raw.length;
     }
-    pieces.push(document.createTextNode(text.slice(lastIndex)));
-    const fragment = document.createDocumentFragment();
-    fragment.append(...pieces);
-    CurrencyConversionRegistry.trackPieces(pieces);
-    node.parentNode.replaceChild(fragment, node);
+    if (lastIndex < text.length) parts.push(document.createTextNode(text.slice(lastIndex)));
+    CurrencyConversionRegistry.cutText(node, text.slice(0, usable[0].index), parts);
+    rewrites.set(node, { text, times: rewritten?.text === text ? rewritten.times : 0, at: Date.now() });
 
     let count = usable.filter((match) => !match.tail?.length && !match.continues).length;
     const sized = usable.at(-1);
-    if (sized.tail) count += applySizeWord(sized);
-    else count += applyTailPlans(matches);
+    if (sized.tail) {
+      count += applySizeWord(sized);
+      // One price in several texts: when one of them changes, the others go with it.
+      CurrencyConversionRegistry.linkCutTexts([node, ...sized.tail.map((part) => part.node)]
+        .map(CurrencyConversionRegistry.cutTextOf).filter(Boolean));
+    } else count += applyTailPlans(matches);
     return count;
   }
 
@@ -1371,11 +1400,157 @@
 
   function startWatching() {
     if (!document.body || typeof MutationObserver === "undefined") return;
-    if (conversionScheduler.start(document.body)) observedUrl = window.location.href;
+    if (!conversionScheduler.start(document.body)) return;
+    observedUrl = window.location.href;
+    // A settings change stops the watching for a moment. What the website did in it
+    // left no records.
+    for (const wrapper of conversionRegistry.all()) {
+      const cut = CurrencyConversionRegistry.cutTextOf(wrapper);
+      if (cut) settleText(cut);
+      else if (wrapper.parentElement) checkSplitPrice(wrapper.parentElement, conversionScheduler);
+    }
+    conversionScheduler.discardRecords();
+  }
+
+  function isWatching() {
+    return conversionScheduler.isActive();
+  }
+
+  // The website replaced its whole <body>.
+  function followNewBody() {
+    if (!document.body) return;
+    if (conversionScheduler.isActive()) {
+      startWatching();
+      conversionScheduler.queue(document.body);
+      scheduleCountCheck();
+    }
+    if (discoveryCallback) {
+      discoveryScheduler.start(document.body);
+      inspectDiscoveryRoots([document.body]);
+    }
+  }
+
+  // What the website did to the texts whose prices are converted.
+  function settleChangedTexts(mutations, scheduler) {
+    const changes = new Map();
+    const note = (node, own, others) => {
+      const cut = CurrencyConversionRegistry.cutTextOf(node);
+      if (cut) changes.set(cut, { ...changes.get(cut), ...(node === cut.anchor ? own : others) });
+    };
+    for (const mutation of mutations) {
+      if (mutation.type === "characterData") {
+        note(mutation.target, { written: true }, { translated: true });
+        continue;
+      }
+      for (const node of mutation.removedNodes || []) note(node, { removed: true }, {});
+      for (const node of mutation.addedNodes || []) {
+        // A copy of a converted price. The scheduler passes over our own elements.
+        if (node.nodeType === Node.ELEMENT_NODE && node.matches(OWNED_SELECTOR) && !conversionRegistry.has(node)) {
+          scheduler.queue(node.parentNode);
+        }
+        // Taken out of a part the website had put aside, where nothing reported it.
+        if (node.nodeType === Node.TEXT_NODE) note(node, {}, {});
+      }
+    }
+    for (const [cut, change] of changes) {
+      if (change.translated && !change.written && !change.removed) CurrencyConversionRegistry.adoptTranslation(cut);
+      else settleText(cut, change);
+    }
+  }
+
+  function settleText(cut, change = {}) {
+    const linked = [...cut.linked];
+    if (CurrencyConversionRegistry.settleCutText(cut, change) !== "dropped") return;
+    const { anchor, fullText } = cut;
+    const written = rewrites.get(anchor);
+    if (written) {
+      // A script that guards its text puts the same one back at once, every time. Left
+      // to it, the two would write over each other for as long as the page is open.
+      const atOnce = change.written && anchor.nodeValue === fullText &&
+        Date.now() - written.at < TAKEN_BACK_AT_ONCE_MS;
+      written.times = atOnce ? written.times + 1 : 0;
+    }
+    conversionScheduler.queue(anchor);
+    for (const other of linked) {
+      CurrencyConversionRegistry.restoreCutText(other);
+      conversionScheduler.queue(other.anchor);
+    }
+  }
+
+  // Copies of converted prices the website made itself: a carousel that repeats its
+  // slides, a page put back from a cache, markup read and written again. They would keep
+  // the currency they were copied with, and Restore would never reach them.
+  function takeBackCopies(roots) {
+    const parents = new Set();
+    for (const root of roots) {
+      for (const wrapper of root.querySelectorAll?.(OWNED_SELECTOR) || []) {
+        const parent = wrapper.parentNode;
+        if (!parent) continue;
+        if (conversionRegistry.has(wrapper)) {
+          // Shown again after a while off the page, where nothing reported its changes.
+          const cut = CurrencyConversionRegistry.cutTextOf(wrapper);
+          if (cut) settleText(cut);
+          continue;
+        }
+        if (!parents.has(parent)) {
+          parents.add(parent);
+          takenBack.set(parent, (takenBack.get(parent) || 0) + 1);
+        }
+        if (takenBack.get(parent) > MAX_REPEATED_WRITES) continue;
+        if (wrapper.dataset.ccpAppended === "true") {
+          splitPriceRecords.delete(parent);
+          if (hiddenOriginals.has(wrapper)) releaseOriginalContent(wrapper);
+          else showCopiedOriginals(wrapper);
+        }
+        CurrencyConversionRegistry.restoreConvertedWrapper(wrapper);
+      }
+    }
+  }
+
+  // A copy of a split price in "converted only" carries the styles that hide its original
+  // price (see hideOriginalContent), and nothing says what stood there before.
+  function showCopiedOriginals(badge) {
+    const host = badge.parentElement;
+    if (!host || badge.dataset.displayMode !== "replace") return;
+    const isSet = (element, property, value) =>
+      element.style?.getPropertyPriority(property) === "important" &&
+      element.style.getPropertyValue(property) === value;
+    const clear = (element, ...properties) => {
+      for (const property of properties) element.style.removeProperty(property);
+      if (element.getAttribute("style") === "") element.removeAttribute("style");
+    };
+    for (const child of host.children) {
+      if (child !== badge && isSet(child, "display", "none")) clear(child, "display");
+    }
+    if (isSet(host, "font-size", "0px") && isSet(host, "visibility", "hidden")) {
+      clear(host, "font-size", "visibility");
+    }
+  }
+
+  function takeBackAllCopies() {
+    if (document.body) writeToPage(() => takeBackCopies(normalizeRoots([document.body])));
+  }
+
+  // The price of a split element is no longer the one its badge converts.
+  function checkSplitPrice(host, scheduler) {
+    const record = splitPriceRecords.get(host);
+    if (!record) return false;
+    const currentText = [...host.childNodes].filter((node) => node !== record.badge)
+      .map((node) => node.textContent).join("").trim();
+    if (currentText === record.originalText && host.contains(record.badge)) return false;
+    splitPriceRecords.delete(host);
+    // Released first: a badge the shop already removed is no longer connected,
+    // and the registry skips it, but the nodes it hid are still hidden.
+    releaseOriginalContent(record.badge);
+    conversionRegistry.restore(record.badge);
+    scheduler.queue(host);
+    return true;
   }
 
   function handleObservedMutations(mutations, scheduler) {
     if (!settings?.enabled) return;
+    settleChangedTexts(mutations, scheduler);
+    if (mutations.some((mutation) => mutation.removedNodes?.length)) scheduleCountCheck();
     let hasSiteMutation = mutations.some((mutation) => !isOwnedElement(
       mutation.target.nodeType === Node.TEXT_NODE ? mutation.target.parentElement : mutation.target
     ));
@@ -1384,22 +1559,12 @@
       let host = mutation.target.nodeType === Node.TEXT_NODE
         ? mutation.target.parentElement : mutation.target;
       for (; host; host = host.parentElement) {
-        const record = splitPriceRecords.get(host);
-        if (!record) continue;
-        const currentText = [...host.childNodes].filter((node) => node !== record.badge)
-          .map((node) => node.textContent).join("").trim();
-        if (currentText !== record.originalText || !host.contains(record.badge)) {
-          hasSiteMutation = true;
-          splitPriceRecords.delete(host);
-          // Released first: a badge the shop already removed is no longer connected,
-          // and the registry skips it, but the nodes it hid are still hidden.
-          releaseOriginalContent(record.badge);
-          conversionRegistry.restore(record.badge);
-          scheduler.queue(host);
-        }
+        if (!splitPriceRecords.has(host)) continue;
+        if (checkSplitPrice(host, scheduler)) hasSiteMutation = true;
         break;
       }
     }
+    scheduler.discardRecords();
     if (hasSiteMutation && window.location.href !== observedUrl) {
       observedUrl = window.location.href;
       CurrencyDetector.resetPageCurrencyDetection();
@@ -1412,13 +1577,26 @@
     if (settings.fromCurrency === "AUTO") CurrencyDetector.recheckPageCurrencyDetection();
     const result = await runSiteConversion({ clearExisting: false, observe: true, roots })
       .catch(() => null);
-    if (result?.ok && result.count > 0) watchedConversionListener?.();
+    if (result?.ok && result.count > 0) watchedChangeListener?.(conversionCount(), result.count);
+    else scheduleCountCheck();
   }
 
-  // Prices a shop loads after the first pass are converted here, out of sight of
-  // the content script, which still needs to know the page was helped.
-  function onWatchedConversion(listener) {
-    watchedConversionListener = listener;
+  // Prices a shop loads after the first pass are converted here, and prices leave with
+  // the parts of the page they are in, out of sight of the content script. It is told
+  // how many converted prices the page shows and how many of them are new.
+  function onWatchedChange(listener) {
+    watchedChangeListener = listener;
+  }
+
+  // Prices often leave to be written again a moment later, so the count waits for that.
+  function scheduleCountCheck() {
+    if (countCheckTimer !== null) return;
+    countCheckTimer = window.setTimeout(() => {
+      countCheckTimer = null;
+      if (!conversionScheduler.isActive()) return;
+      if (conversionScheduler.isBusy() || currentConversion) scheduleCountCheck();
+      else watchedChangeListener?.(conversionCount(), 0);
+    }, COUNT_CHECK_DELAY_MS);
   }
 
   function isOwnedElement(element) {
@@ -1464,8 +1642,9 @@
 
   function clearConversions() {
     cancelPendingConversion();
+    writeToPage(removeConversionsOnly);
     stopWatching();
-    removeConversionsOnly();
+    takeBackAllCopies();
   }
 
   function cancelPendingConversion() {
@@ -1507,6 +1686,9 @@
     currentReportDetails,
     startWatching,
     stopWatching,
-    onWatchedConversion
+    isWatching,
+    followNewBody,
+    takeBackAllCopies,
+    onWatchedChange
   });
 })(globalThis);

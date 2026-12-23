@@ -375,6 +375,38 @@ test("onInstalled initializes defaults, the context menu, and reconciliation in 
   assert.deepEqual(background.localStore.siteSourceCurrencies, { [origin]: "USD" });
 });
 
+test("an update without a connection keeps currencies the built-in list lacks", async () => {
+  const origin = "https://shop.example";
+  const background = createBackground({
+    sync: { ...DEFAULT_SYNC_SETTINGS, fromCurrency: "ISK", toCurrency: "XPF" },
+    local: { autoConvertSites: { [origin]: true }, siteSourceCurrencies: { [origin]: "BTN" } }
+  });
+  const { context } = background;
+  let builtIn = true;
+  context.CurrencyCatalogService = Object.freeze({
+    async getCurrencies() {
+      return { currencies: ["EUR", "USD"].map((code) => ({ code })), ...(builtIn ? { builtIn } : {}) };
+    }
+  });
+  await emitAndWait(background.events.installed, { reason: "update" });
+  assert.equal(background.syncStore.toCurrency, "XPF");
+  assert.equal(background.syncStore.fromCurrency, "ISK");
+
+  // The popup's menus list them, or the next save there would drop them.
+  const service = context.CurrencySettingsService;
+  const available = await service.getAvailableCurrencies();
+  assert.deepEqual([...available.currencies].sort(), ["BTN", "EUR", "ISK", "USD", "XPF"]);
+  assert.equal(available.details.find((currency) => currency.code === "ISK").name, "Icelandic Króna");
+  assert.equal((await service.getSettings(`${origin}/item`)).settings.fromCurrency, "BTN");
+  const saved = await service.updateSettings({ displayMode: "replace" }, "https://other.example/");
+  assert.equal(saved.ok, true);
+  assert.equal(background.syncStore.toCurrency, "XPF");
+
+  // The provider's own list still decides.
+  builtIn = false;
+  assert.equal((await service.getSettings()).settings.toCurrency, "EUR");
+});
+
 test("onStartup delegates to remembered-site reconciliation", async () => {
   const origin = "https://shop.example";
   const background = createBackground({

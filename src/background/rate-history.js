@@ -121,9 +121,7 @@
   }
 
   function isFresh(entry) {
-    if (!entry?.points?.length) return false;
-    const fetchedAt = Date.parse(entry.fetchedAt || "");
-    return Number.isFinite(fetchedAt) && Date.now() - fetchedAt < FRESH_FOR_MS;
+    return Boolean(entry?.points?.length) && CurrencyHttp.ageOf(entry.fetchedAt) < FRESH_FOR_MS;
   }
 
   function isCurrencyCode(value) {

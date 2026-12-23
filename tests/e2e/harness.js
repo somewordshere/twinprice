@@ -138,6 +138,12 @@ async function openPopupForPage(context, extensionId, activePage) {
   return popup;
 }
 
+// The browser draws a background tab about once a second, so an opening animation the
+// popup shows for a fifth of a second is still moving things long after.
+async function waitForAnimations(page) {
+  await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+}
+
 async function evaluateRealActionPopup(context, extensionWorker, activePage, expression) {
   await activePage.bringToFront();
   await extensionWorker.evaluate(() => chrome.action.openPopup());
@@ -283,5 +289,6 @@ module.exports = {
   runContentUiScenario,
   runPageCommand,
   seedExtension,
-  stubRateProvider
+  stubRateProvider,
+  waitForAnimations
 };
