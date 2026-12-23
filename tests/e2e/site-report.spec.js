@@ -76,6 +76,53 @@ test("a failed conversion in the on-page prompt offers a report that sends only 
   await report.getByRole("button", { name: "Report this website" }).click();
   await expect(report.locator(".ccp-page-prompt-report-note")).toHaveText("Thanks! The website was reported.");
   expect(await reportsSent(extensionWorker)).toHaveLength(1);
+
+  // Unless it now includes the address, which the first report left out. Once is
+  // enough for that too.
+  for (let press = 0; press < 2; press += 1) {
+    await prompt.getByRole("button", { name: "Try again" }).click();
+    await report.getByRole("checkbox").click();
+    await report.getByRole("button", { name: "Report this website" }).click();
+    await expect(report.locator(".ccp-page-prompt-report-note")).toHaveText("Thanks! The website was reported.");
+    const sent = await reportsSent(extensionWorker);
+    expect(sent).toHaveLength(2);
+    expect(sent[1].page).toBe("/basket");
+  }
+});
+
+test("a conversion that stops with an unexpected error still offers the report", async ({
+  context,
+  extensionWorker
+}) => {
+  await seedExtension(extensionWorker, { settings: { fromCurrency: "USD", showPagePrompt: true } });
+  const shop = await context.newPage();
+  await serve(shop, EMPTY_SHOP_URL, SHOP_HTML);
+  await shop.goto(EMPTY_SHOP_URL);
+  const prompt = shop.locator(".ccp-page-prompt");
+  await expect(prompt.locator(".ccp-page-prompt-rate")).toBeVisible();
+
+  // Drop the rate the prompt already fetched and let the next request fail.
+  await extensionWorker.evaluate(async (url) => {
+    const tab = (await chrome.tabs.query({})).find((candidate) => candidate.url === url);
+    await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: () => {
+        CurrencyPageConverter.configure({ ...CurrencySettings.DEFAULTS, fromCurrency: "USD" });
+        const send = chrome.runtime.sendMessage.bind(chrome.runtime);
+        chrome.runtime.sendMessage = (message) => message.type === "GET_RATES"
+          ? Promise.reject(new Error("The message port closed."))
+          : send(message);
+      }
+    });
+  }, EMPTY_SHOP_URL);
+
+  await prompt.getByRole("button", { name: "Convert prices" }).click();
+  await expect(prompt).toHaveAttribute("data-state", "error");
+  await prompt.getByRole("button", { name: "Report this website" }).click();
+  await expect(prompt).toContainText("Thanks! The website was reported.");
+  expect(await reportsSent(extensionWorker)).toEqual([
+    expect.objectContaining({ reason: "failed", from: "USD", detected: "USD" })
+  ]);
 });
 
 test("a shortcut conversion that finds nothing offers the report in its notice", async ({
@@ -164,4 +211,60 @@ test("the popup offers a report after converting nothing, and shows a refused re
   const reports = await reportsSent(extensionWorker);
   expect(reports).toHaveLength(2);
   expect(reports[1]).toEqual(expect.objectContaining({ site: "api.frankfurter.dev", reason: "no-prices", to: "EUR", page: "/empty-catalog" }));
+});
+
+test("the popup drops the report offer once another currency is chosen", async ({
+  context,
+  extensionWorker,
+  extensionId
+}) => {
+  await seedExtension(extensionWorker, { settings: { fromCurrency: "USD" } });
+  const shop = await context.newPage();
+  await serve(shop, EMPTY_SHOP_URL, EMPTY_HTML);
+  await shop.goto(EMPTY_SHOP_URL);
+  const popup = await openPopupForPage(context, extensionId, shop);
+  const report = popup.locator("#reportSite");
+  await popup.getByRole("button", { name: "Convert page prices" }).click();
+  await expect(report).toBeVisible();
+
+  const source = popup.getByRole("combobox", { name: "Source currency", exact: true });
+  await source.click();
+  await source.fill("CHF");
+  await popup.getByRole("option", { name: /^CHF/ }).click();
+  await expect(report).toBeHidden();
+});
+
+test("the popup sends one report per page, and another only when it adds the address", async ({
+  context,
+  extensionWorker,
+  extensionId
+}) => {
+  await seedExtension(extensionWorker, { settings: { fromCurrency: "USD" } });
+  const shop = await context.newPage();
+  await serve(shop, EMPTY_SHOP_URL, EMPTY_HTML);
+  await shop.goto(EMPTY_SHOP_URL);
+
+  const reportAgain = async (popup, { address = false } = {}) => {
+    await popup.getByRole("button", { name: "Convert page prices" }).click();
+    const button = popup.getByRole("button", { name: "Report this website" });
+    await expect(button).toBeVisible();
+    if (address) await popup.locator("#reportAddress").check();
+    await button.click();
+    await expect(popup.locator("#reportSiteNote")).toHaveText("Thanks! The website was reported.");
+  };
+  let popup = await openPopupForPage(context, extensionId, shop);
+  await reportAgain(popup);
+  await reportAgain(popup);
+  expect(await reportsSent(extensionWorker)).toHaveLength(1);
+
+  // The page keeps count, so a popup opened later knows about it as well.
+  await popup.close();
+  popup = await openPopupForPage(context, extensionId, shop);
+  await reportAgain(popup);
+  expect(await reportsSent(extensionWorker)).toHaveLength(1);
+  await reportAgain(popup, { address: true });
+  await reportAgain(popup, { address: true });
+  const reports = await reportsSent(extensionWorker);
+  expect(reports).toHaveLength(2);
+  expect(reports[1].page).toBe("/empty-catalog");
 });

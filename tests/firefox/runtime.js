@@ -199,6 +199,47 @@ test("Firefox converts every website automatically without a prompt or a message
   }
 });
 
+test("Firefox keeps the Undo of 'Never show this' on the page", { timeout: 120_000 }, async () => {
+  const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "ccp-firefox-never-"));
+  let fixture;
+  let driver;
+
+  try {
+    const archivePath = buildTemporaryArchive(temporaryDirectory);
+    fixture = await startFixtureServer();
+    driver = await createFirefoxDriver();
+    await driver.manage().setTimeouts({
+      pageLoad: FIREFOX_TIMEOUT_MS,
+      script: FIREFOX_TIMEOUT_MS
+    });
+    const installedAddonId = await driver.installAddon(archivePath, true);
+    const extensionOrigin = await getExtensionOrigin(driver, installedAddonId);
+    await seedExtensionState(driver, extensionOrigin, fixture.url, {
+      fromCurrency: "USD",
+      showPagePrompt: true
+    });
+    await closeWelcomeTab(driver);
+    await driver.get(fixture.url);
+    await driver.wait(until.elementLocated(By.css(".ccp-page-prompt")), FIREFOX_TIMEOUT_MS);
+    await driver.findElement(By.xpath("//button[text()='Never show this']")).click();
+
+    // Firefox reports every setting that was written, not only the one that changed.
+    // Read as a change of them all, that reloaded the page's settings and took the
+    // notice away at once.
+    await driver.wait(until.elementLocated(By.css(".ccp-toast-action")), FIREFOX_TIMEOUT_MS);
+    await driver.sleep(1000);
+    assert.equal((await driver.findElements(By.css(".ccp-page-prompt"))).length, 0);
+    const undo = await driver.findElement(By.css(".ccp-toast-action"));
+    assert.equal(await undo.getText(), "Undo");
+    await undo.click();
+    await driver.wait(until.elementLocated(By.css(".ccp-page-prompt")), FIREFOX_TIMEOUT_MS);
+  } finally {
+    if (driver) await driver.quit().catch(() => {});
+    if (fixture) await fixture.close();
+    removeTemporaryDirectory(temporaryDirectory);
+  }
+});
+
 test("Firefox asks for a rating on the fifth converted page, and × ends it", { timeout: 120_000 }, async () => {
   const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "ccp-firefox-review-"));
   let fixture;

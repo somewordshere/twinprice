@@ -64,6 +64,53 @@ function serveFixture(page, url, body) {
   }));
 }
 
+// The circle of a switch that is on once covered the checkbox, so a click on it did nothing.
+test("a click anywhere on a Page options switch changes it, the circle included", async ({
+  context,
+  extensionId,
+  extensionWorker
+}) => {
+  await seedExtension(extensionWorker, {
+    settings: { fromCurrency: "USD", enabled: true, showPagePrompt: true, autoConvertAllSites: true }
+  });
+  const activePage = await context.newPage();
+  await serveFixture(activePage, SHOP_URL, SHOP_HTML);
+  await activePage.goto(SHOP_URL);
+  const popup = await openPopupForPage(context, extensionId, activePage);
+  await popup.locator("details.page-options").evaluate((node) => { node.open = true; });
+
+  // From the left end to the right end: the circle is at the right when on, at the left when off.
+  const clickAt = async (id, share) => {
+    const track = popup.locator(`.switch:has(#${id}) .switch-track`);
+    await track.scrollIntoViewIfNeeded();
+    // The circle slides for 160 ms after a change.
+    await track.evaluate((node) => Promise.all(
+      node.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => {}))
+    ));
+    const box = await track.boundingBox();
+    await popup.mouse.click(box.x + (box.width * share), box.y + (box.height / 2));
+  };
+  const stored = (id) => extensionWorker.evaluate(
+    async (key) => (await chrome.storage.sync.get(key))[key],
+    id
+  );
+
+  // Turning automatic conversion on asks for access to every website, so it is only turned off.
+  await clickAt("autoConvertAllSites", 0.72);
+  await expect(popup.locator("#autoConvertAllSites")).not.toBeChecked();
+  await expect.poll(() => stored("autoConvertAllSites")).toBe(false);
+
+  for (const id of ["showPagePrompt", "enabled"]) {
+    let on = true;
+    for (const share of [0.72, 0.28, 0.1, 0.9, 0.5, 0.5]) {
+      await clickAt(id, share);
+      on = !on;
+      await expect(popup.locator(`#${id}`), `${id} clicked at ${share}`).toBeChecked({ checked: on });
+      await expect.poll(() => stored(id)).toBe(on);
+    }
+  }
+});
+
 test("real action popup keeps its designed width and scrolls expanded options", async ({
   context,
   extensionWorker
@@ -296,6 +343,8 @@ test("'Not really' on the rating ask ends it and offers the site report and help
   context,
   extensionWorker
 }, testInfo) => {
+  // More than half of the usual limit is the wait below.
+  test.setTimeout(60_000);
   await seedExtension(extensionWorker, { settings: { fromCurrency: "USD" } });
   await extensionWorker.evaluate(() => chrome.storage.local.set({ reviewPrompt: { successCount: 4 } }));
   const shop = await context.newPage();
@@ -315,6 +364,13 @@ test("'Not really' on the rating ask ends it and offers the site report and help
   // Answered, the ask stays until the shopper is done with it.
   await shop.waitForTimeout(16000);
   await expect(ask).toBeVisible();
+
+  // The report carries the currency details, like one from the prompt or the popup.
+  await ask.getByRole("button", { name: "Report this website" }).click();
+  await expect(ask).toContainText("Thanks! The website was reported.");
+  expect(await extensionWorker.evaluate(() => globalThis.__ccpReports)).toEqual([
+    expect.objectContaining({ reason: "failed", from: "USD", detected: "USD" })
+  ]);
 
   await extensionWorker.evaluate(() => {
     globalThis.openedForTest = [];

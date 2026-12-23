@@ -187,7 +187,10 @@ body { width: 420px; margin: 0; }
 /* Korean wraps between words, not inside them; a long unbroken string may still break. */
 :lang(ko) { word-break: keep-all; overflow-wrap: break-word; }
 
+/* Positioned so that text hidden for screen readers scrolls with the popup instead of
+   making the document behind it taller, which let the popup scroll into empty space. */
 .app {
+  position: relative;
   max-height: 600px;
   overflow-x: hidden;
   overflow-y: auto;
@@ -581,8 +584,20 @@ button:disabled, select:disabled, input:disabled { cursor: not-allowed; opacity:
 /* Toggle switch ---------------------------------------------------------- */
 
 .switch { position: relative; display: inline-flex; cursor: pointer; }
-.switch input { position: absolute; opacity: 0; }
+/* The unseen checkbox takes every click, so it covers the whole switch and nothing drawn
+   may be in its way. The circle of a switch that was on lay over it and swallowed clicks. */
+.switch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
 .switch-track {
+  pointer-events: none;
   width: 42px;
   height: 24px;
   border-radius: 999px;

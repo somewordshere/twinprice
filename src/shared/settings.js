@@ -137,8 +137,12 @@
       : null;
   }
 
+  // Chrome reports only the keys whose value changed. Firefox reports every key that
+  // was written, and the settings are always written together.
   function changesInclude(changes, keys) {
-    return Boolean(changes) && keys.some((key) => Object.hasOwn(changes, key));
+    return Boolean(changes) && keys.some((key) =>
+      Object.hasOwn(changes, key) && changes[key]?.oldValue !== changes[key]?.newValue
+    );
   }
 
   function normalizedCodes(supportedCodes) {

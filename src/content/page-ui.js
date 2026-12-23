@@ -440,7 +440,7 @@
         t("page.prompt.convertFailed")
       );
       pageConvertPrompt.dataset.state = "error";
-      showReportOption("failed");
+      showReportOption({ reportReason: "failed" });
       return;
     }
     if (pageConvertPrompt !== prompt) return;

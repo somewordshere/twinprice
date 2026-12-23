@@ -991,8 +991,43 @@ test("'Not on this site' stores the origin, forgets automatic conversion for it,
   assert.equal(undone.ok, true);
   assert.deepEqual(background.localStore.quietSites, { "https://quiet.example": true });
   assert.equal((await sites.getStatus(origin)).quiet, false);
-  // Undo does not bring automatic conversion back; that was a separate choice.
+  // Without what was forgotten, as from the popup's menu, automatic conversion stays off.
   assert.deepEqual(background.localStore.autoConvertSites, { [otherOrigin]: true });
+});
+
+test("Undo of 'Not on this site' brings back automatic conversion and its source currency", async () => {
+  const origin = "https://shop.example";
+  const background = createBackground({
+    local: {
+      autoConvertSites: { [origin]: true },
+      siteSourceCurrencies: { [origin]: "USD" },
+      quietSites: {}
+    }
+  });
+  const send = (message) => background.context.CurrencyBackground.handleMessage(
+    { type: "SET_SITE_QUIET", ...message },
+    { url: `${origin}/product/9` }
+  );
+
+  const quiet = await send({ quiet: true });
+  assert.equal(quiet.autoConvert.sourceCurrency, "USD");
+  assert.deepEqual(background.localStore.autoConvertSites, {});
+
+  const undone = await send({ quiet: false, autoConvert: quiet.autoConvert });
+  assert.equal(undone.remembered, true);
+  assert.deepEqual(background.localStore.quietSites, {});
+  assert.deepEqual(background.localStore.autoConvertSites, { [origin]: true });
+  assert.deepEqual(background.localStore.siteSourceCurrencies, { [origin]: "USD" });
+
+  // A choice made in the popup before Undo is pressed wins over it.
+  const again = await send({ quiet: true });
+  await send({ quiet: false });
+  await send({ quiet: false, autoConvert: again.autoConvert });
+  assert.deepEqual(background.localStore.autoConvertSites, {});
+  assert.deepEqual(background.localStore.siteSourceCurrencies, {});
+
+  // A site that did not convert automatically has nothing to bring back.
+  assert.equal((await send({ quiet: true })).autoConvert, undefined);
 });
 
 test("remembering a quiet site ends 'Not on this site' for it", async () => {

@@ -107,10 +107,16 @@ let pageConversionError = null;
 let reportReason = null;
 let reportDetails = null;
 let reportPath = null;
+// The currencies the report is about, and the page addresses already reported from
+// this page ("" for a report without one), which the page keeps count of.
+let reportPair = null;
+let reportedAddresses = new Set();
 const reportAddressRow = document.getElementById("reportAddressRow");
 const reportAddressInput = document.getElementById("reportAddress");
 const reportAddressText = document.getElementById("reportAddressText");
 let primaryActionBusy = false;
+// The website menu's change while it is being saved, otherwise null.
+let siteModeChange = null;
 let popupReady = false;
 let popupLocked = false;
 const settingsController = CurrencyPopupSettingsController.create({
@@ -155,6 +161,17 @@ async function initialize() {
   pageConversionError = activeTab?.id
     ? CurrencyPageAccess.unsupportedPageMessage(activePageUrl)
     : t("popup.noActivePage");
+  // Asked first, while the settings load, so its answer is there when they are. What
+  // the page does in the meantime is newer than that answer.
+  let pageStateShown = false;
+  let newerPageState = null;
+  ExtensionAPI.runtime.onMessage.addListener((message, sender) => {
+    if (message?.type !== M.SET_BADGE || !message.page || sender?.tab?.id !== activeTab?.id) return;
+    // Converting from this popup shows its own result.
+    if (!pageStateShown) newerPageState = message.page;
+    else if (!primaryActionBusy) showPageState(message.page);
+  });
+  const pageStateRequest = requestPageState();
   const [currenciesResult, settingsResult, statusResult, localPreferences] = await Promise.all([
     ExtensionAPI.runtime.sendMessage({ type: M.GET_CURRENCIES }),
     ExtensionAPI.runtime.sendMessage({ type: M.GET_SETTINGS, origin: activePageUrl }),
@@ -197,7 +214,13 @@ async function initialize() {
       // Restricted pages may not expose tab-scoped action state.
     }
   }
-  clearPageButton.hidden = !badgeText;
+  // A page can have converted prices without a number on the button, and its currency
+  // is what AUTO stands for here. Without an answer, the number has to do.
+  const pageStateAnswer = await pageStateRequest;
+  const pageState = newerPageState || pageStateAnswer;
+  pageStateShown = true;
+  if (pageState?.converted) lastDetectedCurrency = pageState.detectedCurrency || null;
+  clearPageButton.hidden = pageState ? !pageState.converted : !badgeText;
   clearPageButton.disabled = true;
   updateSecondaryActions();
   updateSiteState();
@@ -211,7 +234,7 @@ async function initialize() {
   renderRecentPairs();
   updatePrimaryActionLabel();
   if (pageConversionError) {
-    setStatus(t("popup.pageUnavailableStatus", { message: pageConversionError }), "warning");
+    showPageUnavailable(pageConversionError);
   }
 
   enabledInput.addEventListener("change", () => {
@@ -234,7 +257,10 @@ async function initialize() {
     applyLanguage(languageSelect.value);
     saveSettings({ syncPage: false });
   });
-  displayModeSelect.addEventListener("change", () => saveSettings());
+  // How converted prices look decides nothing about offering or converting, and the
+  // page restyles its prices by itself. Asking it to offer brought back a notification
+  // that was closed and prices that were restored.
+  displayModeSelect.addEventListener("change", () => saveSettings({ syncPage: false }));
   bindAppearanceControls();
   showPagePromptInput.addEventListener("change", () => saveSettings());
   swapButton.addEventListener("click", swapCurrencies);
@@ -843,16 +869,16 @@ function bindAppearanceControls() {
   for (const input of convertedShapeInputs) {
     input.addEventListener("change", () => {
       updateAppearancePreview();
-      saveSettings();
+      saveSettings({ syncPage: false });
     });
   }
   showConvertedBackgroundInput.addEventListener("change", () => {
     updateAppearancePreview();
-    saveSettings();
+    saveSettings({ syncPage: false });
   });
   resetAppearanceButton.addEventListener("click", () => {
     applyAppearanceSettings(CurrencySettings.DEFAULTS);
-    saveSettings();
+    saveSettings({ syncPage: false });
   });
 }
 
@@ -863,7 +889,7 @@ function bindColorControl(colorInput, hexInput) {
     clearHexColorError(hexInput);
     updateAppearancePreview();
   });
-  colorInput.addEventListener("change", () => saveSettings());
+  colorInput.addEventListener("change", () => saveSettings({ syncPage: false }));
   hexInput.addEventListener("input", () => {
     markSettingsDraft();
     const color = CurrencySettings.normalizeHexColor(hexInput.value.trim());
@@ -887,7 +913,7 @@ function bindColorControl(colorInput, hexInput) {
     colorInput.value = color;
     hexInput.value = color.toUpperCase();
     updateAppearancePreview();
-    saveSettings();
+    saveSettings({ syncPage: false });
   });
 }
 
@@ -1013,7 +1039,13 @@ function updateAppearanceAvailability() {
   colorPicker.sync();
 }
 
-function saveSettings({ syncPage = true } = {}) {
+async function saveSettings({ syncPage = true } = {}) {
+  // Leaving "Convert automatically" changes which source currency applies here.
+  // Saving before it is known would store the website's own for every website.
+  if (siteModeChange) {
+    markSettingsDraft();
+    await siteModeChange;
+  }
   const payload = readSettingsFromControls();
   return settingsController.save(payload, {
     validationError: validateSettingsPayload(payload),
@@ -1142,28 +1174,28 @@ async function finalizeSavedSettings(settings, { syncPage, isCurrent }) {
   if (!isCurrent()) return;
 
   refreshQuickConversionForPair();
-  setStatus(
-    settings.enabled
-      ? t("popup.status.ready")
-      : siteStatus?.remembered
-        ? t("popup.status.offPaused")
-        : t("popup.status.off"),
-    "success"
-  );
-  if (syncPage) {
+  // The setting is saved either way. A page that cannot be converted keeps the notice
+  // it had when the popup opened.
+  if (settings.enabled && pageConversionError) showPageUnavailable(pageConversionError);
+  else setStatus(settings.enabled ? t("popup.status.ready") : pausedText(), "success");
+  if (syncPage && !pageConversionError) {
     const pageResult = await sendToActivePage(
       settings.enabled ? M.SHOW_CONVERT_PROMPT : M.CLEAR_SITE_CONVERSION,
       settings.enabled ? {} : { suppressPrompt: true }
     );
     if (!isCurrent()) return;
-    if (!pageResult?.ok) setStatus(pageResult?.error || t("popup.cannotAccess"), "error");
-    else if (!settings.enabled) {
-      clearPageButton.disabled = true;
-      clearPageButton.hidden = true;
-      updateSecondaryActions();
-    }
+    if (!pageResult?.ok) showPageUnavailable(pageResult?.error || t("popup.cannotAccess"));
+    else if (!settings.enabled) hideClearPageButton();
   }
   updateSiteState();
+}
+
+function showPageUnavailable(message) {
+  setStatus(t("popup.pageUnavailableStatus", { message }), "warning");
+}
+
+function pausedText() {
+  return t(siteStatus?.remembered ? "popup.status.offPaused" : "popup.status.off");
 }
 
 function applySettingsToControls(settings) {
@@ -1184,6 +1216,7 @@ function applySettingsToControls(settings) {
   updatePrimaryActionLabel();
   updateSwapState();
   updateSiteState();
+  dropOutdatedReport();
   refreshQuickConversionForPair();
 }
 
@@ -1217,7 +1250,15 @@ function updateSwapState() {
     : t("popup.swap");
 }
 
-async function handleSiteModeChange() {
+function handleSiteModeChange() {
+  const change = changeSiteMode().finally(() => {
+    if (siteModeChange === change) siteModeChange = null;
+  });
+  siteModeChange = change;
+  return change;
+}
+
+async function changeSiteMode() {
   const origin = getActiveOrigin();
   const mode = siteModeSelect.value;
   if (!origin || !siteStatus?.ok) {
@@ -1226,6 +1267,7 @@ async function handleSiteModeChange() {
     return;
   }
   const previousMode = currentSiteMode();
+  const previousSource = fromCurrencySelect.value;
   const host = safeUrl(origin)?.hostname || t("popup.thisSite");
   siteModeButton.disabled = true;
   try {
@@ -1236,12 +1278,40 @@ async function handleSiteModeChange() {
   } catch (error) {
     setStatus(error.message, "error");
   } finally {
+    if (previousMode === "auto" && !siteStatus.remembered) await showGeneralSourceCurrency(previousSource);
     siteModeButton.disabled = !popupReady || popupLocked || !siteStatus?.ok;
     // Disabling the button took the focus away from it.
-    if (!document.activeElement || document.activeElement === document.body) siteModeButton.focus();
-    updateSiteState();
-    updateSecondaryActions();
+    if (!document.activeElement || document.activeElement === document.body) {
+      siteModeButton.focus({ preventScroll: true });
+    }
+    keepPageOptionsInPlace(() => {
+      updateSiteState();
+      updateSecondaryActions();
+    });
   }
+}
+
+// A website that converts automatically has a source currency of its own. Once it no
+// longer does, the one for every website applies, and the popup has to show it: every
+// save sends what the popup shows.
+async function showGeneralSourceCurrency(previousSource) {
+  const current = await fetchActualSettings().catch(() => null);
+  const settings = settingsController.initialize(current);
+  if (!settings) {
+    lockPopupInteractions(t("popup.settingsLoadFailed"));
+    return;
+  }
+  // Picked while the website's choice was being saved: that change is saved next.
+  if (fromCurrencySelect.value !== previousSource) return;
+  fromCurrencySelect.value = settings.fromCurrency;
+  keepPageOptionsInPlace(() => {
+    syncCurrencyComboboxes();
+    updateCurrencyDiscs();
+    renderRecentPairs();
+    updateSwapState();
+    dropOutdatedReport();
+  });
+  refreshQuickConversionForPair();
 }
 
 async function rememberActiveSite(origin, host) {
@@ -1277,10 +1347,7 @@ async function forgetActiveSite(origin) {
   siteStatus.remembered = false;
   siteStatus.cleanupRequired = false;
   clearSiteButton.hidden = true;
-  if (pageClearResult?.ok && !staysAutomatic) {
-    clearPageButton.disabled = true;
-    clearPageButton.hidden = true;
-  }
+  if (pageClearResult?.ok && !staysAutomatic) hideClearPageButton();
   if (pageClearResult?.ok) setStatus(sameAsAllSitesHelp(), "success");
   else setStatus(t("popup.autoOffReload"), "warning");
 }
@@ -1288,6 +1355,7 @@ async function forgetActiveSite(origin) {
 // "Don't offer here" also ends "Convert automatically", which the
 // background does in the same step.
 async function setActiveSiteQuiet(origin, quiet, message) {
+  const wasAutomatic = siteStatus.remembered || autoConvertAllSitesInput.checked;
   const result = I18n.localize(await ExtensionAPI.runtime.sendMessage({
     type: M.SET_SITE_QUIET,
     origin,
@@ -1298,6 +1366,10 @@ async function setActiveSiteQuiet(origin, quiet, message) {
   if (quiet) {
     siteStatus.remembered = false;
     siteStatus.cleanupRequired = false;
+  }
+  if (quiet && wasAutomatic) {
+    const cleared = await sendToActivePage(M.CLEAR_SITE_CONVERSION, { forgetSite: false, suppressPrompt: true });
+    if (cleared?.ok) hideClearPageButton();
   }
   setStatus(message, "success");
 }
@@ -1325,7 +1397,7 @@ async function handleAutoConvertAllSitesChange() {
 
 async function convertWholeSite() {
   if (pageConversionError) {
-    setStatus(t("popup.pageUnavailableStatus", { message: pageConversionError }), "warning");
+    showPageUnavailable(pageConversionError);
     return;
   }
   const turningOn = !enabledInput.checked;
@@ -1351,9 +1423,7 @@ async function convertWholeSite() {
     setStatus(
       enabledInput.checked
         ? t("popup.cancelled")
-        : siteStatus?.remembered
-          ? t("popup.status.offPaused")
-          : t("popup.status.off"),
+        : pausedText(),
       enabledInput.checked ? "warning" : "success"
     );
     return;
@@ -1367,6 +1437,7 @@ async function convertWholeSite() {
     );
     return;
   }
+  reportedAddresses = new Set(result.sentReports);
   lastDetectedCurrency = result.detectedCurrency || null;
   updateSwapState();
   updateCurrencyDiscs();
@@ -1418,6 +1489,7 @@ async function clearWholeSite() {
   }
   siteStatus.remembered = false;
   siteStatus.cleanupRequired = false;
+  await showGeneralSourceCurrency(fromCurrencySelect.value);
   moveFocusBeforeHiding(clearSiteButton);
   clearSiteButton.hidden = true;
   updateSecondaryActions();
@@ -1478,6 +1550,45 @@ function updateSecondaryActions() {
   secondaryActionsNode.hidden = clearPageButton.hidden && clearSiteButton.hidden;
 }
 
+function hideClearPageButton() {
+  keepPageOptionsInPlace(() => {
+    clearPageButton.disabled = true;
+    clearPageButton.hidden = true;
+    updateSecondaryActions();
+  });
+}
+
+// What the page holds now, from the script already in it. Null when there is none, or
+// when a busy page has not answered soon enough to keep the popup waiting.
+function requestPageState() {
+  if (pageConversionError) return Promise.resolve(null);
+  return Promise.race([
+    ExtensionAPI.tabs.sendMessage(activeTab.id, { type: M.GET_PAGE_STATE })
+      .then((state) => (state?.ok ? state : null), () => null),
+    new Promise((resolve) => window.setTimeout(() => resolve(null), 300))
+  ]);
+}
+
+// The page converted or restored prices while the popup is open.
+function showPageState({ converted, detectedCurrency }) {
+  if (converted && detectedCurrency && detectedCurrency !== lastDetectedCurrency) {
+    lastDetectedCurrency = detectedCurrency;
+    updateSwapState();
+    updateCurrencyDiscs();
+    refreshQuickConversionForPair();
+  }
+  if (Boolean(converted) !== clearPageButton.hidden) return;
+  if (!converted) {
+    moveFocusBeforeHiding(clearPageButton);
+    hideClearPageButton();
+    return;
+  }
+  keepPageOptionsInPlace(() => {
+    clearPageButton.hidden = false;
+    updateSecondaryActions();
+  });
+}
+
 function moveFocusBeforeHiding(node, wasFocused = node?.contains(document.activeElement)) {
   if (!wasFocused) return;
   const candidates = [
@@ -1501,6 +1612,7 @@ function moveFocusBeforeHiding(node, wasFocused = node?.contains(document.active
 function showReportSite(reason, details = null) {
   reportReason = reason || null;
   reportDetails = details;
+  reportPair = currentPair();
   reportSiteNode.hidden = !reportReason;
   if (!reportReason) return;
   reportSiteButton.hidden = false;
@@ -1521,16 +1633,32 @@ function showReportSite(reason, details = null) {
   delete reportSiteNode.dataset.state;
 }
 
+// Another currency was chosen: what failed no longer says anything about the page.
+function dropOutdatedReport() {
+  if (reportReason && reportPair !== currentPair()) showReportSite(null);
+}
+
+function currentPair() {
+  return `${fromCurrencySelect.value}:${toCurrencySelect.value}`;
+}
+
+// As on the page: one report is enough, unless a later one adds the page address.
+function alreadyReported(address) {
+  return reportedAddresses.has(address) || (!address && reportedAddresses.size > 0);
+}
+
 async function reportActiveSite() {
   if (!reportReason) return;
   reportSiteButton.disabled = true;
   reportSiteButton.textContent = t("page.report.sending");
+  const address = reportAddressInput.checked && reportPath ? reportPath : "";
+  const repeated = alreadyReported(address);
   let result = null;
   try {
     // Without Firefox's consent yet, the background opens the same small consent
     // window a press on the page does. Asking from here instead could close the
     // popup when Firefox's prompt appears, and the report would be lost.
-    result = I18n.localize(await ExtensionAPI.runtime.sendMessage({
+    result = repeated ? { ok: true } : I18n.localize(await ExtensionAPI.runtime.sendMessage({
       type: M.REPORT_SITE,
       origin: activeTab?.url,
       reason: reportReason,
@@ -1543,6 +1671,10 @@ async function reportActiveSite() {
     }));
   } catch (_error) {
     result = null;
+  }
+  if (result?.ok && !repeated) {
+    reportedAddresses.add(address);
+    await sendToActivePage(M.REPORT_SENT, { address });
   }
   reportSiteButton.disabled = false;
   if (result?.ok) {
@@ -1562,13 +1694,18 @@ async function reportActiveSite() {
   reportSiteNode.dataset.state = "error";
 }
 
-// The message sits above Page options and changes height with its text. While
-// someone is using a setting below it, the popup scrolls by the same amount, so
-// the setting stays under the pointer.
 function setStatus(message, kind = "") {
-  const anchored = pageOptionsNode.contains(document.activeElement);
+  keepPageOptionsInPlace(() => renderStatus(message, kind));
+}
+
+// The message, the buttons and the amount converter sit above Page options and come,
+// go and change height. While someone is using a setting below them, the popup scrolls
+// by the same amount, so the setting stays under the pointer. The website menu's
+// button is disabled while it saves, which takes the focus away in Chrome.
+function keepPageOptionsInPlace(change) {
+  const anchored = Boolean(siteModeChange) || pageOptionsNode.contains(document.activeElement);
   const topBefore = anchored ? pageOptionsNode.getBoundingClientRect().top : 0;
-  renderStatus(message, kind);
+  change();
   if (!anchored) return;
   const shift = pageOptionsNode.getBoundingClientRect().top - topBefore;
   if (shift) popupAppNode.scrollTop += shift;
@@ -1627,11 +1764,11 @@ async function calculateQuickConversion() {
     availableRatesSource = null;
     populateCurrencyLists();
     // An amount has nothing to convert from yet. The header says what to do.
-    quickConverterNode.hidden = true;
+    keepPageOptionsInPlace(() => { quickConverterNode.hidden = true; });
     setRateHeroMessage(t("popup.needsConvertOnce"), "stale");
     return;
   }
-  quickConverterNode.hidden = false;
+  keepPageOptionsInPlace(() => { quickConverterNode.hidden = false; });
   if (!currencies.includes(sourceCurrency) || !currencies.includes(targetCurrency)) {
     setRateHeroMessage(t("popup.chooseSupported"), "offline");
     setQuickConversionState(t("popup.chooseCurrencies"), t("popup.chooseSupported"), "error");
@@ -1732,6 +1869,7 @@ function currentSiteMode() {
 }
 
 function sameAsAllSitesHelp() {
+  if (!enabledInput.checked) return pausedText();
   if (autoConvertAllSitesInput.checked) return t("popup.siteSameAuto");
   return t(showPagePromptInput.checked ? "popup.siteSameOffer" : "popup.siteSameNothing");
 }
@@ -1751,7 +1889,9 @@ function updateSiteMode() {
   if (!siteStatus?.ok) {
     siteModeHelpNode.textContent = I18n.localize(siteStatus)?.error || t("popup.cannotRemember");
   } else if (mode === "auto") {
-    siteModeHelpNode.textContent = t("popup.rememberHelpHost", { host: host || t("popup.thisSite") });
+    siteModeHelpNode.textContent = enabledInput.checked
+      ? t("popup.rememberHelpHost", { host: host || t("popup.thisSite") })
+      : pausedText();
   } else {
     siteModeHelpNode.textContent = mode === "quiet" ? t("popup.quietSiteHelp") : sameAsAllSitesHelp();
   }

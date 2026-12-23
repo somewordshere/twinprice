@@ -4,6 +4,19 @@ Changes you can see, newest first. The technical history for developers is in
 [CHANGELOG.md](CHANGELOG.md). There was no 2.2.1. Before 2.1.0, Twinprice was
 called Currency Converter Pro.
 
+## 2.10.2 · December 23, 2026
+
+- The switches under **Page options** work wherever you click them. Before, a click on the white circle of a switch that was on did nothing, so it seemed to lag or ignore you.
+- Prices you put back with **Restore original prices** stay that way when you change a setting such as the badge shape. A conversion notification you closed stays closed too.
+- Turning off **Convert all websites automatically** always puts the prices back, even right after another change or when the exchange rates were slow to load.
+- **Don't offer here** now also puts back prices that were converted automatically and stops converting new ones. Prices you converted yourself stay.
+- **Undo** after **Not on this site** turns the website's automatic conversion back on if it was on before. In Firefox, the notice after **Never show this** keeps its **Undo** button.
+- Changing a website from **Convert automatically** to another choice no longer changes the source currency for every other website.
+- The Twinprice window keeps up with the page: **Restore original prices** appears and leaves as prices are converted or restored, and the amount converter works on pages that converted by themselves.
+- While Twinprice is paused, the website menu says so. Changing a setting on a page that cannot be converted no longer shows an error.
+- **Report this website** is offered again after an unexpected error, leaves when you choose another currency, and can be sent a second time to add the page's address.
+- The Twinprice window no longer scrolls past its end into empty space, and in Chrome the website menu stays in place while your choice is saved.
+
 ## 2.10.1 · December 22, 2026
 
 - Changing a setting under **Page options** no longer makes the Twinprice window lag, most noticeably when you turned **Show conversion notification** on and off a few times. The converted amount and the rate at the top no longer flash each time.

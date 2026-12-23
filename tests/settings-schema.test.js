@@ -77,3 +77,15 @@ test("shared settings schema classifies rate and presentation changes", () => {
     settings.RATE_AFFECTING_KEYS
   ), false);
 });
+
+test("a key written with the value it already had is not a change, which is how Firefox reports it", () => {
+  const changes = {
+    enabled: { oldValue: true, newValue: true },
+    language: { oldValue: "auto", newValue: "auto" },
+    showPagePrompt: { oldValue: true, newValue: false }
+  };
+  assert.equal(settings.changesInclude(changes, settings.RATE_AFFECTING_KEYS), false);
+  assert.equal(settings.changesInclude(changes, ["language"]), false);
+  assert.equal(settings.changesInclude(changes, ["showPagePrompt"]), true);
+  assert.equal(settings.changesInclude({ enabled: { newValue: true } }, ["enabled"]), true);
+});

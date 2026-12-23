@@ -19,6 +19,46 @@ GitHub's automatically generated source archives contain the tagged commit's sou
 The tag annotations record this distinction. Other release tags identify source
 whose `package.json` declares the release version.
 
+## 2.10.2 - 2026-12-23
+
+### The switches under Page options work wherever they are clicked
+
+- A click on the white circle of a switch that was on did nothing, so the popup seemed to lag or ignore the click. Only the colored part worked. The circle lay over the checkbox that takes the click. The checkbox now covers the whole switch and the drawn parts let clicks through (`src/popup/popup.css`). **Twinprice is on** has had this since 1.9.2 or earlier; **Show conversion notification** and **Convert all websites automatically** since they became switches in 2.10.0.
+- `tests/e2e/extension.spec.js`: a new test clicks all three switches with a real mouse, on the circle and at both ends. It fails on the code from before this fix.
+
+### Ten fixes for Undo, website reports and the website menu
+
+- Firefox: the notice after **Never show this** keeps its **Undo** button. Firefox reports every setting that was written as changed, so the page reloaded all its settings and cleared the notice at once. `changesInclude` in `src/shared/settings.js` now compares the old and new values.
+- On a website that converts automatically but had nothing to convert, a "could not find" or "already in your currency" message no longer replaces the notice after **Never show this**. The notice after **Not on this site** stays there too, and its **Undo** turns the website's automatic conversion back on with the source currency it had.
+- **Report this website** is offered again when a conversion stops with an unexpected error.
+- A second report from the same page is sent when it adds the page address. Before, the page said "Thanks!" and sent nothing.
+- Reports sent after answering **Not really** to the rating question include the currency details.
+- Changing a website from **Convert automatically** to another choice no longer makes its source currency the one for every website the next time a setting is saved.
+- **Don't offer here** puts back prices that were converted automatically and stops converting new ones. Prices converted by hand stay.
+- **Restore original prices** leaves the popup once the prices are restored that way.
+- The popup no longer scrolls past its end into empty space.
+- Chrome: the **On <website>** menu stays in place while its choice is saved.
+
+### Nine fixes for automatic conversion and the popup
+
+- Prices put back with **Restore original prices** stay that way when a setting such as the badge shape changes, on websites that convert automatically too. A conversion notification closed with × stays closed as well, and a "could not find" message is not repeated. The popup no longer asks the page to offer again after a change that only affects how prices look.
+- Turning off **Convert all websites automatically** puts prices back even when another switch was changed just before, while the rates were still loading. This was new in 2.10.0.
+- If the rates fail when a page opens and prices convert later, turning off automatic conversion or choosing **Don't offer here** now puts those prices back too and stops converting new ones.
+- On a page that converted by itself, AUTO in the popup knows the page's currency and the amount converter is shown.
+- **Restore original prices** appears and leaves while the popup is open, as the page converts or restores its prices. The popup listens to the page's `SET_BADGE` message, and asks for `GET_PAGE_STATE` when it opens.
+- **Report this website** leaves the popup when another currency is chosen.
+- The popup and the page together send one report per page, or a second one that adds the page address.
+- While Twinprice is paused, the website menu says so instead of promising a notification or automatic conversion.
+- Saving a setting on a page that cannot be converted, such as `chrome://version`, no longer shows an error.
+
+### Tests
+
+- Six new Chrome tests, one Firefox test and two unit tests, and longer versions of two Chrome tests. The new and longer Chrome tests fail on 2.10.1.
+- Results on 2026-12-22: 195 unit tests, 130 Chrome tests and 7 Firefox tests passed, none failed or skipped. `web-ext lint` reported no errors, warnings or notices. The **Undo** that turns automatic conversion back on was added after that run. Only its own tests were run then: 6 unit tests and 5 Chrome tests passed.
+- The nine later fixes add twelve Chrome tests, ten of them in the new `tests/e2e/automatic-conversion.spec.js`. All twelve fail on the code from before those fixes.
+- Results with all nineteen fixes on 2026-12-22: 196 unit tests, 142 Chrome tests and 7 Firefox tests passed, none failed or skipped. `web-ext lint` reported no errors, warnings or notices. `npm run verify` passed once a leftover unpacked build was deleted from `release/2.10.0`.
+- Results on the final 2.10.2 code on 2026-12-23, with the switch fix and its test: 196 unit tests, 143 Chrome tests and 7 Firefox tests passed, none failed or skipped. `web-ext lint` reported no errors, warnings or notices.
+
 ## 2.10.1 - 2026-12-22
 
 ### Settings in the popup no longer lag or flash

@@ -55,8 +55,10 @@
     }
 
     // Quieting a site also forgets it as remembered, since "never offer here" and
-    // "always convert here" cannot both hold. Un-quieting only removes the flag.
-    async function setQuiet(originValue, quiet) {
+    // "always convert here" cannot both hold. The answer then says what was forgotten
+    // (autoConvert), and Undo passes that back to have it again. Without it, un-quieting
+    // only removes the flag.
+    async function setQuiet(originValue, quiet, autoConvert = null) {
       const unsupportedPage = unsupportedPageFailure(originValue);
       if (unsupportedPage) return { ok: false, quiet: false, ...unsupportedPage };
       const site = normalizeSite(originValue);
@@ -65,9 +67,16 @@
       return runMutation(async () => {
         try {
           const quietSites = await getQuietSites();
+          const preferences = await getPreferences();
+          const siteSources = await getSourceCurrencies();
+          let forgotten = null;
+          let remembered = false;
           if (quiet) {
-            const preferences = await getPreferences();
-            const siteSources = await getSourceCurrencies();
+            if (preferences[site.origin] === true || preferences[site.hostname] === true) {
+              forgotten = {
+                sourceCurrency: siteSources[site.origin] || siteSources[site.hostname] || null
+              };
+            }
             delete preferences[site.origin];
             delete preferences[site.hostname];
             delete siteSources[site.origin];
@@ -79,10 +88,29 @@
               [QUIET_SITES_KEY]: quietSites
             });
           } else {
+            // Only while the block is still there: a later choice for this site wins.
+            const restore = autoConvert && quietSites[site.origin] === true;
             delete quietSites[site.origin];
-            await api.storage.local.set({ [QUIET_SITES_KEY]: quietSites });
+            if (restore) {
+              preferences[site.origin] = true;
+              if (autoConvert.sourceCurrency) siteSources[site.origin] = autoConvert.sourceCurrency;
+            }
+            remembered = preferences[site.origin] === true;
+            await api.storage.local.set({
+              [QUIET_SITES_KEY]: quietSites,
+              ...(restore ? {
+                [SITE_PREFERENCES_KEY]: preferences,
+                [SITE_SOURCE_CURRENCIES_KEY]: siteSources
+              } : {})
+            });
           }
-          return { ok: true, quiet, remembered: false, origin: site.origin };
+          return {
+            ok: true,
+            quiet,
+            remembered,
+            origin: site.origin,
+            ...(forgotten ? { autoConvert: forgotten } : {})
+          };
         } catch (error) {
           return {
             ok: false,

@@ -14,19 +14,36 @@
   let settingsLoadPromise = null;
   let pageCommandGeneration = 0;
   let renderedConversionSettingsKey = null;
-  // Set while the page holds conversions that "Convert all websites automatically"
-  // made, so turning that setting off can take them back.
+  // Set while "Convert all websites automatically" converts this page, so turning that
+  // setting off can take its prices back. That includes prices still to come: when the
+  // rates fail at first, the watched page converts once they are back.
   let convertedForAllSites = false;
+  // The prices were put back by hand. A change that only decides the offer must not
+  // convert them again on a page that converts automatically.
+  let pricesRestored = false;
   let successRecorded = false;
-  let siteReported = false;
+  // The page addresses already reported from this document, "" for a report without one.
+  const sentReports = new Set();
   // The person said "Not on this site": no offer and no automatic conversion here.
   // The popup and the keyboard shortcut still convert on request.
   let currentSiteQuiet = false;
+  // What "Not on this site" ended here, for its Undo: the site's automatic conversion
+  // and source currency, or null when it did not convert automatically.
+  let endedAutoConvert = null;
   let currentRoute = readRouteKey();
   CurrencyPageConverter.onWatchedConversion(recordSuccess);
 
   ExtensionAPI.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message?.type === M.CONTENT_READY) {
+      sendResponse({ ok: true });
+      return;
+    }
+    if (message?.type === M.GET_PAGE_STATE) {
+      sendResponse({ ok: true, ...readPageState() });
+      return;
+    }
+    if (message?.type === M.REPORT_SENT) {
+      sentReports.add(typeof message.address === "string" ? message.address : "");
       sendResponse({ ok: true });
       return;
     }
@@ -50,23 +67,15 @@
         changes,
         CurrencySettings.PRESENTATION_KEYS
       );
-      const conversionSettingsChanged = rateSettingsChanged || presentationSettingsChanged;
+      const pageReloadNeeded = rateSettingsChanged || presentationSettingsChanged ||
+        CurrencySettings.changesInclude(changes, ["autoConvertAllSites", "language"]);
       // Only the offer is affected. A full reload would also clear the notice that
       // carries the Undo button of "Never show this".
-      if (
-        changes.showPagePrompt &&
-        !conversionSettingsChanged &&
-        !changes.autoConvertAllSites &&
-        !changes.language
-      ) {
-        await queueSettingsTask(reloadPagePromptSetting);
+      if (!pageReloadNeeded && CurrencySettings.changesInclude(changes, ["showPagePrompt"])) {
+        await queueSettingsTask(reloadOffer);
         return;
       }
-      if (
-        conversionSettingsChanged ||
-        changes.autoConvertAllSites ||
-        changes.language
-      ) {
+      if (pageReloadNeeded) {
         if (rateSettingsChanged) invalidatePendingPageCommands();
         await queueSettingsReload({ failClosed: rateSettingsChanged });
       }
@@ -82,17 +91,23 @@
       const quietChanged = changes.quietSites &&
         changeAffectsCurrentOrigin(changes.quietSites);
       if (!sourceChanged && !preferenceChanged && !quietChanged) return;
-      // "Not on this site" and its Undo only decide whether the offer shows. A full
-      // reload would also clear the notice that carries the Undo button.
-      if (quietChanged && !sourceChanged && !preferenceChanged) {
-        invalidatePendingPageCommands();
-        const generation = pageCommandGeneration;
-        await queueSettingsTask(() => applySitePreference(generation));
-        return;
-      }
+      pricesRestored = false;
       invalidatePendingPageCommands();
       const preferenceRemoved = preferenceChanged &&
         sitePreferenceWasRemovedFromCurrentOrigin(changes.autoConvertSites);
+      const becameQuiet = quietChanged &&
+        changes.quietSites.newValue?.[getCurrentOrigin()] === true;
+      // "Not on this site" ends automatic conversion here, so prices it converted go
+      // back. Ones converted by hand stay. A full reload would also clear the notice
+      // that carries the Undo button.
+      if (becameQuiet || (quietChanged && !sourceChanged && !preferenceChanged)) {
+        if (becameQuiet && (preferenceRemoved || convertedForAllSites)) {
+          clearRenderedConversions();
+          await updateBadge(0);
+        }
+        await queueSettingsTask(reloadOffer);
+        return;
+      }
       if (preferenceRemoved) {
         clearRenderedConversions();
         CurrencyPageUi.clearTransientUi();
@@ -150,12 +165,11 @@
             return { ok: false, error: t("error.refreshSettings") };
           }
           if (commandGeneration !== pageCommandGeneration) return cancelledCommandResult();
-          convertedForAllSites = false;
-          const result = await runSiteConversion();
+          const result = await convertByHand();
           if (commandGeneration !== pageCommandGeneration) return cancelledCommandResult();
           CurrencyPageUi.removePageConvertPrompt();
           if (!result?.cancelled) showConversionResult(result);
-          return result;
+          return { ...result, sentReports: [...sentReports] };
         });
       }
       case M.CLEAR_SITE_CONVERSION:
@@ -174,7 +188,7 @@
             !CurrencyPageConverter.isDiscovering() &&
             !CurrencyPageUi.hasPageConvertPrompt()
           ) {
-            await applySitePreference(commandGeneration);
+            await applySitePreference(commandGeneration, { offerOnly: true });
           }
           return { ok: true };
         });
@@ -234,8 +248,12 @@
     const hadConversions = CurrencyPageConverter.hasConversions();
     const settingsChanges = adoptSettings(result.settings, previousSettings);
     if (reloadGeneration !== pageCommandGeneration) return;
+    // Not "the setting changed just now": a task that ran before this one can have
+    // taken over the new settings already.
+    const allSitesTurnedOff = !settings.autoConvertAllSites && convertedForAllSites;
     if (
       settingsChanges.languageChanged &&
+      !allSitesTurnedOff &&
       !settingsChanges.rateSettingsChanged &&
       !settingsChanges.presentationSettingsChanged &&
       !settingsChanges.pagePromptChanged &&
@@ -247,10 +265,6 @@
     const renderedSettingsChanged = hadConversions &&
       renderedConversionSettingsKey !== null &&
       renderedConversionSettingsKey !== conversionSettingsKey(settings);
-
-    const allSitesTurnedOff = settingsChanges.autoConvertAllChanged &&
-      !settings.autoConvertAllSites &&
-      convertedForAllSites;
 
     if (hadConversions && settings.enabled && !allSitesTurnedOff) {
       if (settingsChanges.rateSettingsChanged || renderedSettingsChanged) {
@@ -272,6 +286,7 @@
     }
 
     if (
+      !allSitesTurnedOff &&
       !settingsChanges.rateSettingsChanged &&
       settingsChanges.presentationSettingsChanged &&
       !settingsChanges.pagePromptChanged &&
@@ -303,12 +318,14 @@
     return true;
   }
 
-  async function reloadPagePromptSetting() {
+  // Shows or hides the offer after a change that decides only that, and leaves the
+  // notices on the page alone.
+  async function reloadOffer() {
     const generation = pageCommandGeneration;
     const result = await ExtensionAPI.runtime.sendMessage({ type: M.GET_SETTINGS }).catch(() => null);
-    if (!result?.ok || generation !== pageCommandGeneration) return;
+    if (!result?.ok) return;
     adoptSettings(result.settings, settings);
-    if (settings.enabled) await applySitePreference(generation);
+    if (settings.enabled) await applySitePreference(generation, { offerOnly: true });
   }
 
   function adoptSettings(nextSettings, previousSettings) {
@@ -333,7 +350,7 @@
     }
     CurrencyPageUi.configure({
       settings,
-      runConversion: runSiteConversion,
+      runConversion: convertByHand,
       clearConversion: clearPromptConversion,
       convertSelection: convertSelectionText,
       reportSite: reportCurrentSite,
@@ -353,8 +370,9 @@
     };
   }
 
-  async function applySitePreference(expectedGeneration = pageCommandGeneration) {
+  async function applySitePreference(expectedGeneration = pageCommandGeneration, { offerOnly = false } = {}) {
     if (expectedGeneration !== pageCommandGeneration) return;
+    if (!offerOnly) pricesRestored = false;
     if (!settings?.enabled) {
       CurrencyPageUi.removePageConvertPrompt();
       CurrencyPageConverter.stopWatching();
@@ -379,9 +397,13 @@
       await updateBadge(0);
       return;
     }
+    if (pricesRestored && (status?.remembered || settings.autoConvertAllSites)) return;
     if (status?.remembered) {
       CurrencyPageConverter.stopDiscovering();
       CurrencyPageUi.removePageConvertPrompt();
+      // This page was tried when it opened and is still watched for prices. Trying
+      // again would only repeat why it did not convert, over the notice with Undo.
+      if (offerOnly && !settings.showPagePrompt) return;
       const result = await runSiteConversion();
       if (expectedGeneration !== pageCommandGeneration || result?.cancelled) return;
       if (!result?.ok) {
@@ -465,9 +487,11 @@
 
   async function convertAllSitesPage(expectedGeneration) {
     if (!automaticConversionWanted(expectedGeneration)) return;
+    // Set first, and kept when nothing converted: a run stopped halfway leaves prices
+    // that are this setting's too, and so are those the watched page converts later.
+    convertedForAllSites = true;
     const result = await runSiteConversion();
     if (expectedGeneration !== pageCommandGeneration || result?.cancelled) return;
-    convertedForAllSites = CurrencyPageConverter.hasConversions();
     if (!result?.ok && settings.showPagePrompt) CurrencyPageUi.showPageConvertPrompt();
   }
 
@@ -477,7 +501,13 @@
       !CurrencyPageConverter.hasConversions();
   }
 
+  function convertByHand() {
+    convertedForAllSites = false;
+    return runSiteConversion();
+  }
+
   async function runSiteConversion() {
+    pricesRestored = false;
     CurrencyPageConverter.stopDiscovering();
     const runSettingsKey = conversionSettingsKey(settings);
     const result = await CurrencyPageConverter.runSiteConversion({ clearExisting: true, observe: true });
@@ -513,6 +543,7 @@
   async function clearSiteConversion({ forgetSite = false, suppressPrompt = false } = {}) {
     invalidatePendingPageCommands();
     clearRenderedConversions();
+    pricesRestored = true;
     await updateBadge(0);
     CurrencyPageUi.clearTransientUi();
     if (forgetSite) {
@@ -531,6 +562,7 @@
   async function clearPromptConversion() {
     invalidatePendingPageCommands();
     clearRenderedConversions();
+    pricesRestored = true;
     await updateBadge(0);
     return { ok: true };
   }
@@ -586,9 +618,13 @@
     const result = await ExtensionAPI.runtime.sendMessage({
       type: M.SET_SITE_QUIET,
       origin: getCurrentOrigin(),
-      quiet
+      quiet,
+      ...(!quiet && endedAutoConvert ? { autoConvert: endedAutoConvert } : {})
     });
-    if (result?.ok) currentSiteQuiet = quiet;
+    if (result?.ok) {
+      currentSiteQuiet = quiet;
+      endedAutoConvert = result.autoConvert || null;
+    }
     return result?.ok ? { ok: true } : { ok: false };
   }
 
@@ -697,9 +733,16 @@
   }
 
   // One report per page is enough. Pressing again, from the prompt or a toast,
-  // thanks you again without sending a second one.
-  async function reportCurrentSite({ reason, details, path, includePath }) {
-    if (siteReported) return { ok: true };
+  // thanks you again without sending a second one, unless it adds a page address
+  // that has not been sent yet.
+  async function reportCurrentSite({
+    reason,
+    details = CurrencyPageConverter.currentReportDetails(),
+    path,
+    includePath
+  }) {
+    const address = includePath && path ? path : "";
+    if (sentReports.has(address) || (!address && sentReports.size)) return { ok: true };
     let result;
     try {
       result = CurrencyI18n.localize(await ExtensionAPI.runtime.sendMessage({
@@ -714,12 +757,22 @@
     } catch (_error) {
       result = null;
     }
-    if (result?.ok) siteReported = true;
+    if (result?.ok) sentReports.add(address);
     return result || { ok: false, error: t("error.reportFailed") };
   }
 
+  // An open popup hears this message too, and keeps its buttons in step with the page.
   function updateBadge(count) {
-    return ExtensionAPI.runtime.sendMessage({ type: M.SET_BADGE, count }).catch(() => {});
+    return ExtensionAPI.runtime.sendMessage({ type: M.SET_BADGE, count, page: readPageState() })
+      .catch(() => {});
+  }
+
+  function readPageState() {
+    const converted = CurrencyPageConverter.hasConversions();
+    return {
+      converted,
+      detectedCurrency: converted ? CurrencyDetector.getPageCurrencyDetection().currency || null : null
+    };
   }
 
   // One page counts as one use, however often it is converted again, so the
@@ -744,7 +797,7 @@
       onDismiss: () => {
         ExtensionAPI.runtime.sendMessage({ type: M.DISMISS_REVIEW_PROMPT }).catch(() => {});
       },
-      onReport: () => reportCurrentSite("failed"),
+      onReport: () => reportCurrentSite({ reason: "failed" }),
       onHelp: () => ExtensionAPI.runtime.sendMessage({
         type: M.OPEN_HELP_PAGE,
         language: CurrencyI18n.language()

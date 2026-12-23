@@ -21,7 +21,9 @@
   }
 
   api.storage.onChanged.addListener((changes, areaName) => {
-    if (areaName === "sync" && changes.language) refreshUninstallPage();
+    if (areaName === "sync" && global.CurrencySettings.changesInclude(changes, ["language"])) {
+      refreshUninstallPage();
+    }
   });
 
   api.runtime.onInstalled.addListener(async (details) => {
@@ -83,7 +85,7 @@
       case messages.FORGET_SITE:
         return sites.forget(message.origin || sender?.url);
       case messages.SET_SITE_QUIET:
-        return sites.setQuiet(message.origin || sender?.url, message.quiet === true);
+        return sites.setQuiet(message.origin || sender?.url, message.quiet === true, message.autoConvert);
       case messages.ACTIVATE_OPEN_TABS:
         return onboarding.activateOpenTabs();
       case messages.SET_BADGE:

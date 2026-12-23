@@ -314,3 +314,184 @@ test("a website set back to 'same' keeps converting while every website converts
   await expect(shop.locator("ccp-conversion").first()).toBeVisible();
   await expect(shop.locator(".ccp-page-prompt")).toHaveCount(0);
 });
+
+const REMEMBERED = {
+  autoConvertSites: { [SHOP_ORIGIN]: true },
+  siteSourceCurrencies: { [SHOP_ORIGIN]: "USD" }
+};
+const EURO_HTML = `<!doctype html><html lang="de"><head><title>Shop</title>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","offers":{"@type":"Offer","price":"89.00","priceCurrency":"EUR"}}</script>
+  </head><body><h1>Schuh</h1><p class="price">89,00 €</p></body></html>`;
+
+for (const { button, notice } of [
+  { button: "Never show this", notice: "The conversion notification won't appear on websites anymore." },
+  { button: "Not on this site", notice: "Twinprice won't offer to convert on this site." }
+]) {
+  test(`'${button}' keeps its Undo on a website that converts automatically but had nothing to convert`, async ({
+    context,
+    extensionWorker
+  }) => {
+    await seedExtension(extensionWorker, {
+      settings: { fromCurrency: "USD", showPagePrompt: true },
+      local: REMEMBERED
+    });
+    const shop = await context.newPage();
+    await serve(shop, SHOP_URL, EURO_HTML);
+    await shop.goto(SHOP_URL);
+    const prompt = shop.locator(".ccp-page-prompt");
+    const toast = shop.locator(".ccp-toast");
+    await expect(toast).toContainText("Could not find the manually selected currency (USD)");
+
+    await prompt.getByRole("button", { name: button }).click();
+    await expect(toast).toContainText(notice);
+    // The page hears of the saved choice after the notice appears.
+    await shop.waitForTimeout(800);
+    await expect(toast).toContainText(notice);
+    await expect(prompt).toHaveCount(0);
+    await toast.getByRole("button", { name: "Undo" }).click();
+    await expect(prompt).toBeVisible();
+    expect(await extensionWorker.evaluate(() => (
+      chrome.storage.local.get(["autoConvertSites", "siteSourceCurrencies", "quietSites"])
+    ))).toEqual({ ...REMEMBERED, quietSites: {} });
+
+    // The website converts by itself again, as before.
+    await shop.unroute(SHOP_URL);
+    await serve(shop, SHOP_URL, SHOP_HTML);
+    await shop.reload();
+    await expect(shop.locator("ccp-conversion").first()).toBeVisible();
+  });
+}
+
+test("leaving 'Convert automatically' brings back the source currency for every website", async ({
+  context,
+  extensionWorker,
+  extensionId
+}) => {
+  const source = () => extensionWorker.evaluate(async () => (
+    (await chrome.storage.sync.get("fromCurrency")).fromCurrency
+  ));
+  for (const mode of ["same", "quiet"]) {
+    await seedExtension(extensionWorker, {
+      settings: { fromCurrency: "AUTO", showPagePrompt: true },
+      local: { ...REMEMBERED, quietSites: {} }
+    });
+    const shop = await context.newPage();
+    await serve(shop, SHOP_URL, SHOP_HTML);
+    await shop.goto(SHOP_URL);
+    await expect(shop.locator("ccp-conversion").first()).toBeVisible();
+    await expect.poll(() => extensionWorker.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({ active: true });
+      return chrome.action.getBadgeText({ tabId: tab.id });
+    })).not.toBe("");
+    const popup = await openPopupKnowingAddress(context, extensionId, shop);
+    await popup.locator("#openPageOptions").click();
+    await expect(popup.locator("#fromCurrency")).toHaveValue("USD");
+    await expect(popup.locator("#clearPage")).toBeVisible();
+
+    // A setting changed before the website's choice is saved must not carry it along.
+    await popup.evaluate((value) => {
+      const menu = document.querySelector("#siteMode");
+      menu.value = value;
+      menu.dispatchEvent(new Event("change"));
+      const theme = document.querySelector("#theme");
+      theme.value = "dark";
+      theme.dispatchEvent(new Event("change"));
+    }, mode);
+    await expect(popup.locator("#fromCurrency")).toHaveValue("AUTO");
+    await expect.poll(() => extensionWorker.evaluate(async () => (
+      (await chrome.storage.sync.get("theme")).theme
+    ))).toBe("dark");
+    expect(await source()).toBe("AUTO");
+    await expect(popup.locator("#clearPage")).toBeHidden();
+    await expect(shop.locator("ccp-conversion")).toHaveCount(0);
+
+    await chooseSetting(popup, "App theme", "light");
+    await expect.poll(() => extensionWorker.evaluate(async () => (
+      (await chrome.storage.sync.get("theme")).theme
+    ))).toBe("light");
+    expect(await source()).toBe("AUTO");
+    await popup.close();
+    await shop.close();
+  }
+});
+
+test("'Don't offer here' takes back automatic conversions but keeps ones made by hand", async ({
+  context,
+  extensionWorker,
+  extensionId
+}) => {
+  await seedExtension(extensionWorker, {
+    settings: { fromCurrency: "USD", showPagePrompt: true, autoConvertAllSites: true }
+  });
+  const shop = await context.newPage();
+  await serve(shop, SHOP_URL, SHOP_HTML);
+  await shop.goto(SHOP_URL);
+  await expect(shop.locator("ccp-conversion").first()).toBeVisible();
+  const popup = await openPopupKnowingAddress(context, extensionId, shop);
+  await popup.locator("#openPageOptions").click();
+  await chooseSiteMode(popup, shop, "quiet");
+  await expect(popup.locator("#clearPage")).toBeHidden();
+  await shop.bringToFront();
+  await expect(shop.locator("ccp-conversion")).toHaveCount(0);
+  await shop.evaluate(() => {
+    const price = document.createElement("p");
+    price.className = "price";
+    price.textContent = "$77.00";
+    document.body.append(price);
+  });
+  await shop.waitForTimeout(1200);
+  await expect(shop.locator("ccp-conversion")).toHaveCount(0);
+
+  // Asked for by hand, the page converts, and choosing "Don't offer here" on it stays quiet.
+  const other = await context.newPage();
+  await extensionWorker.evaluate(() => chrome.storage.sync.set({ autoConvertAllSites: false }));
+  await extensionWorker.evaluate(() => chrome.storage.local.set({ quietSites: {} }));
+  await serve(other, SHOP_URL, SHOP_HTML);
+  await other.goto(SHOP_URL);
+  await other.locator(".ccp-page-prompt").getByRole("button", { name: "Convert prices" }).click();
+  await expect(other.locator("ccp-conversion").first()).toBeVisible();
+  await extensionWorker.evaluate((origin) => (
+    chrome.storage.local.set({ quietSites: { [origin]: true } })
+  ), SHOP_ORIGIN);
+  await other.waitForTimeout(800);
+  await expect(other.locator("ccp-conversion").first()).toBeVisible();
+});
+
+test("the website menu stays in place while it saves, and the popup cannot scroll past its end", async ({
+  context,
+  extensionWorker,
+  extensionId
+}) => {
+  await seedExtension(extensionWorker, { settings: { fromCurrency: "AUTO", showPagePrompt: true } });
+  const shop = await context.newPage();
+  await serve(shop, SHOP_URL, SHOP_HTML);
+  await shop.goto(SHOP_URL);
+  const popup = await openPopupKnowingAddress(context, extensionId, shop);
+  await popup.setViewportSize({ width: 420, height: 600 });
+  await popup.locator("#openPageOptions").click();
+  await popup.locator("#popupApp").evaluate((app) => { app.scrollTop = 200; });
+  await popup.locator("#siteModeButton").focus();
+  const top = () => popup.locator("#siteModeButton").evaluate((button) => button.getBoundingClientRect().top);
+  const before = await top();
+  for (const mode of ["auto", "quiet", "same"]) {
+    // Set from the page, because Playwright scrolls to an element before it clicks it.
+    await popup.evaluate((value) => {
+      const menu = document.querySelector("#siteMode");
+      menu.value = value;
+      menu.dispatchEvent(new Event("change", { bubbles: true }));
+    }, mode);
+    await expect(popup.locator("#siteModeButton")).toBeEnabled();
+    await popup.waitForTimeout(400);
+    expect(Math.abs(await top() - before), mode).toBeLessThan(1.5);
+  }
+
+  await popup.mouse.move(200, 300);
+  for (let turn = 0; turn < 10; turn += 1) {
+    await popup.mouse.wheel(0, 300);
+    await popup.waitForTimeout(60);
+  }
+  expect(await popup.evaluate(() => ({
+    page: document.scrollingElement.scrollTop,
+    end: Math.round(document.querySelector("#popupApp").getBoundingClientRect().bottom)
+  }))).toEqual({ page: 0, end: 600 });
+});

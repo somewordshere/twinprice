@@ -340,6 +340,10 @@
     };
   }
 
+  function currentReportDetails() {
+    return reportDetails(settings);
+  }
+
   async function convertSelectionText(selectedText, element) {
     if (!settings?.enabled) return { ok: false, error: t("error.off") };
     const generation = conversionGeneration;
@@ -1406,6 +1410,7 @@
     startDiscovering,
     stopDiscovering,
     isDiscovering,
+    currentReportDetails,
     startWatching,
     stopWatching,
     onWatchedConversion
