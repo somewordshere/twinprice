@@ -233,6 +233,17 @@ test("a node the website takes away leaves with its whole text", () => {
   assert.equal(own.nodeValue, "Now $10 only");
 });
 
+test("a page updater that keeps the words before a price and removes the rest takes the price away", () => {
+  // Taken off its place meanwhile and put back, the text is still the website's own.
+  for (const [change, left] of [[{}, "Now "], [{ removed: true }, "Now 99 zł"]]) {
+    const page = createPage("Now 99 zł");
+    const cut = cutText(page.nodes[0], "Now ", [page.createPrice("99 zł")]);
+    for (const part of cut.parts) part.remove();
+    assert.equal(settleCutText(cut, change), "dropped");
+    assert.deepEqual(page.shown(), [left]);
+  }
+});
+
 test("a price stays when normalize() clears the empty text nodes around it", () => {
   const page = createPage("$10");
   const price = page.createPrice("$10");
@@ -260,6 +271,35 @@ test("a translated text keeps its prices, and restoring keeps the translation", 
   registry.restoreAll();
   assert.deepEqual(page.shown(), ["Kostet $10 heute"]);
   assert.equal(page.children[0], own);
+});
+
+// A shop whose template ends in a space writes one text for another: "Od 5,00 zł
+// dzisiaj" becomes "Wyprzedane " (sold out). The old price stayed beside it.
+test("words a website writes over its price take the price away", () => {
+  for (const [prefix, whole] of [["Od ", "Wyprzedane "], ["Od ", "Od "], ["Razem: ", "Razem: "]]) {
+    const page = createPage(`${prefix}5,00 zł dzisiaj`);
+    const cut = cutText(page.nodes[0], prefix, [page.createPrice("5,00 zł"), page.createText(" dzisiaj")]);
+    page.nodes[0].nodeValue = whole;
+    assert.equal(settleCutText(cut, { written: true }), "dropped", whole);
+    assert.deepEqual(page.shown(), [whole]);
+  }
+});
+
+test("a translator that writes only the words before a price keeps it", () => {
+  for (const mark of [
+    (root) => { root.className = "translated-ltr"; },
+    (root) => { root.lang = "de"; }
+  ]) {
+    const page = createPage("Costs $10");
+    const root = { className: "", lang: "en" };
+    const own = page.nodes[0];
+    own.ownerDocument.documentElement = root;
+    const cut = cutText(own, "Costs ", [page.createPrice("$10")]);
+    mark(root);
+    own.nodeValue = "Kostet ";
+    assert.equal(settleCutText(cut, { written: true }), "same");
+    assert.deepEqual(page.shown(), ["Kostet ", "[$10]", ""]);
+  }
 });
 
 test("a price in a part of the page put aside is restored with the rest", () => {

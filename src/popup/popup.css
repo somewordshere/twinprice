@@ -743,8 +743,8 @@ button:disabled, select:disabled, input:disabled { cursor: not-allowed; opacity:
 .page-options[inert] > summary { cursor: not-allowed; }
 .page-options[inert] > summary::after { opacity: 0.4; }
 .page-options-content {
+  /* Nothing is cut off here: the Language and App theme lists open past the end. */
   padding: 0 var(--sp-4) var(--sp-4);
-  overflow: hidden;
   border-top: 1px solid var(--border-color);
 }
 .page-options[open] .page-options-content { animation: options-reveal 180ms cubic-bezier(.2, .8, .2, 1); }

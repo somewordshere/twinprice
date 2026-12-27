@@ -6,6 +6,7 @@
   } = global.CurrencyCatalog;
   const {
     NUMBER_CAPTURE,
+    LAKH_NUMBER_CAPTURE,
     DIGIT,
     parseLocaleNumber,
     normalizeDigits,
@@ -110,7 +111,7 @@
   // when no other dollar is named.
   const PROSE_ABBREVIATION_CODES = new Set([...DOLLAR_SIGN_CURRENCIES].filter((code) => code !== "USD"));
   const DOLLAR_MARKERS = new Set(["$", "＄", "dollars", "dollar"]);
-  const DOLLAR_CODE_AFTER = /^[\s\u00a0\u202f]*(?:([A-Z]{3})|(Dlls\.?|DLLS|dlls))(?![A-Za-z])/;
+  const DOLLAR_CODE_AFTER = /^[\s\u00a0\u202f]*(?:([A-Z]{3})|(Dlls\.?|DLLS|dlls|dls\.?|[Dd][óo]lar(?:es)?(?![\s\u00a0\u202f]+(?:canad|austral|neo|de)))|([a-z]{3}))(?![\p{L}])/u;
   const DOLLAR_CODE_BEFORE = /(?<![A-Za-z])([A-Z]{3})[\s\u00a0\u202f]*$/;
   const GROUPED_AMOUNT_PATTERN = /[0-9]{1,3}(?:[.,][0-9]{3})+/;
   // Second-level domains of .co that belong to Colombia. Plain .co is also sold as a
@@ -189,6 +190,8 @@
     `(?:[\\s\\u00a0\\u202f]*(?:[0-9０-９]{1,3}(?:,[0-9０-９]{3})+|[0-9０-９]+)(?![0-9０-９.,]))?)`;
   const EAST_ASIAN_TOKEN = new RegExp(`${EAST_ASIAN_PART}|[${EAST_ASIAN_UNITS}]`, "gu");
   const SOUTH_ASIAN_CURRENCIES = ["INR", "PKR", "LKR", "BDT"];
+  const numberCaptureFor = (currency) =>
+    SOUTH_ASIAN_CURRENCIES.includes(currency) ? LAKH_NUMBER_CAPTURE : NUMBER_CAPTURE;
   // Other languages write the size of an amount as a word after it: "$1.5 million",
   // "₹ 6.49 lakh", "R$ 15 mil", "€ 1,5 Mio.", "2 Mrd. €". Read without that word,
   // the price was a millionth of itself. "mil" is a thousand in Spanish and
@@ -223,6 +226,8 @@
     { pattern: `k${SINGLE_LETTER_END}`, value: 1e3 },
     // Hungarian "500 e Ft" is 500 ezer (thousand) forints.
     { pattern: "e", value: 1e3, only: ["HUF"] },
+    // "₹5 lakh crore", a million million, is the unit of Indian budgets.
+    { pattern: "(?:lakhs?|lacs?)[\\s\\u00a0\\u202f]+crores?", value: 1e12 },
     { pattern: "lakhs?|lacs?|लाख|লাখ|لاکھ|แสน", value: 1e5 },
     // "₹12 LPA" is a salary of twelve lakh per annum.
     { pattern: "lpa", value: 1e5, only: SOUTH_ASIAN_CURRENCIES },
@@ -309,16 +314,66 @@
   // What may follow the far end of a range that has no symbol of its own: nothing,
   // or punctuation, or Chinese. "$5 - 10 left" and "$10 - 15%" are not ranges.
   // A period after it still makes a range: "$45-60/hr", "₹ 25,000 - 35,000 a month".
-  const RANGE_END_FOLLOWER = /^(?![\s\u00a0\u202f]*(?:%|(?!(?:a|an|per|each|every|monthly|yearly|annually|hourly|weekly|daily)[\s\u00a0\u202f])(?![\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}])\p{L}))/u;
+  // So does a tight dash up to a larger amount, whatever word comes next ("Save $5-10 on
+  // orders"), unless the word counts or measures ("$5-10 left", "$20-30 pcs").
+  const COUNTED_AFTER = /^[\s\u00a0\u202f]*(?:%|[-‐]|x(?![\p{L}])|(?:left|people|persons?|items?|products?|results?|reviews?|minutes?|mins?|hours?|hrs?|days?|weeks?|months?|years?|yrs?|miles?|km|packs?|points?|pts|inch(?:es)?|in|ft)(?![\p{L}\p{N}]))/iu;
+  const RANGE_END_FOLLOWER = /^(?![\s\u00a0\u202f]*(?:%|(?!(?:a|an|per|each|every|monthly|yearly|annually|hourly|weekly|daily)(?![\p{L}\p{N}]))(?![\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}])\p{L}))/u;
   // "$110 to $170 million": a word between the ends of a range. It counts only before a
   // far end with a symbol or a size word of its own, so "$5 to 10 people" is one price.
   const RANGE_WORD = "(?:to|bis|à|a|al|tot|till|até)";
   const RANGE_START_PATTERN = new RegExp(`^[\\s\\u00a0\\u202f]*[-–—~～]|^[\\s\\u00a0\\u202f]+${RANGE_WORD}[\\s\\u00a0\\u202f]`, "u");
+  // Chinese, Japanese and Korean put no space between words, so an amount may touch
+  // the word before or after it: 现价¥4299, ¥99起 ("from ¥99"), 立减5元 ("5 yuan
+  // off"). Only a Latin, Cyrillic or other spaced-script letter there makes the
+  // number part of a word, as in "ABC100 USD".
+  // Thai, Lao, Khmer and Burmese also write words without spaces: "ราคา1,290บาท".
+  const NON_CJK_LETTER =
+    "(?![\\p{sc=Han}\\p{sc=Hangul}\\p{sc=Hiragana}\\p{sc=Katakana}\\p{sc=Thai}\\p{sc=Lao}\\p{sc=Khmer}\\p{sc=Myanmar}])\\p{L}";
   const RANGE_PATTERNS = new Map();
-  const RANGE_NEAR_END_PATTERN = new RegExp(
-    `(?<![\\p{L}\\p{N}.,，．+\\-−])${NUMBER_CAPTURE}[\\s\\u00a0\\u202f]*[\\-–—~～][\\s\\u00a0\\u202f]*$`,
+  const rangeNearEndPattern = (capture) => new RegExp(
+    `(?<!${NON_CJK_LETTER}|[\\p{N}.,，．+\\-−])${capture}(?:${EAST_ASIAN_UNIT_CAPTURE})?[\\s\\u00a0\\u202f]*[\\-–—~～][\\s\\u00a0\\u202f]*$`,
     "u"
   );
+  const RANGE_NEAR_END_PATTERN = rangeNearEndPattern(NUMBER_CAPTURE);
+  const LAKH_RANGE_NEAR_END_PATTERN = rangeNearEndPattern(LAKH_NUMBER_CAPTURE);
+  // In "iPhone 15 - 999 €" and "Größe 42 - 129,99 €" the number before the dash ends a
+  // name or a size and is no price. A word straight before it makes it one, unless the
+  // word leads to an amount ("ab 20 - 30 €"), the number is written as a price ("Damen
+  // 19,99 - 29,99 €"), the dash is tight between two amounts of one kind ("Hotel
+  // 80-120 €"), or both are round hundreds of one size ("Гонорар 500 - 800 ₽").
+  const NAME_BEFORE = /[\p{L}\p{M}\p{N}®™][\s\u00a0\u202f]*$/u;
+  const SIZE_LABEL_BEFORE = new RegExp(
+    "(?<![\\p{L}\\p{N}])(?:sizes?|größen?|gr|tailles?|storlek|str|størrelse|rozmiar|размер|розмір|velikost|veľkosť|" +
+      "maat|tallas?|taglia|tamanho|méret|mărimea?|beden|no|nr|nº|n°|№|#|art|model|modell|modèle|modelo)" +
+      "\\.?[\\s\\u00a0\\u202f]*:?[\\s\\u00a0\\u202f]*$",
+    "iu"
+  );
+  const AMOUNT_WORD_BEFORE = new RegExp(
+    "(?<![\\p{L}\\p{N}])(?:from|for|between|prices?|priced|costs?|pay|only|now|was|sale|about|around|approx|ca|circa|" +
+      "just|at|salary|wage|fee|budget|rent|" +
+      "ab|von|für|zwischen|preise?|kostet|kosten|gehalt|lohn|nur|jetzt|statt|etwa|rund|ungefähr|miete|" +
+      "de|des|dès|entre|prix|coûte|coûtent|salaire|environ|pour|à|loyer|seulement|" +
+      "desde|precios?|cuestan?|por|salario|sueldo|unos|preços?|custa|custam|" +
+      "da|di|tra|fra|prezz[oi]|costa|costano|stipendio|solo|" +
+      "vanaf|van|tussen|prijs|prijzen|kost|voor|ongeveer|salaris|" +
+      "od|cen[ay]|kosztuje|kosztują|około|za|między|pensja|wynagrodzenie|stojí|plat|mzda|asi|cijena|" +
+      "från|mellan|mellem|mellom|pris|priser|kostar|koster|för|for|lön|lønn?|cirka|omkring|" +
+      "ára?|kb|la|între|preț|pret|costă|salariu|fiyatı?|hinta|noin|alk|maksaa|από|τιμή|" +
+      "от|за|цен[аы]|стоит|стоимость|около|примерно|зарплата|между|від|ціна|коштує|зарплатня|між)" +
+      "[\\s\\u00a0\\u202f]*$",
+    "iu"
+  );
+  const TIGHT_DASH_AFTER = /^[+\-−]?[^\s\u00a0\u202f]*[\-–—~～]$/u;
+  const decimalsOf = (written) => /[.,，．٫](\p{N}{1,2})$/u.exec(written)?.[1].length || 0;
+
+  function isRangeNearEnd(before, near, nearNumber, farText, farNumber) {
+    if (CLOCK_BEFORE.test(before) || SIZE_LABEL_BEFORE.test(before)) return false;
+    if (!NAME_BEFORE.test(before) || AMOUNT_WORD_BEFORE.test(before)) return true;
+    if (PRICE_WRITTEN_AMOUNT.test(normalizeDigits(near[1]))) return true;
+    if (nearNumber > farNumber || decimalsOf(near[1]) !== decimalsOf(farText)) return false;
+    if (TIGHT_DASH_AFTER.test(near[0])) return farNumber <= nearNumber * 10;
+    return nearNumber >= 100 && nearNumber % 100 === 0 && farNumber % 100 === 0 && farNumber <= nearNumber * 3;
+  }
   // A measurement unit straight after a number makes it a measurement, whatever
   // came before it: "SAR 1.26 W/kg" is a phone's radiation rating (specific
   // absorption rate), and "SHOWER GEL 500 ml" a bottle size.
@@ -339,13 +394,6 @@
   // of those scripts may therefore be followed by letters, never by digits.
   const SUFFIX_MARKER_END =
     "(?!\\p{N})(?:(?<=[\\p{sc=Han}\\p{sc=Hangul}\\p{sc=Hiragana}\\p{sc=Katakana}])|(?!\\p{L}))";
-  // Chinese, Japanese and Korean put no space between words, so an amount may touch
-  // the word before or after it: 现价¥4299, ¥99起 ("from ¥99"), 立减5元 ("5 yuan
-  // off"). Only a Latin, Cyrillic or other spaced-script letter there makes the
-  // number part of a word, as in "ABC100 USD".
-  // Thai, Lao, Khmer and Burmese also write words without spaces: "ราคา1,290บาท".
-  const NON_CJK_LETTER =
-    "(?![\\p{sc=Han}\\p{sc=Hangul}\\p{sc=Hiragana}\\p{sc=Katakana}\\p{sc=Thai}\\p{sc=Lao}\\p{sc=Khmer}\\p{sc=Myanmar}])\\p{L}";
   // Currencies written before the amount with a space: in "Galaxy S23 $ 3.999.000" or
   // "Pack x 2 S/ 50.00" the symbol belongs to the number after it.
   const LEADING_SYMBOL_CURRENCIES = new Set(["CLP", "COP", "PEN"]);
@@ -612,12 +660,21 @@
         match.strength !== "code" ||
         !WORD_LIKE_CURRENCY_CODES.has(match.currency) ||
         detection.currency === match.currency ||
+        (selection && writesCodeExactly(match)) ||
         (
           manualCurrency === match.currency &&
-          isLikelyPriceElement(element)
+          (isLikelyPriceElement(element) || isWrittenAsCodedPrice(match))
         )
       )
     );
+  }
+
+  // With the lira chosen, "250 TRY" and "TRY 1,500" are prices anywhere, but "TRY 2 FREE"
+  // and "MAD 7" are still words: before the amount, it takes three digits or cents.
+  function isWrittenAsCodedPrice({ raw, currency, rangeOf }) {
+    if (rangeOf !== undefined) return true;
+    const written = normalizeDigits(raw.trim());
+    return new RegExp(`^[0-9].*${currency}$|^${currency}.*[0-9](?:[0-9]{2}|[.,][0-9]{2})$`, "u").test(written);
   }
 
   // A page about one currency pair ("USD/JPY", investing.com/currencies/usd-jpy)
@@ -652,8 +709,27 @@
     if (before?.nodeName === "WBR" && /^\s*[0-9]/.test(match.raw)) {
       return /[0-9][.,'’\s\u00a0\u202f]?$/.test(before.previousSibling?.textContent || "");
     }
+    // "<span>174.7</span><span>万円</span>" is 1,747,000 yen: a unit with no number of
+    // its own closes the number before it, and is 10,000 yen only without one.
+    if (LONE_KANJI_UNIT.test(match.raw)) return ENDS_IN_NUMBER.test(textBefore(node || element));
     if (!/^kr\./i.test(match.raw.trimStart())) return false;
     return BARE_AMOUNT_PATTERN.test(before?.textContent || "");
+  }
+
+  const LONE_KANJI_UNIT = /^\s*[十百千万萬億亿]+[円元]/u;
+  const ENDS_IN_NUMBER = /[\p{N}〇零一二三四五六七八九][\s\u00a0\u202f]*$/u;
+  const TEXT_BLOCKS = new Set(["P", "LI", "TD", "TH", "DD", "DT", "H1", "H2", "H3", "H4", "H5", "H6", "BODY"]);
+
+  // The text just before a node inside its own paragraph, cell or list item.
+  function textBefore(node) {
+    let current = node;
+    for (let level = 0; current && level < 4; level += 1, current = current.parentElement) {
+      for (let sibling = current.previousSibling; sibling; sibling = sibling.previousSibling) {
+        if (sibling.nodeType !== 8 && sibling.textContent?.trim()) return sibling.textContent;
+      }
+      if (TEXT_BLOCKS.has(current.nodeName)) return "";
+    }
+    return "";
   }
 
   function isLikelyLinkedTitle(text, element, match) {
@@ -770,6 +846,8 @@
   const RANGE_NUMBER = `${DIGIT}(?:[.,，．'’\\s\\u00a0\\u202f]?${DIGIT})*`;
   const RANGE_SYMBOL = "(?:\\p{Sc}|(?<![\\p{L}\\p{N}])[\\p{L}\\p{Sc}][\\p{L}\\p{Sc}./]{0,4})";
   const TIGHT_RANGES = [
+    // "8.98万-12.98万元", "3억-5억원".
+    `(${DIGIT}[${EAST_ASIAN_UNITS}])${RANGE_HYPHEN}(?=${RANGE_NUMBER}[${EAST_ASIAN_UNITS}])`,
     // The symbol after each amount: "10 zł-20 zł", "5 Mio. €-10 Mio. €"; or, for a
     // currency sign, on either side of the far one: "10€-€20".
     `(${DIGIT}${RANGE_GAP}(?:\\p{L}{1,8}\\.?${RANGE_GAP})?(\\p{Sc}|\\p{L}[\\p{L}\\p{M}\\p{Sc}.]{0,7}))${RANGE_HYPHEN}` +
@@ -870,17 +948,14 @@
       // writes is not looked for: "made" and "try" ran the patterns for MAD and TRY
       // on every text node that held them.
       if (!codeSpellingsOf(currency).some((spelling) => text.includes(spelling))) continue;
-      const found = findMatchesWithMarkers(text, [currency], currency, "code")
-        .filter((match) =>
-          writesCodeExactly(match) &&
-          !isYearAfterCode(match, pageDetection) &&
-          !isModelNumber(match, pageDetection) &&
-          !isQuoteOrRate(text, match) &&
-          !isAbbreviationAmount(match, pageDetection, text) &&
-          !isDurationOrModel(text, match, pageDetection));
-      matches.push(...(PRODUCT_WORD_CURRENCY_CODES.has(currency)
-        ? found.filter((match) => isCodedPrice(match, pageDetection))
-        : found));
+      matches.push(...keepRanges(findMatchesWithMarkers(text, [currency], currency, "code"), (match) =>
+        writesCodeExactly(match) &&
+        !isYearAfterCode(match, pageDetection) &&
+        !isModelNumber(match, pageDetection) &&
+        !isQuoteOrRate(text, match) &&
+        !isAbbreviationAmount(match, pageDetection, text) &&
+        !isDurationOrModel(text, match, pageDetection) &&
+        (!PRODUCT_WORD_CURRENCY_CODES.has(currency) || isCodedPrice(match, pageDetection))));
     }
 
     for (const group of [...groupsIn(lowerText)].sort((a, b) => a.order - b.order)) {
@@ -929,8 +1004,9 @@
           !isRoubleAbbreviation(text, match) &&
           !isCfaNonPrice(text, match));
       const read = found.map((match) => withCountryWord(text, withKopecks(text, match))).filter(Boolean);
-      for (const match of read) {
-        const named = dollar ? dollarCodeBeside(text, match) : null;
+      const names = dollar ? dollarNamesOf(text, read) : [];
+      for (const [position, match] of read.entries()) {
+        const named = names[position];
         if (named) matches.push(named);
         else if (shapedCurrency) {
           if (PRICE_SHAPED_AMOUNT.test(match.raw)) matches.push(match);
@@ -946,6 +1022,13 @@
     }
 
     return merged;
+  }
+
+  // The matches a test keeps. An end of a range without the code ("30" in "EUR 20-30")
+  // stays or goes with the end that has it.
+  function keepRanges(matches, test) {
+    const kept = new Set(matches.filter((match) => match.rangeOf === undefined && test(match)).map(({ index }) => index));
+    return matches.filter((match) => kept.has(match.rangeOf ?? match.index));
   }
 
   // Whether a code that is also a product word is written as a price here: in capitals,
@@ -1236,11 +1319,18 @@
   }
 
   function dollarCodeBeside(text, match) {
-    if (!/(?<![A-Za-z])[$＄]/.test(match.raw)) return null;
+    if (!/(?<![A-Za-z])[$＄]/.test(match.raw) && match.rangeOf === undefined) return null;
     const following = text.slice(match.index + match.raw.length);
     const after = DOLLAR_CODE_AFTER.exec(following);
-    if (after && (after[2] || (DOLLAR_SIGN_CURRENCIES.has(after[1]) && !codeStartsWords(after[1], following.slice(after[0].length))))) {
-      return { ...match, currency: after[2] ? "USD" : after[1], raw: match.raw + after[0], strength: "code" };
+    const rest = after ? following.slice(after[0].length) : "";
+    // "$20.00 usd" and "$5 cad": in small letters only the dollars shops price in most,
+    // and before a word only one that belongs to a price ("$500 cad software").
+    const small = after?.[3] && MAJOR_DOLLAR_CODES.has(after[3].toUpperCase()) &&
+      (!/^(?:[-‐]|[\s\u00a0\u202f]+)\p{L}/u.test(rest) || PRICE_WORD_AFTER_CODE.test(rest))
+      ? after[3].toUpperCase()
+      : null;
+    if (after && (after[2] || small || (DOLLAR_SIGN_CURRENCIES.has(after[1]) && !codeStartsWords(after[1], rest)))) {
+      return { ...match, currency: after[2] ? "USD" : small || after[1], raw: match.raw + after[0], strength: "code" };
     }
     const before = DOLLAR_CODE_BEFORE.exec(text.slice(0, match.index));
     if (before && DOLLAR_SIGN_CURRENCIES.has(before[1])) {
@@ -1253,6 +1343,32 @@
       };
     }
     return null;
+  }
+
+  // The dollar each "$" price names, or null. A range names it once: "$100-$200 USD",
+  // "CAD $1,299 - $1,499" and "AUD $5-10" are each in one dollar at both ends. Two
+  // amounts with the smaller one second are a price and what it is worth elsewhere.
+  const RANGE_JOIN = new RegExp(
+    `^(?:[\\s\\u00a0\\u202f]*[-‐‑−–—~～][\\s\\u00a0\\u202f]*|[\\s\\u00a0\\u202f]+${RANGE_WORD}[\\s\\u00a0\\u202f]+)$`, "iu"
+  );
+  function dollarNamesOf(text, matches) {
+    const own = matches.map((match) => dollarCodeBeside(text, match));
+    const written = (position) => own[position] || matches[position];
+    const start = (position) => written(position).index +
+      written(position).raw.length - written(position).raw.trimStart().length;
+    const end = (position) => written(position).index + written(position).raw.length;
+    const names = [...own];
+    for (let position = 1; position < matches.length; position += 1) {
+      const near = matches[position - 1];
+      const far = matches[position];
+      if (near.amount > far.amount || !RANGE_JOIN.test(text.slice(end(position - 1), start(position)))) continue;
+      if (own[position] && !own[position - 1]) {
+        names[position - 1] = { ...near, currency: own[position].currency, strength: "code" };
+      } else if (own[position - 1] && !own[position]) {
+        names[position] = { ...far, currency: own[position - 1].currency, strength: "code" };
+      }
+    }
+    return names;
   }
 
   // "CAD 2024 course" is computer-aided design in 2024. A year after a code, written
@@ -1380,7 +1496,7 @@
       ...findMatchesWithMarkers(text, [currency], currency, "code"),
       ...findMatchesWithMarkers(text, symbols, currency, "symbol")
         .filter((match) => writesMarkerExactly(match, symbols))
-        .map((match) => inChosenCurrency(text, match))
+        .map((match, position, all) => inChosenCurrency(text, match, all))
         .filter(Boolean),
       ...findSymbollessPrices(text, { currency, confidence: "high" })
     ]);
@@ -1388,9 +1504,9 @@
 
   // A price whose text names another currency is not in the chosen one: with US dollars
   // chosen, "$49.99 CAD" is still Canadian, and "100 dollars canadiens" too.
-  function inChosenCurrency(text, match) {
+  function inChosenCurrency(text, match, matches) {
     const read = withCountryWord(text, match);
-    const named = read && (dollarCodeBeside(text, read) || read);
+    const named = read && (dollarCodeBeside(text, read) || dollarNamesOf(text, matches)[matches.indexOf(match)] || read);
     return named?.currency === match.currency ? named : null;
   }
 
@@ -1424,10 +1540,13 @@
     const parseAmount = (value, after, size) =>
       threeDecimalValue(value, after, size, currency, strength) ?? parse(value);
     const results = [];
-    const push = (raw, amount, index, sized = false) => {
+    // rangeOf: where the end stands whose marker this end of the range is read with.
+    const push = (raw, amount, index, sized = false, rangeOf = null) => {
       const scale = sized ? undefined : MARKER_SCALES_BY_CURRENCY.get(currency)?.find((entry) => entry.pattern.test(raw));
       const scaled = scale ? amount * scale.value : amount;
-      if (Number.isFinite(scaled)) results.push({ raw, amount: roundScaled(scaled), currency, index, strength });
+      if (Number.isFinite(scaled)) {
+        results.push({ raw, amount: roundScaled(scaled), currency, index, strength, ...(rangeOf === null ? {} : { rangeOf }) });
+      }
     };
     let found;
 
@@ -1454,7 +1573,10 @@
       // TeX between dollar signs: "Let $n = 3$", "$x^2 + 5$", "$3$ apples".
       if (found[0].includes("$") && isTexMath(text, found, prefixed, after)) continue;
       // "₹ 99 500 g": a price and a quantity, not 99,500 rupees.
-      if (prefixed && !found[3] && SPACE_GROUPED_AMOUNT.test(amountText) && QUANTITY_AFTER.test(after)) {
+      if (
+        prefixed && !found[3] && SPACE_GROUPED_AMOUNT.test(amountText) &&
+        (QUANTITY_AFTER.test(after) || isPriceAndCount(found[0], amountText, after, currency))
+      ) {
         const first = amountText.slice(0, amountText.search(/[\s\u00a0\u202f]/));
         const short = found[0].slice(0, found[0].length - amountText.length + first.length);
         push(short, parse(`${found[1] || ""}${first}`), found.index);
@@ -1506,7 +1628,7 @@
         const attached = attachedMagnitudeAfter(after, currency);
         size = attached === NO_MAGNITUDE ? magnitudeAfter(after, currency, amountText) : attached;
         if (size === NO_MAGNITUDE) {
-          rangeEnd = rangeEndAfter(after, currency, prefixPattern);
+          rangeEnd = rangeEndAfter(after, currency, prefixPattern, strength === "code" ? null : number);
           size = rangeEnd?.size ?? NO_MAGNITUDE;
           // "$110 to $170 million" sizes both ends, but in "$500 to $10K" and
           // "$900 - $1.2M" a near end above the far one is a whole amount of its own.
@@ -1530,15 +1652,25 @@
       // "99-149 kr" and "99-199元": a range written with one symbol, after its far
       // end. The near end takes the far end's symbol and size.
       if (!prefixed) {
-        const near = RANGE_NEAR_END_PATTERN.exec(text.slice(0, found.index));
-        if (near) {
-          const nearNumber = parseAmount(near[1], after, size);
+        const near = (SOUTH_ASIAN_CURRENCIES.includes(currency) ? LAKH_RANGE_NEAR_END_PATTERN : RANGE_NEAR_END_PATTERN)
+          .exec(text.slice(0, found.index));
+        const nearNumber = near ? parseAmount(near[1], after, size) : NaN;
+        if (near && LEADING_ZERO_PATTERN.test(near[1])) {
+          // "Tel. 030-123 EUR": part of a number, no amount.
+        } else if (near?.[2]) {
+          // "8.98万-12.98万元": each end has its unit.
+          push(near[1] + near[2], eastAsianAmount(nearNumber, near[2]), near.index, true, found.index);
+        } else if (near && isRangeNearEnd(text.slice(0, near.index), near, nearNumber, amountText, value)) {
           const nearAmount = units && !/[0-9０-９]/.test(units) ? eastAsianAmount(nearNumber, units) : nearNumber;
           // "60–70 T€": a symbol that carries a size sizes the near end too, but not
           // a near end above the far one ("500 - 10k €").
-          const scale = MARKER_SCALES_BY_CURRENCY.get(currency)?.find((entry) => entry.pattern.test(found[0]));
+          // The "k" of "35-40 k€" is read as the size word or as part of the symbol,
+          // and counts once.
+          const scale = size === NO_MAGNITUDE
+            ? MARKER_SCALES_BY_CURRENCY.get(currency)?.find((entry) => entry.pattern.test(found[0]))
+            : null;
           const shared = Boolean(units) || nearNumber <= value;
-          push(near[1], nearAmount * (shared ? size.value * (scale?.value ?? 1) : 1), near.index, shared);
+          push(near[1], nearAmount * (shared ? size.value * (scale?.value ?? 1) : 1), near.index, shared, found.index);
         }
       }
 
@@ -1550,7 +1682,7 @@
         const sizedEnd = rangeEndAfter(after.slice(size.length), currency, prefixPattern);
         if (sizedEnd && !sizedEnd.marked && sizedEnd.size && sizedEnd.size !== NO_MAGNITUDE) {
           const at = end + size.length + sizedEnd.offset;
-          push(sizedEnd.raw, parseAmount(sizedEnd.number, "", sizedEnd.size) * sizedEnd.size.value, at, true);
+          push(sizedEnd.raw, parseAmount(sizedEnd.number, "", sizedEnd.size) * sizedEnd.size.value, at, true, found.index);
           regex.lastIndex = at + sizedEnd.raw.length;
         }
       }
@@ -1558,12 +1690,22 @@
       // "₹ 6.49 - 9.64 lakh" and "¥99-199": the far end has no symbol of its own, so
       // it would not be read at all.
       if (rangeEnd && !rangeEnd.marked) {
-        push(rangeEnd.raw, parseAmount(rangeEnd.number, afterRange, rangeEnd.size) * rangeEnd.size.value, end + rangeEnd.offset);
+        push(rangeEnd.raw, parseAmount(rangeEnd.number, afterRange, rangeEnd.size) * rangeEnd.size.value, end + rangeEnd.offset, false, found.index);
         regex.lastIndex = end + rangeEnd.offset + rangeEnd.raw.length;
       }
     }
 
     return results;
+  }
+
+  // "$49 500 reviews" on an English page, where no space groups thousands: a price and a
+  // count. Canadians and South Africans do write "$15 500", and "$49 000 raised" is one
+  // number, for no count starts with a zero.
+  function isPriceAndCount(raw, amountText, after, currency) {
+    return raw.trimStart().startsWith("$") && /^[0-9]{1,3} [1-9][0-9]{2}$/.test(amountText) &&
+      /^[\s\u00a0]+\p{L}/u.test(after) && !/^[\s\u00a0]+[A-Z]{3}(?![A-Za-z])/.test(after) &&
+      !PRICE_WORD_AFTER_CODE.test(after) && magnitudeAfter(after, currency) === NO_MAGNITUDE &&
+      /^en(?![-_](?:ca|za))(?:[-_]|$)/i.test(global.document?.documentElement?.lang?.trim() || "");
   }
 
   // "Set van 2 € 9,99", "Pack of 2 ₹ 499", "Größe 36-38 € 19,99": a symbol between two
@@ -1677,6 +1819,7 @@
       .sort((a, b) => b.length - a.length)
       .join("|");
     let matcher = null;
+    const numberCapture = numberCaptureFor(currency);
     if (markerPattern) {
       const prefixPattern = prefixMarkerPattern(markers, currency);
       const suffixEnd = strength === "symbol" && LEADING_SYMBOL_CURRENCIES.has(currency)
@@ -1690,9 +1833,9 @@
       // Groups: 1 sign, 2 amount and 3 its East Asian units after a marker ("¥3万");
       // 4 amount, 5 its units, 6 its size word and 7 the marker after them.
       const regex = new RegExp(
-        `(?:(?:(?<![\\p{N}.,，．\\u066b\\u066c+−]|(?<![\\p{N}][\\s\\u00a0\\u202f]*)[\\-])|(?<=\\p{N}[.,]\\p{N}{2}))${PREFIX_SIGN}\\s*(?:${prefixPattern})[\\s\\u00a0\\u202f]*${NUMBER_CAPTURE}` +
+        `(?:(?:(?<![\\p{N}.,，．\\u066b\\u066c+−]|(?<![\\p{N}][\\s\\u00a0\\u202f]*)[\\-])|(?<=\\p{N}[.,]\\p{N}{2}))${PREFIX_SIGN}\\s*(?:${prefixPattern})[\\s\\u00a0\\u202f]*${numberCapture}` +
           `(?:${EAST_ASIAN_UNIT_CAPTURE}(?![\\p{N}.,，．])|(?=${ATTACHED_MAGNITUDE_SOURCE}|${PER_PERIOD_SUFFIX}(?![\\p{L}\\p{N}]))|(?![${EAST_ASIAN_UNITS}]|${NON_CJK_LETTER}|[\\p{N}，．\\u066b\\u066c−]|[.,](?![\\s\\u00a0\\u202f]|$)|\\+[\\s\\u00a0\\u202f]*\\p{N}|-(?=${NON_CJK_LETTER})))` +
-          `|(?<!${NON_CJK_LETTER}|[\\p{N}.,，．\\u066b\\u066c+−]|(?<![\\p{N}][\\s\\u00a0\\u202f]*)-)${NUMBER_CAPTURE}` +
+          `|(?<!${NON_CJK_LETTER}|[\\p{N}.,，．\\u066b\\u066c+−]|\\p{N}['’´]|(?<![\\p{N}][\\s\\u00a0\\u202f]*)-)${numberCapture}` +
           `(?:[\\s\\u00a0\\u202f]*${EAST_ASIAN_UNIT_CAPTURE}|${MAGNITUDE_BEFORE_MARKER})?\\+?[\\s\\u00a0\\u202f]*((?:${markerPattern}))${suffixEnd})`,
         "giu"
       );
@@ -1700,7 +1843,7 @@
       matcher = {
         regex,
         prefixPattern,
-        prefixAt: new RegExp(`(?:${prefixPattern})[\\s\\u00a0\\u202f]*${NUMBER_CAPTURE}`, "yiu"),
+        prefixAt: new RegExp(`(?:${prefixPattern})[\\s\\u00a0\\u202f]*${numberCapture}`, "yiu"),
         markerNext: new RegExp(`^[\\s\\u00a0\\u202f]*(?:${markerPattern})`, "iu")
       };
     }
@@ -1745,17 +1888,19 @@
   // "$1.2 - $1.5 million", "¥99-199". A size word after it sizes both ends. A far end
   // with no symbol and no size word counts only when nothing but punctuation or
   // Chinese follows it. Null when no such range follows.
-  function rangeEndAfter(text, currency, markerPattern = null) {
+  function rangeEndAfter(text, currency, markerPattern = null, nearNumber = null) {
     if (!RANGE_START_PATTERN.test(text)) return null;
-    let pattern = RANGE_PATTERNS.get(markerPattern);
+    const numberCapture = numberCaptureFor(currency);
+    const key = `${numberCapture === LAKH_NUMBER_CAPTURE}|${markerPattern}`;
+    let pattern = RANGE_PATTERNS.get(key);
     if (!pattern) {
       pattern = new RegExp(
         `^([\\s\\u00a0\\u202f]*[\\-–—~～][\\s\\u00a0\\u202f]*|[\\s\\u00a0\\u202f]+${RANGE_WORD}[\\s\\u00a0\\u202f]+)` +
           `(${markerPattern ? `(?:${markerPattern})[\\s\\u00a0\\u202f]*` : "(?!)"})?` +
-          `${NUMBER_CAPTURE}(${ATTACHED_MAGNITUDE_SOURCE})?(?![\\p{L}\\p{N}.,，．\\-–—]|\\/[\\p{N}])`,
+          `${numberCapture}(${ATTACHED_MAGNITUDE_SOURCE})?(?![\\p{L}\\p{N}，．\\-–—]|[.,]\\p{N}|\\/[\\p{N}])`,
         "iu"
       );
-      RANGE_PATTERNS.set(markerPattern, pattern);
+      RANGE_PATTERNS.set(key, pattern);
     }
     const found = pattern.exec(text);
     if (!found) return null;
@@ -1767,7 +1912,10 @@
     if (/\p{L}/u.test(found[1]) && !found[2] && size === NO_MAGNITUDE) return null;
     if (
       size === NO_MAGNITUDE &&
-      (found[2] || !RANGE_END_FOLLOWER.test(rest) || MEASUREMENT_AFTER_PATTERN.test(rest))
+      (found[2] || MEASUREMENT_AFTER_PATTERN.test(rest) || QUANTITY_AFTER.test(rest) ||
+        (!RANGE_END_FOLLOWER.test(rest) &&
+          !(nearNumber !== null && /^[-–]$/.test(found[1]) && parseLocaleNumber(found[3]) > nearNumber &&
+            !MODEL_YEAR.test(found[3]) && !COUNTED_AFTER.test(rest))))
     ) return null;
     const offset = found[1].length;
     return {
@@ -1810,16 +1958,18 @@
       .join("|");
   }
 
-  const BARE_NUMBER_PATTERN = new RegExp(
-    `(?<![\\p{L}\\p{N}.,，．\\u066b\\u066c+\\-−])${NUMBER_CAPTURE}(?![\\p{L}\\p{N}.,，．\\u066b\\u066c+\\-−])`,
+  const bareNumberPattern = (capture) => new RegExp(
+    `(?<![\\p{L}\\p{N}.,，．\\u066b\\u066c+\\-−])${capture}(?![\\p{L}\\p{N}.,，．\\u066b\\u066c+\\-−])`,
     "gu"
   );
+  const BARE_NUMBER_PATTERN = bareNumberPattern(NUMBER_CAPTURE);
+  const BARE_LAKH_PATTERN = bareNumberPattern(LAKH_NUMBER_CAPTURE);
 
   function findBareMatches(text, currency) {
     const results = [];
 
     // matchAll reads a copy of the pattern, so the shared one keeps no position.
-    for (const found of text.matchAll(BARE_NUMBER_PATTERN)) {
+    for (const found of text.matchAll(SOUTH_ASIAN_CURRENCIES.includes(currency) ? BARE_LAKH_PATTERN : BARE_NUMBER_PATTERN)) {
       const before = text.slice(0, found.index).trimEnd();
       const rest = text.slice(found.index + found[0].length);
       const after = rest.trimStart();
@@ -2361,9 +2511,19 @@
     const ogRegion = PSEUDO_LOCALES.has(ogLocale.replace("-", "_")) ? undefined : LANGUAGE_REGION_PATTERN.exec(ogLocale)?.[1];
     const region = (PSEUDO_LOCALES.has(language.toLowerCase().replace("-", "_")) ? undefined : LANGUAGE_REGION_PATTERN.exec(language)?.[1]) ||
       (ogRegion && (!domainCurrency || countryCurrency(ogRegion) === domainCurrency) ? ogRegion : undefined);
-    let languageCurrency = region
+    // On the domain of a country Twinprice does not read, the region of the page's
+    // language says nothing either: templates write "ru-RU" and "en-US" everywhere, and
+    // a Belarusian shop's 129 roubles are not Russian.
+    const unreadCountry = UNREAD_COUNTRY_DOMAINS.has(currentHost?.toLowerCase().split(".").pop());
+    let languageCurrency = region && !unreadCountry
       ? COUNTRY_CURRENCIES[region] || (EURO_COUNTRIES.has(region) || EURO_LANGUAGE_REGIONS.has(region) ? "EUR" : null)
       : null;
+    // Templates write "en-US" everywhere, so a country's domain names its own dollar
+    // over the one of the language's region, as it does over og:locale.
+    if (
+      domainCurrency && languageCurrency !== domainCurrency &&
+      DOLLAR_SIGN_CURRENCIES.has(domainCurrency) && DOLLAR_SIGN_CURRENCIES.has(languageCurrency)
+    ) languageCurrency = domainCurrency;
     const rawLanguageCode = (language || ogLocale).split(/[-_]/)[0];
     const languageCode = LANGUAGE_CODE_ALIASES[rawLanguageCode] || rawLanguageCode;
     // The language alone names a currency only where it is spoken at home or no
@@ -2371,7 +2531,6 @@
     // and Brunei writes Malay ("ms-BN") but prices in Brunei dollars. A country
     // domain outranks it: a Russian-language page on .kz prices in tenge, and one on
     // .by in Belarusian roubles (UNREAD_COUNTRY_DOMAINS).
-    const unreadCountry = UNREAD_COUNTRY_DOMAINS.has(currentHost?.toLowerCase().split(".").pop());
     if (!languageCurrency && (!region || region === languageCode) && !unreadCountry) {
       const spoken = LANGUAGE_CURRENCIES[languageCode];
       if (spoken && (!domainCurrency || domainCurrency === spoken)) languageCurrency = spoken;
@@ -2472,12 +2631,23 @@
       /[A-Za-z\p{L}]{2,}/u.test(trimmed) ||
       isFollowedByPercentSign(trimmed, element) ||
       isFollowedByCountWord(trimmed, element) ||
+      isStarRating(trimmed, element) ||
       /^\[[0-9]{1,3}\]$/.test(trimmed)
     ) {
       return false;
     }
 
     return isLikelyPriceElement(element);
+  }
+
+  // Telemart's stars: "4.9" in <span class="rate-item__total">. "rate" is also a tariff,
+  // so only a number a rating can be counts.
+  function isStarRating(text, element) {
+    if (!/^(?:[0-4](?:[.,][0-9])?|5(?:[.,]0)?)$/.test(text)) return false;
+    return [element, element?.parentElement].some((node) =>
+      /(?:^|[\s_-])(?:rate|stars?|score|votes?)(?![a-z])/i.test(
+        [node?.id, node?.className].filter((value) => typeof value === "string").join(" ")
+      ));
   }
 
   // Chinese counts things with a measure word after the number: ZOL's
@@ -2489,7 +2659,17 @@
     "^[\\s\\u00a0]*(?:[款件个個条條人次台家种種位张張本份]|(?:results?|items?|products?|articles?|offers?|hits|matches|" +
       "reviews?|ratings?|pieces?|pcs|units?|ergebnisse?|treffer|produkte?|artikel|angebote?|stück|stk|bewertungen|" +
       "résultats?|produits?|avis|pièces?|resultados?|productos?|artículos?|unidades|risultati|prodotti|articoli|" +
-      "pezzi|resultaten|producten|artikelen|stuks|wyników|produktów|szt|результат\\p{L}*|товар\\p{L}*|шт)(?![\\p{L}\\p{N}]))",
+      "pezzi|resultaten|producten|artikelen|stuks|wyników|produktów|szt|результат\\p{L}*|товар\\p{L}*|шт|" +
+      // Swedish, Danish and Norwegian, Finnish, Portuguese, Czech and Slovak.
+      "produkter|varor|varer|artiklar|artikler|resultat(?:er)?|träffar|treff|omdömen|anmeldelser|" +
+      "tuotetta|tuotteita|tulosta|arvostelua|kpl|produtos?|itens|artigos|avaliações|" +
+      "produkt(?:y|ů|ov)|zboží|položek|položiek|výsledk(?:y|ů|ov)|hodnocení|hodnotení|recenz(?:e|í|ií)|ks|" +
+      // Hungarian, Romanian, Turkish, Greek, Bulgarian, Ukrainian.
+      "termék|találat|értékelés|darab|db|produse|rezultate|recenzii|buc|ürün|sonuç|adet|yorum|değerlendirme|" +
+      "προϊόντα|αποτελέσματα|κριτικές|τεμάχια|продукт\\p{L}*|отзив\\p{L}*|отзыв\\p{L}*|відгук\\p{L}*|" +
+      // Hebrew, Arabic, Vietnamese, Indonesian and Malay, Thai, Hindi.
+      "מוצרים|פריטים|תוצאות|ביקורות|منتج(?:ات|ا)?|نتيجة|نتائج|تقييم(?:ات)?|" +
+      "sản phẩm|kết quả|đánh giá|produk|hasil|ulasan|barang|รายการ|สินค้า|ผลลัพธ์|उत्पाद|परिणाम)(?![\\p{L}\\p{N}]))",
     "iu"
   );
   const QUANTITY_LABEL_BEFORE =

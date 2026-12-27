@@ -275,7 +275,11 @@
 
       const siteSources = await getSourceCurrencies();
       const hasSourceOverride = Object.hasOwn(siteSources, site.origin);
-      const sourceCurrency = siteSources[site.origin];
+      // The browser can bring a target chosen on another computer that is this website's
+      // source. Such a pair would have every later setting refused.
+      const sourceCurrency = siteSources[site.origin] === globalSettings.toCurrency
+        ? "AUTO"
+        : siteSources[site.origin];
       return {
         ...globalSettings,
         fromCurrency: hasSourceOverride && (

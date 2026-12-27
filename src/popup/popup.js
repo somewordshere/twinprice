@@ -74,6 +74,8 @@ const ensureContentScripts = CurrencyContentScriptResources.createInjector({
   messages: M
 });
 let activeTab = null;
+let siteAccess = true;
+let startingAgain = false;
 let siteStatus = null;
 let lastDetectedCurrency = null;
 let currencies = [];
@@ -156,7 +158,8 @@ initialize().then(() => {
 }).catch(handleInitializationFailure);
 
 async function initialize() {
-  [activeTab] = await ExtensionAPI.tabs.query({ active: true, currentWindow: true });
+  followActiveTab();
+  activeTab = await readActiveTab();
   const origin = getActiveOrigin();
   const activePageUrl = activeTab?.url || origin;
   pageConversionError = activeTab?.id
@@ -173,14 +176,16 @@ async function initialize() {
     else if (!primaryActionBusy) showPageState(message.page);
   });
   const pageStateRequest = requestPageState();
-  const [currenciesResult, settingsResult, statusResult, localPreferences] = await Promise.all([
+  const [currenciesResult, settingsResult, statusResult, localPreferences, access] = await Promise.all([
     ExtensionAPI.runtime.sendMessage({ type: M.GET_CURRENCIES }),
     ExtensionAPI.runtime.sendMessage({ type: M.GET_SETTINGS, origin: activePageUrl }),
     activePageUrl
       ? ExtensionAPI.runtime.sendMessage({ type: M.GET_SITE_STATUS, origin: activePageUrl })
       : Promise.resolve({ ok: false, remembered: false }),
-    ExtensionAPI.storage.local.get(["recentCurrencies", "recentPairs"])
+    ExtensionAPI.storage.local.get(["recentCurrencies", "recentPairs"]),
+    CurrencyPageAccess.hasSiteAccess(origin)
   ]);
+  siteAccess = access;
 
   if (!currenciesResult?.ok || !settingsResult?.ok) throw new Error(t("popup.settingsLoadFailed"));
   currencies = currenciesResult.currencies;
@@ -605,6 +610,9 @@ function createCurrencyCombobox(select, input, listbox) {
   input.addEventListener("blur", () => window.setTimeout(() => closeCurrencyCombobox(state, true), 100));
   listbox.addEventListener("mousedown", (event) => event.preventDefault());
   listbox.addEventListener("click", (event) => {
+    // The list is inside the field's <label>, which passes a click on to the search
+    // box: that second click opened the list again.
+    event.preventDefault();
     const option = event.target.closest("[role='option']");
     if (option) chooseCurrency(state, option.dataset.value);
   });
@@ -622,10 +630,24 @@ function openCurrencyCombobox(state, query = "") {
     if (combobox !== state) closeCurrencyCombobox(combobox, true);
   }
   const normalizedQuery = foldForSearch(query);
-  state.matches = [...state.select.options].filter((option) =>
-    !normalizedQuery || foldForSearch(option.textContent).includes(normalizedQuery)
-  );
-  state.activeIndex = Math.max(0, state.matches.findIndex((option) => option.value === state.select.value));
+  state.matches = [...state.select.options];
+  if (normalizedQuery) {
+    // The code comes before the names: "Aruban florin" has RUB in it.
+    const rank = (option) => {
+      const text = foldForSearch(option.textContent);
+      if (foldForSearch(option.value) === normalizedQuery) return 0;
+      if (text.startsWith(normalizedQuery)) return 1;
+      if (foldForSearch(text.slice(option.value.length + 3)).startsWith(normalizedQuery)) return 2;
+      return text.includes(normalizedQuery) ? 3 : 4;
+    };
+    state.matches = state.matches.map((option) => [rank(option), option])
+      .filter(([place]) => place < 4)
+      .sort(([left], [right]) => left - right)
+      .map(([, option]) => option);
+  }
+  state.activeIndex = normalizedQuery
+    ? 0
+    : Math.max(0, state.matches.findIndex((option) => option.value === state.select.value));
   renderCurrencyOptions(state);
   state.listbox.hidden = false;
   state.input.setAttribute("aria-expanded", "true");
@@ -729,8 +751,9 @@ function syncCurrencyCombobox(state) {
   state.input.title = selected?.textContent || "";
 }
 
+// Not a box someone is typing in: it shows the choice once its list closes.
 function syncCurrencyComboboxes() {
-  currencyComboboxes.forEach(syncCurrencyCombobox);
+  for (const state of currencyComboboxes) if (state.listbox.hidden) syncCurrencyCombobox(state);
 }
 
 // The website, language, theme and price display menus open the same list as the currency fields, minus
@@ -1277,11 +1300,14 @@ async function changeSiteMode() {
   const previousSource = fromCurrencySelect.value;
   const host = safeUrl(origin)?.hostname || t("popup.thisSite");
   siteModeButton.disabled = true;
+  // What is left to do on the page once the choice is saved. A busy page can take its
+  // time for it, and the popup may be closed by then.
+  let finish = null;
   try {
-    if (mode === "auto") await rememberActiveSite(origin, host);
-    else if (mode === "quiet") await setActiveSiteQuiet(origin, true, t("popup.quietOn", { host }));
-    else if (previousMode === "auto") await forgetActiveSite(origin);
-    else if (previousMode === "quiet") await setActiveSiteQuiet(origin, false, sameAsAllSitesHelp());
+    if (mode === "auto") finish = await rememberActiveSite(origin, host);
+    else if (mode === "quiet") finish = await setActiveSiteQuiet(origin, true, t("popup.quietOn", { host }));
+    else if (previousMode === "auto") finish = await forgetActiveSite(origin);
+    else if (previousMode === "quiet") finish = await setActiveSiteQuiet(origin, false, sameAsAllSitesHelp());
   } catch (error) {
     setStatus(error.message, "error");
   } finally {
@@ -1296,6 +1322,7 @@ async function changeSiteMode() {
       updateSecondaryActions();
     });
   }
+  finish?.().catch((error) => setStatus(errorMessage(error), "error"));
 }
 
 // A website that converts automatically has a source currency of its own. Once it no
@@ -1322,6 +1349,9 @@ async function showGeneralSourceCurrency(previousSource) {
 }
 
 async function rememberActiveSite(origin, host) {
+  // Asked directly in the click. The choice is saved meanwhile: the browser's question
+  // can close the popup.
+  const access = CurrencyPageAccess.requestSiteAccess(origin);
   const result = I18n.localize(await ExtensionAPI.runtime.sendMessage({ type: M.REMEMBER_SITE, origin }));
   if (!result?.ok) {
     siteStatus.remembered = Boolean(result?.remembered);
@@ -1334,16 +1364,18 @@ async function rememberActiveSite(origin, host) {
   // Remembering a site also ends "Don't offer here" for it.
   siteStatus.quiet = false;
   clearSiteButton.hidden = true;
-  setStatus(t("popup.autoOn", { host }), "success");
+  return async () => {
+    siteAccess = await access;
+    if (siteAccess) setStatus(t("popup.autoOn", { host }), "success");
+    else setStatus(t("popup.autoNeedsAccess", { host }), "error");
+    updateSiteMode();
+  };
 }
 
 async function forgetActiveSite(origin) {
   // With every website converting, this one goes on converting too: the page redraws
   // its prices itself once the choice is gone.
   const staysAutomatic = autoConvertAllSitesInput.checked;
-  const pageClearResult = staysAutomatic
-    ? { ok: true }
-    : await sendToActivePage(M.CLEAR_SITE_CONVERSION, { forgetSite: false, suppressPrompt: true });
   const result = I18n.localize(await ExtensionAPI.runtime.sendMessage({ type: M.FORGET_SITE, origin }));
   if (!result?.ok) {
     siteStatus.remembered = Boolean(result?.remembered);
@@ -1354,9 +1386,14 @@ async function forgetActiveSite(origin) {
   siteStatus.remembered = false;
   siteStatus.cleanupRequired = false;
   clearSiteButton.hidden = true;
-  if (pageClearResult?.ok && !staysAutomatic) hideClearPageButton();
-  if (pageClearResult?.ok) setStatus(sameAsAllSitesHelp(), "success");
-  else setStatus(t("popup.autoOffReload"), "warning");
+  return async () => {
+    const cleared = staysAutomatic
+      ? { ok: true }
+      : await sendToActivePage(M.CLEAR_SITE_CONVERSION, { forgetSite: false, suppressPrompt: true });
+    if (cleared?.ok && !staysAutomatic) hideClearPageButton();
+    if (cleared?.ok) setStatus(sameAsAllSitesHelp(), "success");
+    else setStatus(t("popup.autoOffReload"), "warning");
+  };
 }
 
 // "Don't offer here" also ends "Convert automatically", which the
@@ -1374,11 +1411,13 @@ async function setActiveSiteQuiet(origin, quiet, message) {
     siteStatus.remembered = false;
     siteStatus.cleanupRequired = false;
   }
-  if (quiet && wasAutomatic) {
-    const cleared = await sendToActivePage(M.CLEAR_SITE_CONVERSION, { forgetSite: false, suppressPrompt: true });
-    if (cleared?.ok) hideClearPageButton();
-  }
-  setStatus(message, "success");
+  return async () => {
+    if (quiet && wasAutomatic) {
+      const cleared = await sendToActivePage(M.CLEAR_SITE_CONVERSION, { forgetSite: false, suppressPrompt: true });
+      if (cleared?.ok) hideClearPageButton();
+    }
+    setStatus(message, "success");
+  };
 }
 
 async function handleAutoConvertAllSitesChange() {
@@ -1565,12 +1604,56 @@ function hideClearPageButton() {
   });
 }
 
+// The browser tells the address of the tab the popup was opened on. Once that tab is on
+// another website, only the script in the page can.
+async function readActiveTab() {
+  const [tab] = await ExtensionAPI.tabs.query({ active: true, currentWindow: true });
+  if (!tab?.id || tab.url) return tab || null;
+  const page = await askPageState(tab.id);
+  return page?.address ? { ...tab, url: page.address } : tab;
+}
+
+// The tab can move on while the popup is open: a slow page arrives or a link was followed.
+// Everything here is about one website, so for another one the popup starts again.
+function followActiveTab() {
+  // Every page asks for its settings when it opens.
+  ExtensionAPI.runtime.onMessage.addListener((_message, sender) => {
+    if (!activeTab?.id || sender?.tab?.id !== activeTab.id || sender.frameId || !sender.url) return;
+    if (safeUrl(sender.url)?.origin !== safeUrl(activeTab.url)?.origin) startAgain();
+  });
+  ExtensionAPI.tabs.onUpdated?.addListener(async (tabId, change) => {
+    if (tabId !== activeTab?.id || (!change.url && change.status !== "complete")) return;
+    const tab = await readActiveTab().catch(() => null);
+    if (tab?.id !== tabId || tab.url === activeTab.url) return;
+    if (safeUrl(tab.url)?.origin !== safeUrl(activeTab.url)?.origin) {
+      startAgain();
+      return;
+    }
+    const samePage = CurrencyPageAddress.pathOf(tab.url) === CurrencyPageAddress.pathOf(activeTab.url);
+    activeTab = tab;
+    // What failed was on the page before.
+    if (!samePage) showReportSite(null);
+  });
+}
+
+async function startAgain() {
+  if (startingAgain) return;
+  startingAgain = true;
+  setPopupInteractivity(false);
+  await siteModeChange;
+  settingsController.flush();
+  window.location.reload();
+}
+
 // What the page holds now, from the script already in it. Null when there is none, or
 // when a busy page has not answered soon enough to keep the popup waiting.
 function requestPageState() {
-  if (pageConversionError) return Promise.resolve(null);
+  return pageConversionError ? Promise.resolve(null) : askPageState(activeTab.id);
+}
+
+function askPageState(tabId) {
   return Promise.race([
-    ExtensionAPI.tabs.sendMessage(activeTab.id, { type: M.GET_PAGE_STATE })
+    ExtensionAPI.tabs.sendMessage(tabId, { type: M.GET_PAGE_STATE })
       .then((state) => (state?.ok ? state : null), () => null),
     new Promise((resolve) => window.setTimeout(() => resolve(null), 300))
   ]);
@@ -1895,6 +1978,9 @@ function updateSiteMode() {
   siteModeLabelNode.title = host || "";
   if (!siteStatus?.ok) {
     siteModeHelpNode.textContent = I18n.localize(siteStatus)?.error || t("popup.cannotRemember");
+  } else if (!siteAccess && enabledInput.checked &&
+      (mode === "auto" || (mode !== "quiet" && autoConvertAllSitesInput.checked))) {
+    siteModeHelpNode.textContent = t("popup.autoNeedsAccess", { host: host || t("popup.thisSite") });
   } else if (mode === "auto") {
     siteModeHelpNode.textContent = enabledInput.checked
       ? t("popup.rememberHelpHost", { host: host || t("popup.thisSite") })

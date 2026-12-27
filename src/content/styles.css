@@ -1,9 +1,15 @@
+/* The browser does not know these elements, and some websites hide such ones until
+   their scripts have loaded: ":not(:defined) { visibility: hidden }". */
 ccp-conversion[data-ccp-owned="true"] {
   display: inline;
+  visibility: inherit;
+  opacity: 1;
 }
 
 ccp-conversion .ccp-original {
   display: inline;
+  visibility: inherit;
+  opacity: 1;
 }
 
 ccp-conversion[data-display-mode="replace"] .ccp-original {
@@ -12,11 +18,14 @@ ccp-conversion[data-display-mode="replace"] .ccp-original {
 
 ccp-conversion .ccp-badge {
   display: inline-block;
+  visibility: inherit;
+  opacity: 1;
   margin-inline-start: 0.28em;
   padding: 0.08em 0.34em;
   border-radius: 0.35em;
   background: #dcfce7 !important;
   color: #166534 !important;
+  -webkit-text-fill-color: currentcolor !important;
   font-weight: 700 !important;
   white-space: nowrap;
   transform-origin: left center;
@@ -31,437 +40,457 @@ ccp-conversion[data-display-mode="replace"] .ccp-badge {
   margin-inline-start: 0;
 }
 
-.ccp-page-prompt,
-.ccp-selection-popup,
-.ccp-toast {
+/* The notices stand in the website's own page, whose rules for every button or every link
+   would otherwise restyle them. ":not(#_)" matches everything and weighs as much as an
+   id; keep it and the !important on new rules. Not on "all", opacity, transform and
+   box-shadow of a notice itself: !important would stop its animations. */
+.ccp-page-prompt:not(#_),
+.ccp-selection-popup:not(#_),
+.ccp-toast:not(#_) {
   all: initial;
-  box-sizing: border-box;
-  position: fixed;
-  z-index: 2147483647;
-  border: 0;
-  border-radius: 8px;
-  color: #fff;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  float: none !important;
+  width: auto !important;
+  height: auto !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 0 !important;
+  letter-spacing: normal !important;
+  text-transform: none !important;
+  box-sizing: border-box !important;
+  position: fixed !important;
+  z-index: 2147483647 !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  color: #fff !important;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
 }
 
-.ccp-page-prompt {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  top: 16px;
-  right: 16px;
-  width: min(270px, calc(100vw - 32px));
-  padding: 12.5px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 11px;
-  background: linear-gradient(168deg, #16327e, #1b3fbf);
-  font-size: 11.7px;
-  line-height: 1.35;
-  cursor: default;
-  animation: ccp-page-prompt-enter 240ms cubic-bezier(.2, .8, .2, 1) both;
+.ccp-page-prompt:not(#_) {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 9px !important;
+  top: 16px !important;
+  right: 16px !important;
+  width: min(270px, calc(100vw - 32px)) !important;
+  padding: 12.5px !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 11px !important;
+  background: linear-gradient(168deg, #16327e, #1b3fbf) !important;
+  font-size: 11.7px !important;
+  line-height: 1.35 !important;
+  cursor: default !important;
+  animation: ccp-page-prompt-enter 240ms cubic-bezier(.2, .8, .2, 1) both !important;
 }
 
-.ccp-page-prompt-header {
-  all: initial;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 11px;
+/* They are popovers, to be above the website's dialogs. */
+.ccp-page-prompt::backdrop,
+.ccp-selection-popup::backdrop,
+.ccp-toast::backdrop {
+  display: none !important;
 }
 
-.ccp-page-prompt-title,
-.ccp-page-prompt-message {
-  all: initial;
-  color: #fff;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+.ccp-page-prompt-header:not(#_) {
+  all: initial !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 11px !important;
 }
 
-.ccp-page-prompt-title {
-  font-size: 11.7px;
-  font-weight: 750;
-  line-height: 1.2;
+.ccp-page-prompt-title:not(#_),
+.ccp-page-prompt-message:not(#_) {
+  all: initial !important;
+  color: #fff !important;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
 }
 
-.ccp-page-prompt-message {
-  display: block;
-  color: #c3d3fb;
-  font-size: 10.8px;
-  line-height: 1.4;
+.ccp-page-prompt-title:not(#_) {
+  font-size: 11.7px !important;
+  font-weight: 750 !important;
+  line-height: 1.2 !important;
 }
 
-.ccp-page-prompt-rate {
-  display: block;
-  color: #a9bef5;
-  font-family: ui-monospace, SFMono-Regular, "SF Mono", "Cascadia Mono", Consolas, monospace;
-  font-size: 9.9px;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.3;
+.ccp-page-prompt-message:not(#_) {
+  display: block !important;
+  color: #c3d3fb !important;
+  font-size: 10.8px !important;
+  line-height: 1.4 !important;
 }
 
-.ccp-page-prompt-close,
-.ccp-page-prompt-action {
-  all: unset;
-  box-sizing: border-box;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  cursor: pointer;
+.ccp-page-prompt-rate:not(#_) {
+  display: block !important;
+  color: #a9bef5 !important;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", "Cascadia Mono", Consolas, monospace !important;
+  font-size: 9.9px !important;
+  font-variant-numeric: tabular-nums !important;
+  line-height: 1.3 !important;
 }
 
-.ccp-page-prompt-close {
-  display: grid;
-  place-items: center;
-  width: 21.6px;
-  height: 21.6px;
-  border-radius: 5.4px;
-  color: #a9bef5;
-  font-size: 18px;
-  line-height: 1;
+.ccp-page-prompt-close:not(#_),
+.ccp-page-prompt-action:not(#_) {
+  all: unset !important;
+  box-sizing: border-box !important;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  cursor: pointer !important;
 }
 
-.ccp-page-prompt-close:hover {
-  background: rgba(255, 255, 255, 0.14);
-  color: #fff;
+.ccp-page-prompt-close:not(#_) {
+  display: grid !important;
+  place-items: center !important;
+  width: 21.6px !important;
+  height: 21.6px !important;
+  border-radius: 5.4px !important;
+  color: #a9bef5 !important;
+  font-size: 18px !important;
+  line-height: 1 !important;
+}
+
+.ccp-page-prompt-close:hover:not(#_) {
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: #fff !important;
 }
 
 /* Inverted against the blue panel: a blue button on a blue card reads as flat. */
-.ccp-page-prompt-action {
-  display: block;
-  padding: 8px 11px;
-  border-radius: 5.4px;
-  background: #ffffff;
-  color: #16327e;
-  font-size: 11.7px;
-  font-weight: 700;
-  line-height: 1.2;
-  text-align: center;
+.ccp-page-prompt-action:not(#_) {
+  display: block !important;
+  padding: 8px 11px !important;
+  border-radius: 5.4px !important;
+  background: #ffffff !important;
+  color: #16327e !important;
+  font-size: 11.7px !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  text-align: center !important;
 }
 
-.ccp-page-prompt-action:hover {
-  background: #e8eeff;
+.ccp-page-prompt-action:hover:not(#_) {
+  background: #e8eeff !important;
 }
 
 /* "Not on this site": a quiet text button under Convert, so it is there for the
    person it annoys without pulling anyone else away from Convert. */
-.ccp-page-prompt-quiet-row {
-  all: initial;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px 14px;
+.ccp-page-prompt-quiet-row:not(#_) {
+  all: initial !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: center !important;
+  gap: 4px 14px !important;
 }
 
-.ccp-page-prompt-quiet-row[hidden] {
-  display: none;
+.ccp-page-prompt-quiet-row[hidden]:not(#_) {
+  display: none !important;
 }
 
-.ccp-page-prompt-quiet {
-  all: unset;
-  box-sizing: border-box;
-  padding: 1px 4px;
-  border-radius: 4px;
-  color: #a9bef5;
-  font: 400 10.8px/1.3 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
+.ccp-page-prompt-quiet:not(#_) {
+  all: unset !important;
+  box-sizing: border-box !important;
+  padding: 1px 4px !important;
+  border-radius: 4px !important;
+  color: #a9bef5 !important;
+  font: 400 10.8px/1.3 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  text-decoration: underline !important;
+  text-underline-offset: 2px !important;
+  cursor: pointer !important;
 }
 
-.ccp-page-prompt-quiet[hidden] {
-  display: none;
+.ccp-page-prompt-quiet[hidden]:not(#_) {
+  display: none !important;
 }
 
-.ccp-page-prompt-quiet:hover {
-  color: #fff;
+.ccp-page-prompt-quiet:hover:not(#_) {
+  color: #fff !important;
 }
 
-.ccp-page-prompt-quiet:disabled {
-  cursor: wait;
-  opacity: 0.75;
+.ccp-page-prompt-quiet:disabled:not(#_) {
+  cursor: wait !important;
+  opacity: 0.75 !important;
 }
 
 /* Shown after a conversion works. Outlined, so Undo stays the filled button but
    the offer to convert this shop on every visit is still easy to see. */
-.ccp-page-prompt-remember {
-  all: initial;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+.ccp-page-prompt-remember:not(#_) {
+  all: initial !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 4px !important;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
 }
 
 /* all: initial above would otherwise outrank the browser's own [hidden] rule. */
-.ccp-page-prompt-remember[hidden],
-.ccp-page-prompt-remember-action[hidden] {
-  display: none;
+.ccp-page-prompt-remember[hidden]:not(#_),
+.ccp-page-prompt-remember-action[hidden]:not(#_) {
+  display: none !important;
 }
 
-.ccp-page-prompt-remember-action {
-  all: unset;
-  box-sizing: border-box;
-  display: block;
-  padding: 7px 11px;
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  border-radius: 5.4px;
-  color: #fff;
-  font: 700 11.7px/1.2 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  text-align: center;
-  cursor: pointer;
+.ccp-page-prompt-remember-action:not(#_) {
+  all: unset !important;
+  box-sizing: border-box !important;
+  display: block !important;
+  padding: 7px 11px !important;
+  border: 1px solid rgba(255, 255, 255, 0.55) !important;
+  border-radius: 5.4px !important;
+  color: #fff !important;
+  font: 700 11.7px/1.2 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  text-align: center !important;
+  cursor: pointer !important;
 }
 
-.ccp-page-prompt-remember-action:hover {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: #fff;
+.ccp-page-prompt-remember-action:hover:not(#_) {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-color: #fff !important;
 }
 
-.ccp-page-prompt-remember-action:disabled {
-  cursor: wait;
-  opacity: 0.75;
+.ccp-page-prompt-remember-action:disabled:not(#_) {
+  cursor: wait !important;
+  opacity: 0.75 !important;
 }
 
-.ccp-page-prompt-remember-note {
-  all: initial;
-  display: block;
-  color: #a9bef5;
-  font: 400 10.8px/1.35 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+.ccp-page-prompt-remember-note:not(#_) {
+  all: initial !important;
+  display: block !important;
+  color: #a9bef5 !important;
+  font: 400 10.8px/1.35 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
 }
 
-.ccp-page-prompt-remember-note:empty {
-  display: none;
+.ccp-page-prompt-remember-note:empty:not(#_) {
+  display: none !important;
 }
 
-.ccp-page-prompt-remember[data-state="success"] .ccp-page-prompt-remember-note {
-  color: #86efac;
+.ccp-page-prompt-remember[data-state="success"] .ccp-page-prompt-remember-note:not(#_) {
+  color: #86efac !important;
 }
 
-.ccp-page-prompt-remember[data-state="error"] .ccp-page-prompt-remember-note {
-  color: #fca5a5;
+.ccp-page-prompt-remember[data-state="error"] .ccp-page-prompt-remember-note:not(#_) {
+  color: #fca5a5 !important;
 }
 
 /* Shown only after a failed conversion. A quiet text button under a rule, so it
    never competes with Try again. */
-.ccp-page-prompt-report {
-  all: initial;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+.ccp-page-prompt-report:not(#_) {
+  all: initial !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 3px !important;
+  padding-top: 8px !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.14) !important;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
 }
 
 /* all: initial above would otherwise outrank the browser's own [hidden] rule. */
-.ccp-page-prompt-report[hidden],
-.ccp-page-prompt-report-action[hidden] {
-  display: none;
+.ccp-page-prompt-report[hidden]:not(#_),
+.ccp-page-prompt-report-action[hidden]:not(#_) {
+  display: none !important;
 }
 
-.ccp-page-prompt-report-action {
-  all: unset;
-  box-sizing: border-box;
-  color: #fff;
-  font: 700 10.8px/1.3 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
+.ccp-page-prompt-report-action:not(#_) {
+  all: unset !important;
+  box-sizing: border-box !important;
+  color: #fff !important;
+  font: 700 10.8px/1.3 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  text-decoration: underline !important;
+  text-underline-offset: 2px !important;
+  cursor: pointer !important;
 }
 
-.ccp-page-prompt-report-action:hover {
-  color: #e8eeff;
+.ccp-page-prompt-report-action:hover:not(#_) {
+  color: #e8eeff !important;
 }
 
-.ccp-page-prompt-report-action:disabled {
-  cursor: wait;
-  opacity: 0.75;
+.ccp-page-prompt-report-action:disabled:not(#_) {
+  cursor: wait !important;
+  opacity: 0.75 !important;
 }
 
-.ccp-page-prompt-report-note {
-  all: initial;
-  display: block;
-  color: #a9bef5;
-  font: 400 9.9px/1.35 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+.ccp-page-prompt-report-note:not(#_) {
+  all: initial !important;
+  display: block !important;
+  color: #a9bef5 !important;
+  font: 400 9.9px/1.35 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
 }
 
-.ccp-page-prompt-report[data-state="success"] .ccp-page-prompt-report-note {
-  color: #86efac;
+.ccp-page-prompt-report[data-state="success"] .ccp-page-prompt-report-note:not(#_) {
+  color: #86efac !important;
 }
 
-.ccp-page-prompt-report[data-state="error"] .ccp-page-prompt-report-note {
-  color: #fca5a5;
+.ccp-page-prompt-report[data-state="error"] .ccp-page-prompt-report-note:not(#_) {
+  color: #fca5a5 !important;
 }
 
-.ccp-report-address {
-  all: unset;
-  box-sizing: border-box;
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  max-width: 100%;
-  padding: 2px 0;
-  color: #dbe5ff;
-  font: 400 10.8px/1.35 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  cursor: pointer;
+.ccp-report-address:not(#_) {
+  all: unset !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  align-items: flex-start !important;
+  gap: 6px !important;
+  max-width: 100% !important;
+  padding: 2px 0 !important;
+  color: #dbe5ff !important;
+  font: 400 10.8px/1.35 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+  cursor: pointer !important;
 }
 
-.ccp-report-address-box {
-  all: unset;
-  box-sizing: border-box;
-  flex: 0 0 auto;
-  width: 13px;
-  height: 13px;
-  border: 1px solid #a9bef5;
-  border-radius: 3px;
+.ccp-report-address-box:not(#_) {
+  all: unset !important;
+  box-sizing: border-box !important;
+  flex: 0 0 auto !important;
+  width: 13px !important;
+  height: 13px !important;
+  border: 1px solid #a9bef5 !important;
+  border-radius: 3px !important;
 }
 
-.ccp-report-address[aria-checked="true"] .ccp-report-address-box {
-  background: #fff;
-  box-shadow: inset 0 0 0 3px #1b3fbf;
+.ccp-report-address[aria-checked="true"] .ccp-report-address-box:not(#_) {
+  background: #fff !important;
+  box-shadow: inset 0 0 0 3px #1b3fbf !important;
 }
 
-.ccp-report-address-text {
-  all: unset;
-  min-width: 0;
-  overflow-wrap: anywhere;
+.ccp-report-address-text:not(#_) {
+  all: unset !important;
+  min-width: 0 !important;
+  overflow-wrap: anywhere !important;
 }
 
-.ccp-report-address:focus-visible {
-  outline: 2px solid #fbbf24;
-  outline-offset: 2px;
+.ccp-report-address:focus-visible:not(#_) {
+  outline: 2px solid #fbbf24 !important;
+  outline-offset: 2px !important;
 }
 
 /* The address takes a line of its own under the message and its buttons. */
-.ccp-toast[data-ccp-address] {
-  flex-wrap: wrap;
+.ccp-toast[data-ccp-address]:not(#_) {
+  flex-wrap: wrap !important;
 }
 
-.ccp-toast[data-ccp-address] .ccp-toast-message {
-  flex: 1 1 0;
+.ccp-toast[data-ccp-address] .ccp-toast-message:not(#_) {
+  flex: 1 1 0 !important;
 }
 
-.ccp-toast[data-ccp-address] .ccp-report-address {
-  flex: 1 0 100%;
+.ccp-toast[data-ccp-address] .ccp-report-address:not(#_) {
+  flex: 1 0 100% !important;
 }
 
-.ccp-selection-popup {
-  left: 0;
-  top: 0;
-  padding: 7px 11px;
-  border-radius: 6px;
-  background: linear-gradient(168deg, #16327e, #1b3fbf);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.2;
-  cursor: pointer;
+.ccp-selection-popup:not(#_) {
+  left: 0 !important;
+  top: 0 !important;
+  padding: 7px 11px !important;
+  border-radius: 6px !important;
+  background: linear-gradient(168deg, #16327e, #1b3fbf) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  cursor: pointer !important;
 }
 
-.ccp-toast {
-  display: flex;
-  align-items: center;
-  gap: 9px;
+.ccp-toast:not(#_) {
+  display: flex !important;
+  align-items: center !important;
+  gap: 9px !important;
   /* Notices stack down from the top-right corner under the convert offer; the
      script sets each one's top (see placeNotices in page-ui.js). */
-  top: 16px;
-  right: 16px;
-  max-width: min(324px, calc(100vw - 32px));
-  padding: 9px 12.5px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 7.2px;
-  background: #0f1728;
-  font-size: 11.7px;
-  line-height: 1.4;
-  cursor: default;
+  top: 16px !important;
+  right: 16px !important;
+  max-width: min(324px, calc(100vw - 32px)) !important;
+  padding: 9px 12.5px !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 7.2px !important;
+  background: #0f1728 !important;
+  font-size: 11.7px !important;
+  line-height: 1.4 !important;
+  cursor: default !important;
   box-shadow: 0 10px 30px rgba(8, 12, 22, 0.35);
 }
 
-.ccp-toast-message {
-  all: initial;
-  min-width: 0;
-  color: #fff;
-  font: 400 11.7px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+.ccp-toast-message:not(#_) {
+  all: initial !important;
+  min-width: 0 !important;
+  color: #fff !important;
+  font: 400 11.7px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
 }
 
-.ccp-toast-action,
-.ccp-toast-dismiss {
-  all: unset;
-  box-sizing: border-box;
-  flex: 0 0 auto;
-  cursor: pointer;
+.ccp-toast-action:not(#_),
+.ccp-toast-dismiss:not(#_) {
+  all: unset !important;
+  box-sizing: border-box !important;
+  flex: 0 0 auto !important;
+  cursor: pointer !important;
 }
 
-.ccp-toast-action {
-  color: #a9bef5;
-  font: 700 11.7px/1.2 system-ui, sans-serif;
-  text-decoration: underline;
+.ccp-toast-action:not(#_) {
+  color: #a9bef5 !important;
+  font: 700 11.7px/1.2 system-ui, sans-serif !important;
+  text-decoration: underline !important;
 }
 
-.ccp-toast-dismiss {
-  display: grid;
-  width: 21.6px;
-  height: 21.6px;
-  place-items: center;
-  border-radius: 6.3px;
-  color: #d1d5db;
-  font: 18px/1 system-ui, sans-serif;
+.ccp-toast-dismiss:not(#_) {
+  display: grid !important;
+  width: 21.6px !important;
+  height: 21.6px !important;
+  place-items: center !important;
+  border-radius: 6.3px !important;
+  color: #d1d5db !important;
+  font: 18px/1 system-ui, sans-serif !important;
 }
 
-.ccp-toast-dismiss:hover {
-  background: #1f2937;
-  color: #fff;
+.ccp-toast-dismiss:hover:not(#_) {
+  background: #1f2937 !important;
+  color: #fff !important;
 }
 
-.ccp-toast-action:focus-visible,
-.ccp-toast-dismiss:focus-visible {
-  outline: 2px solid #fbbf24;
-  outline-offset: 2px;
+.ccp-toast-action:focus-visible:not(#_),
+.ccp-toast-dismiss:focus-visible:not(#_) {
+  outline: 2px solid #fbbf24 !important;
+  outline-offset: 2px !important;
 }
 
-.ccp-toast-action:disabled {
-  cursor: wait;
-  opacity: 0.75;
+.ccp-toast-action:disabled:not(#_) {
+  cursor: wait !important;
+  opacity: 0.75 !important;
 }
 
 /* A 2px edge reads as "done" at a glance; the padding gives back the extra pixel
    so the card keeps its size and nothing inside it moves. */
-.ccp-page-prompt[data-state="success"] {
-  border-width: 2px;
-  border-color: #86efac;
-  padding: 11.5px;
-  animation: ccp-page-prompt-success 520ms cubic-bezier(.2, .8, .2, 1) both;
+.ccp-page-prompt[data-state="success"]:not(#_) {
+  border-width: 2px !important;
+  border-color: #86efac !important;
+  padding: 11.5px !important;
+  animation: ccp-page-prompt-success 520ms cubic-bezier(.2, .8, .2, 1) both !important;
 }
 
-.ccp-page-prompt[data-state="error"] {
-  border-color: #fca5a5;
+.ccp-page-prompt[data-state="error"]:not(#_) {
+  border-color: #fca5a5 !important;
 }
 
 /* The converted-price green, not the teal "a check passed" colour: this bubble
    is showing a converted price, the same thing the inline badges show. */
-.ccp-selection-popup[data-state="success"] {
-  background: #166534;
+.ccp-selection-popup[data-state="success"]:not(#_) {
+  background: #166534 !important;
 }
 
-.ccp-selection-popup[data-state="error"] {
-  background: #b3261e;
+.ccp-selection-popup[data-state="error"]:not(#_) {
+  background: #b3261e !important;
 }
-.ccp-selection-popup[data-state="info"] {
-  background: #334155;
-  cursor: default;
-}
-
-.ccp-page-prompt-close:focus-visible,
-.ccp-page-prompt-action:focus-visible,
-.ccp-page-prompt-report-action:focus-visible,
-.ccp-page-prompt-remember-action:focus-visible,
-.ccp-page-prompt-quiet:focus-visible,
-.ccp-selection-popup:focus-visible {
-  outline: 3px solid #fbbf24;
-  outline-offset: 2px;
+.ccp-selection-popup[data-state="info"]:not(#_) {
+  background: #334155 !important;
+  cursor: default !important;
 }
 
-.ccp-page-prompt-action:disabled,
-.ccp-selection-popup:disabled {
-  cursor: wait;
-  opacity: 0.9;
+.ccp-page-prompt-close:focus-visible:not(#_),
+.ccp-page-prompt-action:focus-visible:not(#_),
+.ccp-page-prompt-report-action:focus-visible:not(#_),
+.ccp-page-prompt-remember-action:focus-visible:not(#_),
+.ccp-page-prompt-quiet:focus-visible:not(#_),
+.ccp-selection-popup:focus-visible:not(#_) {
+  outline: 3px solid #fbbf24 !important;
+  outline-offset: 2px !important;
+}
+
+.ccp-page-prompt-action:disabled:not(#_),
+.ccp-selection-popup:disabled:not(#_) {
+  cursor: wait !important;
+  opacity: 0.9 !important;
 }
 
 @keyframes ccp-page-prompt-enter {
@@ -486,39 +515,45 @@ ccp-conversion[data-display-mode="replace"] .ccp-badge {
 
 /* When a notice above leaves, the ones below glide up into its place. A notice
    only glides once it has settled, so it never slides in from the corner. */
-.ccp-toast[data-ccp-settled] {
-  transition: top 280ms cubic-bezier(.22, .61, .36, 1);
+.ccp-toast[data-ccp-settled]:not(#_) {
+  transition: top 280ms cubic-bezier(.22, .61, .36, 1) !important;
 }
 
 /* The rating ask arrives slowly and quietly: a fade with a few pixels of drift,
    and it fades out the same way, so it never jumps at the shopper. */
-.ccp-review-request {
-  animation: ccp-review-enter 520ms cubic-bezier(.22, .61, .36, 1) both;
+.ccp-review-request:not(#_) {
+  animation: ccp-review-enter 520ms cubic-bezier(.22, .61, .36, 1) both !important;
 }
 
-.ccp-review-request {
-  align-items: flex-start;
+.ccp-review-request:not(#_) {
+  align-items: flex-start !important;
 }
 
-.ccp-review-body {
-  all: initial;
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
+.ccp-review-body:not(#_) {
+  all: initial !important;
+  display: flex !important;
+  flex: 1 1 auto !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  min-width: 0 !important;
 }
 
-.ccp-review-actions {
-  all: initial;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
+.ccp-review-actions:not(#_) {
+  all: initial !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 6px 14px !important;
 }
 
-.ccp-review-request[data-ccp-leaving] {
-  pointer-events: none;
-  animation: ccp-review-leave 320ms ease-in both;
+.ccp-review-note:not(#_) {
+  all: initial !important;
+  color: #a9bef5 !important;
+  font: 400 9.9px/1.35 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+}
+
+.ccp-review-request[data-ccp-leaving]:not(#_) {
+  pointer-events: none !important;
+  animation: ccp-review-leave 320ms ease-in both !important;
 }
 
 @keyframes ccp-review-enter {
@@ -547,34 +582,34 @@ ccp-conversion[data-display-mode="replace"] .ccp-badge {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ccp-page-prompt,
-  .ccp-page-prompt[data-state="success"],
-  ccp-conversion .ccp-badge {
-    animation: none;
+  .ccp-page-prompt:not(#_),
+  .ccp-page-prompt[data-state="success"]:not(#_),
+  ccp-conversion .ccp-badge:not(#_) {
+    animation: none !important;
   }
 
-  .ccp-toast[data-ccp-settled] {
-    transition: none;
+  .ccp-toast[data-ccp-settled]:not(#_) {
+    transition: none !important;
   }
 
   /* Without movement the rating ask still fades, so it does not pop. */
-  .ccp-review-request {
-    animation-name: ccp-review-fade-in;
+  .ccp-review-request:not(#_) {
+    animation-name: ccp-review-fade-in !important;
   }
 
-  .ccp-review-request[data-ccp-leaving] {
-    animation-name: ccp-review-fade-out;
+  .ccp-review-request[data-ccp-leaving]:not(#_) {
+    animation-name: ccp-review-fade-out !important;
   }
 }
 
 /* Korean wraps between words, not inside them. The prompt, button and toast carry
    the interface language, so this follows it rather than the shop's language. Their
    parts reset inheritance (all: initial), so each part is matched too. */
-.ccp-page-prompt:lang(ko),
-.ccp-page-prompt :lang(ko),
-.ccp-selection-popup:lang(ko),
-.ccp-toast:lang(ko),
-.ccp-toast :lang(ko) {
-  word-break: keep-all;
-  overflow-wrap: break-word;
+.ccp-page-prompt:lang(ko):not(#_),
+.ccp-page-prompt :lang(ko):not(#_),
+.ccp-selection-popup:lang(ko):not(#_),
+.ccp-toast:lang(ko):not(#_),
+.ccp-toast :lang(ko):not(#_) {
+  word-break: keep-all !important;
+  overflow-wrap: break-word !important;
 }

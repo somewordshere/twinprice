@@ -45,11 +45,13 @@
     });
   });
 
-  api.contextMenus.onClicked.addListener((info, tab) => {
+  // Firefox for Android has neither menus nor keyboard shortcuts. An error here would
+  // leave the listener below unregistered, and nothing would answer the pages.
+  api.contextMenus?.onClicked.addListener((info, tab) => {
     return pageActions.handleContextMenuClick(info, tab);
   });
 
-  api.commands.onCommand.addListener((command) => {
+  api.commands?.onCommand.addListener((command) => {
     return pageActions.handleCommand(command);
   });
 

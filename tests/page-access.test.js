@@ -57,6 +57,29 @@ test("does not apply Firefox's restricted-host list to Chrome", () => {
   }
 });
 
+test("Firefox is asked for access to the one website, Chrome is not asked", async () => {
+  const api = context.ExtensionAPI;
+  const asked = [];
+  api.permissions = {
+    request: async ({ origins }) => { asked.push(["request", ...origins]); return false; },
+    contains: async ({ origins }) => { asked.push(["contains", ...origins]); return false; }
+  };
+  const getManifest = api.runtime.getManifest;
+  try {
+    assert.equal(await pageAccess.requestSiteAccess("https://shop.example"), false);
+    assert.equal(await pageAccess.hasSiteAccess("https://shop.example"), false);
+    assert.equal(await pageAccess.hasSiteAccess(null), true);
+    assert.deepEqual(asked, [["request", "https://shop.example/*"], ["contains", "https://shop.example/*"]]);
+    api.runtime.getManifest = () => ({});
+    assert.equal(await pageAccess.requestSiteAccess("https://shop.example"), true);
+    assert.equal(await pageAccess.hasSiteAccess("https://shop.example"), true);
+    assert.equal(asked.length, 2);
+  } finally {
+    api.runtime.getManifest = getManifest;
+    delete api.permissions;
+  }
+});
+
 test("identifies likely browser PDF viewer pages", () => {
   for (const url of [
     "https://files.example/invoice.pdf",

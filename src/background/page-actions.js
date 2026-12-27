@@ -7,6 +7,8 @@
     const ensureContentScripts = contentScriptResources.createInjector({ api, messages });
 
     async function initializeContextMenu() {
+      // Firefox for Android has no context menus.
+      if (!api.contextMenus) return;
       await api.contextMenus.removeAll();
       api.contextMenus.create({
         id: "convert-selection",

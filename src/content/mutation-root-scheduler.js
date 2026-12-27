@@ -2,6 +2,10 @@
   const TEXT_NODE = 3;
   const ELEMENT_NODE = 1;
   const DOCUMENT_FRAGMENT_NODE = 11;
+  // How long after the last look undefined web components are looked at again. Many
+  // websites never define some of their element names, so the looks become rare and end.
+  const DEFINITION_CHECKS_MS = [500, 1000, 2000, 4000, 8000, 15000, 30000, 60000];
+  const MAX_UNDEFINED_ELEMENTS = 2000;
 
   function create({
     windowRef = global.window || global,
@@ -25,6 +29,11 @@
     let startedRoot = null;
     let flushing = false;
     let lifecycle = 0;
+    // Elements whose component has not loaded yet. Defining one changes nothing an
+    // observer reports, and gives it a shadow root nobody watches.
+    let undefinedElements = new Set();
+    let definitionTimer = null;
+    let definitionChecks = 0;
 
     // Starting again on the root already watched does nothing. Another root takes over:
     // Turbo and htmx replace the whole <body>, and the old one never changes again.
@@ -53,6 +62,9 @@
       cancelScheduledFlush();
       pendingRoots.clear();
       observedRoots = new WeakSet();
+      undefinedElements = new Set();
+      if (definitionTimer !== null) windowRef.clearTimeout(definitionTimer);
+      definitionTimer = null;
     }
 
     function handleMutations(mutations) {
@@ -82,13 +94,27 @@
         if (contains(root, existing)) pendingRoots.delete(existing);
       }
 
-      if (pendingRoots.size >= maxPendingRoots) {
-        pendingRoots.clear();
-        if (fallbackRoot && !shouldIgnore(fallbackRoot)) pendingRoots.add(fallbackRoot);
-      } else {
-        pendingRoots.add(root);
-      }
+      pendingRoots.add(root);
+      if (pendingRoots.size > maxPendingRoots) gatherPendingRoots(fallbackRoot);
       if (pendingRoots.size) scheduleFlush();
+    }
+
+    // Too many places at once: the parts of the page they share take their place, and
+    // the whole page only when they share nothing smaller. A pass over the whole page of a
+    // long list ended before it reached the new products at its end.
+    function gatherPendingRoots(fallbackRoot) {
+      let roots = new Set(pendingRoots);
+      for (let level = 0; level < 8 && roots.size > maxPendingRoots / 2; level += 1) {
+        const parents = new Set([...roots].map((root) => root.parentElement || root.parentNode?.host || root.host || root));
+        roots = new Set([...parents].filter((root) => !hasAncestorIn(root, parents)));
+        if (fallbackRoot && roots.has(fallbackRoot)) break;
+      }
+      pendingRoots.clear();
+      if (roots.size > maxPendingRoots / 2 || (fallbackRoot && roots.has(fallbackRoot))) {
+        if (fallbackRoot && !shouldIgnore(fallbackRoot)) pendingRoots.add(fallbackRoot);
+        return;
+      }
+      for (const root of roots) if (!shouldIgnore(root)) pendingRoots.add(root);
     }
 
     function scheduleFlush() {
@@ -154,12 +180,47 @@
       while (stack.length && inspected < maxShadowHosts) {
         const element = stack.pop();
         inspected += 1;
+        // Our own elements hold nothing of the website's.
+        if (isOwnName(element.localName)) continue;
         if (element.shadowRoot) {
           observeMutationRoot(element.shadowRoot);
           pushChildren(element.shadowRoot, stack);
-        }
+        } else if (isUndefined(element)) awaitDefinition(element);
         pushChildren(element, stack);
       }
+    }
+
+    function awaitDefinition(element) {
+      if (undefinedElements.size >= MAX_UNDEFINED_ELEMENTS || typeof WeakRef !== "function") return;
+      undefinedElements.add(new WeakRef(element));
+      definitionChecks = 0;
+      if (definitionTimer === null) scheduleDefinitionCheck();
+    }
+
+    function scheduleDefinitionCheck() {
+      if (definitionChecks >= DEFINITION_CHECKS_MS.length) {
+        undefinedElements.clear();
+        return;
+      }
+      definitionTimer = windowRef.setTimeout(checkDefinitions, DEFINITION_CHECKS_MS[definitionChecks]);
+      definitionChecks += 1;
+    }
+
+    function checkDefinitions() {
+      definitionTimer = null;
+      if (!active) return;
+      const defined = [];
+      for (const reference of undefinedElements) {
+        const element = reference.deref();
+        if (element?.isConnected && isUndefined(element)) continue;
+        undefinedElements.delete(reference);
+        if (element?.isConnected) defined.push(element);
+      }
+      for (const element of defined) {
+        observeOpenShadowRoots(element);
+        queue(element);
+      }
+      if (undefinedElements.size && definitionTimer === null) scheduleDefinitionCheck();
     }
 
     function clearPending() {
@@ -191,6 +252,7 @@
       start,
       stop,
       queue,
+      observeRoot: observeMutationRoot,
       flushNow,
       clearPending,
       deliverRecords,
@@ -208,6 +270,21 @@
     return node.nodeType === ELEMENT_NODE || node.nodeType === DOCUMENT_FRAGMENT_NODE
       ? node
       : null;
+  }
+
+  function isOwnName(name) {
+    return typeof name === "string" && name.startsWith("ccp-");
+  }
+
+  function isUndefined(element) {
+    return Boolean(element.localName?.includes?.("-")) && element.matches?.(":defined") === false;
+  }
+
+  function hasAncestorIn(node, set) {
+    for (let parent = node.parentNode || node.host; parent; parent = parent.parentNode || parent.host) {
+      if (set.has(parent)) return true;
+    }
+    return false;
   }
 
   function contains(container, candidate) {

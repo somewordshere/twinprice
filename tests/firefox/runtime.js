@@ -199,6 +199,69 @@ test("Firefox converts every website automatically without a prompt or a message
   }
 });
 
+test("Firefox shows a converted page again with its number and the settings of now after Back", { timeout: 120_000 }, async () => {
+  const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "ccp-firefox-back-"));
+  let fixture;
+  let driver;
+
+  try {
+    const archivePath = buildTemporaryArchive(temporaryDirectory);
+    fixture = await startFixtureServer();
+    driver = await createFirefoxDriver();
+    await driver.manage().setTimeouts({
+      pageLoad: FIREFOX_TIMEOUT_MS,
+      script: FIREFOX_TIMEOUT_MS
+    });
+    const installedAddonId = await driver.installAddon(archivePath, true);
+    const extensionOrigin = await getExtensionOrigin(driver, installedAddonId);
+    await seedExtensionState(driver, extensionOrigin, fixture.url, {
+      fromCurrency: "USD",
+      showPagePrompt: false,
+      autoConvertAllSites: true
+    });
+    await closeWelcomeTab(driver);
+    const extensionTab = await driver.getWindowHandle();
+    await driver.switchTo().newWindow("tab");
+    const shopTab = await driver.getWindowHandle();
+    const inExtension = async (script, ...values) => {
+      await driver.switchTo().window(extensionTab);
+      const result = await driver.executeAsyncScript(
+        `const done = arguments[arguments.length - 1]; (async () => { ${script} })().then(done, (error) => done(String(error)));`,
+        ...values
+      );
+      await driver.switchTo().window(shopTab);
+      return result;
+    };
+    const badge = () => inExtension(
+      "const tab = (await browser.tabs.query({})).find(({ url }) => url.startsWith(arguments[0])); return browser.action.getBadgeText({ tabId: tab.id });",
+      new URL(fixture.url).origin
+    );
+    const price = () => driver.findElement(By.id("initial")).getText();
+
+    await driver.get(fixture.url);
+    await driver.wait(async () => /90[.,]00/.test(await price()), FIREFOX_TIMEOUT_MS);
+    await driver.wait(async () => (await badge()) === "1", FIREFOX_TIMEOUT_MS);
+    await driver.executeScript("addEventListener('pageshow', (event) => { window.keptByFirefox = event.persisted; })");
+
+    await driver.get(fixture.emptyUrl);
+    await driver.navigate().back();
+    await driver.wait(async () => driver.executeScript("return window.keptByFirefox === true"), FIREFOX_TIMEOUT_MS);
+    await driver.wait(async () => (await badge()) === "1", FIREFOX_TIMEOUT_MS);
+
+    await driver.get(fixture.emptyUrl);
+    await inExtension("await browser.storage.sync.set({ enabled: false });");
+    await driver.navigate().back();
+    await driver.wait(async () => (
+      await driver.findElements(By.css("ccp-conversion"))
+    ).length === 0, FIREFOX_TIMEOUT_MS);
+    assert.doesNotMatch(await price(), /90[.,]00/);
+  } finally {
+    if (driver) await driver.quit().catch(() => {});
+    if (fixture) await fixture.close();
+    removeTemporaryDirectory(temporaryDirectory);
+  }
+});
+
 test("Firefox keeps the Undo of 'Never show this' on the page", { timeout: 120_000 }, async () => {
   const temporaryDirectory = fs.mkdtempSync(path.join(os.tmpdir(), "ccp-firefox-never-"));
   let fixture;

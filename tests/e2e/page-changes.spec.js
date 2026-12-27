@@ -1,7 +1,7 @@
 // What a website does to its own page after its prices were converted: frameworks write
 // into their text nodes, take them away or copy them, and some routers replace <body>.
 const { test, expect } = require("./fixtures");
-const { openPopupForPage, runPageCommand, seedExtension } = require("./harness");
+const { openPopupForPage, readShown, runPageCommand, seedExtension } = require("./harness");
 
 // The one website the extension may read from without a click, so its tab can be found.
 const SHOP_URL = "https://api.frankfurter.dev/changing-shop";
@@ -339,7 +339,7 @@ test("a price written straight into a web component is converted, also when it c
     root.append("$25.00");
     window.node = root.firstChild;
   });
-  const shown = () => shop.evaluate(() => document.querySelector("#tag").shadowRoot.textContent);
+  const shown = () => readShown(shop.locator("#tag"));
   await convert(extensionWorker);
   expect(await shown()).toMatch(/^\$25\.00≈ 22,50.€$/);
   await shop.evaluate(() => { window.node.data = "$35.00"; });

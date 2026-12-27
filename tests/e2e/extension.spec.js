@@ -7,6 +7,7 @@ const {
   chooseSetting,
   evaluateRealActionPopup,
   openPopupForPage,
+  readShown,
   runContentUiScenario,
   runPageCommand,
   seedExtension,
@@ -934,14 +935,12 @@ test("both display modes render correctly on both rendering paths", async ({
       ["inline", inlinePath, "$10.00", "9,00"],
       ["appended", appendedPath, "$30.00", "27,00"]
     ]) {
-      await expect(locator, `${name} path must always show the conversion in ${mode}`)
-        .toContainText(converted, { useInnerText: true });
+      const shown = () => readShown(locator);
+      await expect.poll(shown, `${name} path must always show the conversion in ${mode}`).toContain(converted);
       if (showsOriginal) {
-        await expect(locator, `${name} path must show the original in ${mode}`)
-          .toContainText(original, { useInnerText: true });
+        await expect.poll(shown, `${name} path must show the original in ${mode}`).toContain(original);
       } else {
-        await expect(locator, `${name} path must hide the original in ${mode}`)
-          .not.toContainText(original, { useInnerText: true });
+        await expect.poll(shown, `${name} path must hide the original in ${mode}`).not.toContain(original);
       }
     }
   }
@@ -1137,7 +1136,7 @@ test("reported: converted-only hides a manat price on a real listing", async ({
 
   await extensionWorker.evaluate(() => chrome.storage.sync.set({ displayMode: "replace" }));
   await expect(price).not.toContainText("66 000", { useInnerText: true });
-  await expect(price).toContainText("33.000,00", { useInnerText: true });
+  await expect.poll(() => readShown(price)).toContain("33.000,00");
 
   await extensionWorker.evaluate(() => chrome.storage.sync.set({ displayMode: "beside" }));
   await expect(price).toContainText("66 000", { useInnerText: true });
@@ -1436,7 +1435,8 @@ test("rescans the full document when an SPA route changes", async ({
       convertedTextColor: "#123456"
     }));
     await expect(initialBadge).toHaveCSS("color", "rgb(18, 52, 86)");
-    await expect(shop.locator("#next-route-price ccp-conversion")).toHaveCount(0);
+    // Being shown is enough for a hidden price, and it is in the new page's currency.
+    await expect(shop.locator("#next-route-price .ccp-badge")).toContainText("1,00");
 
     await shop.locator("#route-mutation-slot").evaluate((element) => {
       const unrelated = document.createElement("span");

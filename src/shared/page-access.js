@@ -48,6 +48,26 @@
     return key ? text(key, UNSUPPORTED_PAGE_TEXT[key]) : null;
   }
 
+  // Firefox lets people take away the access to websites that installing gave. Must be
+  // called inside a click, before anything is awaited. Chrome gives it with the install.
+  async function requestSiteAccess(origin) {
+    if (!isFirefoxBuild()) return true;
+    try {
+      return await global.ExtensionAPI.permissions.request({ origins: [`${origin}/*`] });
+    } catch (_error) {
+      return false;
+    }
+  }
+
+  async function hasSiteAccess(origin) {
+    if (!origin || !isFirefoxBuild()) return true;
+    try {
+      return await global.ExtensionAPI.permissions.contains({ origins: [`${origin}/*`] });
+    } catch (_error) {
+      return true;
+    }
+  }
+
   function describeFailure(tab, error) {
     const unsupported = unsupportedPageMessage(tab?.url);
     if (unsupported) return unsupported;
@@ -101,7 +121,9 @@
 
   global.CurrencyPageAccess = Object.freeze({
     describeFailure,
+    hasSiteAccess,
     isFirefoxBuild,
+    requestSiteAccess,
     unsupportedPageKey,
     unsupportedPageMessage
   });

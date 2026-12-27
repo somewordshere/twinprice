@@ -19,6 +19,14 @@ test("parses common international price formats", () => {
   assert.equal(parseLocaleNumber("1.234"), 1234);
 });
 
+test("a mark after four digits without grouping is a decimal mark", () => {
+  assert.equal(parseLocaleNumber("1234.567"), 1234.567);
+  assert.equal(parseLocaleNumber("1234,567"), 1234.567);
+  assert.equal(parseLocaleNumber("1 234.567"), 1234.567);
+  assert.equal(parseLocaleNumber("1,234.567"), 1234.567);
+  assert.equal(parseLocaleNumber("5'50"), 5.5);
+});
+
 test("normalizes full-width digits", () => {
   assert.equal(normalizeDigits("１２３４"), "1234");
   assert.equal(parseLocaleNumber("１，２３４．５０"), 1234.5);

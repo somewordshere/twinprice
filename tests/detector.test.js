@@ -633,12 +633,14 @@ const DETECTION_CASES = [
     minConfidence: "medium"
   },
   {
-    // Both the domain and the language name a dollar, so "$" corroborates neither.
+    // Templates write "en-US" everywhere: the country's domain names the dollar.
     name: "New Zealand domain with a US page language",
     lang: "en-US",
     hostname: "www.example.co.nz",
     bodyText: "Cart $59.95 $129.00 $8.50",
-    inert: ["$129.00"]
+    currency: "NZD",
+    minConfidence: "medium",
+    converts: { "$129.00": "NZD:129" }
   },
   {
     // eBay's search results name no currency: lang="en", a .com and bare "$" prices.
@@ -2166,6 +2168,99 @@ function detectorForDocument({ lang = "", hostname, pathname = "/", bodyText = "
     .map((match) => `${match.amount} ${match.currency}`).join("; ");
   assert.equal(read("RUPIAH 5000"), "5000 IDR");
   assert.equal(read("NIS 2"), "");
+}
+
+// Hunt of 2026-12-23: amounts read wrongly on the pages of real shops.
+{
+  const pageIn = (lang, currency) => {
+    const detector = detectorForDocument({ lang, hostname: "shop.example.com", jsonLd: [{ priceCurrency: currency }] });
+    const element = { id: "", className: "", textContent: "", parentElement: null, childNodes: [], getAttribute: () => null, closest: () => null };
+    return (text, fromCurrency = "AUTO") => detector
+      .findMatchesForContext(text, element, { fromCurrency, toCurrency: "XXX" })
+      .map((match) => `${match.amount} ${match.currency}`).join(" + ");
+  };
+  const german = pageIn("de-DE", "EUR");
+  const french = pageIn("fr-FR", "EUR");
+  const russian = pageIn("ru-RU", "RUB");
+  const czech = pageIn("cs-CZ", "CZK");
+  const polish = pageIn("pl-PL", "PLN");
+  const swedish = pageIn("sv-SE", "SEK");
+  const indian = pageIn("en-IN", "INR");
+  const canadian = pageIn("en-CA", "CAD");
+  const american = pageIn("en-US", "USD");
+  const mexican = pageIn("es-MX", "MXN");
+  const chinese = pageIn("zh-CN", "CNY");
+  for (const [read, text, expected] of [
+    // The size word after a range counts once for each end.
+    [german, "35-40 k€", "35000 EUR + 40000 EUR"],
+    [french, "35 - 40 k€ brut", "35000 EUR + 40000 EUR"],
+    [german, "60-70 T€", "60000 EUR + 70000 EUR"],
+    [german, "5 - 10 Mio. €", "5000000 EUR + 10000000 EUR"],
+    // A number that ends a name is no price, the start of a range is.
+    [german, "iPhone 15 - 999 €", "999 EUR"],
+    [german, "iPhone 15-999 €", "999 EUR"],
+    [german, "Windows 11 – 145 €", "145 EUR"],
+    [german, "Größe 42 - 129,99 €", "129.99 EUR"],
+    [german, "Levi's 501 - 89 €", "89 EUR"],
+    [polish, "Audi A4 2019 - 65 900 zł", "65900 PLN"],
+    [swedish, "Storlek 36-38 - 299 kr", "299 SEK"],
+    [german, "20 - 30 €", "20 EUR + 30 EUR"],
+    [german, "ab 20 - 30 €", "20 EUR + 30 EUR"],
+    [german, "Hotel 80-120 €", "80 EUR + 120 EUR"],
+    [german, "Damen 19,99 - 29,99 €", "19.99 EUR + 29.99 EUR"],
+    [russian, "Гонорар 500 - 800 ₽", "500 RUB + 800 RUB"],
+    // Only South Asian money is grouped in twos.
+    [russian, "iPhone 15 79 990 ₽", "79990 RUB"],
+    [czech, "iPhone 15 23 990 Kč", "23990 CZK"],
+    [polish, "Rozmiar 42 12 990 zł", "12990 PLN"],
+    [russian, "Квартира 14 119 990 ₽", "14119990 RUB"],
+    [indian, "₹15 79 990", "1579990 INR"],
+    [indian, "₹5 00 000 - 6 00 000", "500000 INR + 600000 INR"],
+    // A range names its dollar once.
+    [canadian, "$100-$200 USD", "100 USD + 200 USD"],
+    [canadian, "$20 to $30 USD", "20 USD + 30 USD"],
+    [american, "CAD $1,299.00 - $1,499.00", "1299 CAD + 1499 CAD"],
+    [mexican, "$1,299 - $1,499 USD", "1299 USD + 1499 USD"],
+    [american, "AUD $5-10", "5 AUD + 10 AUD"],
+    [canadian, "$100 - $73 USD", "100 CAD + 73 USD"],
+    [canadian, "Was $20 - Now $35 USD", "20 CAD + 35 USD"],
+    [canadian, "$20 - $30", "20 CAD + 30 CAD"],
+    // Both ends of a range count, whatever stands around them.
+    [chinese, "8.98万-12.98万元", "89800 CNY + 129800 CNY"],
+    [german, "EUR 20-30", "20 EUR + 30 EUR"],
+    [american, "$20-30.", "20 USD + 30 USD"],
+    [american, "$20-30 each", "20 USD + 30 USD"],
+    [american, "$5-10 left", ""],
+    // The code written after "$" names the dollar.
+    [mexican, "$20.00 usd", "20 USD"],
+    // Cents after an apostrophe, and a number of reviews after a price.
+    [french, "5'50 €", "5.5 EUR"],
+    [german, "1.299'50 €", "1299.5 EUR"],
+    [american, "$49 500 reviews", "49 USD"],
+    [indian, "₹5 lakh crore", "5000000000000 INR"],
+    // Counted things are no prices.
+    [swedish, "243 produkter", ""]
+  ]) assert.equal(read(text), expected, text);
+  for (const [code, price] of [["TRY", "TRY 250"], ["MAD", "MAD 250"], ["RUB", "250 RUB"], ["AMD", "AMD 250"]]) {
+    assert.equal(pageIn("en-US")(price, code), `250 ${code}`, `${price} with ${code} chosen`);
+  }
+  assert.equal(american("$100-$200 CAD", "USD"), "", "US dollars chosen, and the range is in Canadian ones");
+  assert.equal(american("$100-$200", "USD"), "100 USD + 200 USD");
+}
+
+// Shops in countries whose money Twinprice does not have. A page language with a region
+// ("ru-RU" in Belarus, "en-US" in Jamaica) made it the money of that region.
+for (const [hostname, lang, bodyText, price] of [
+  ["shop.example.by", "ru-RU", "Кроссовки 129 руб.\nШапка 29 руб.\nНоски 5,90 руб.", "129 руб."],
+  ["shop.example.md", "ro-RO", "Pantofi 499 lei\nX 99 lei\nY 5 lei", "499 lei"],
+  ["shop.example.com.jm", "en-US", "Shoes $4,999\nBoots $8,999\nHat $1,999", "$4,999"],
+  ["shop.example.tt", "en-US", "Shoes $4,999\nBoots $8,999\nHat $1,999", "$4,999"],
+  ["shop.example.com.na", "en-US", "Shoes $4,999\nBoots $8,999\nHat $1,999", "$4,999"],
+  ["shop.example.mu", "en-IN", "Rs 499\nRs 99\nRs 1,299", "Rs 499"]
+]) {
+  const pageDetector = detectorForDocument({ lang, hostname, bodyText });
+  assert.equal(pageDetector.getPageCurrencyDetection().currency || null, null, `${hostname} in ${lang}`);
+  assert.equal(pageDetector.findCurrencyMatches(price).length, 0, `${price} on ${hostname}`);
 }
 
 console.log("detector tests passed");

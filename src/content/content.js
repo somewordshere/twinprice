@@ -14,6 +14,9 @@
   let settingsLoadPromise = null;
   let pageCommandGeneration = 0;
   let renderedConversionSettingsKey = null;
+  // From the first converted price until Restore. A shop that sorts its list or shows
+  // another option has no converted price for a moment, and is still a converted page.
+  let pageConverted = false;
   // Set while "Convert all websites automatically" converts this page, so turning that
   // setting off can take its prices back. That includes prices still to come: when the
   // rates fail at first, the watched page converts once they are back.
@@ -35,10 +38,19 @@
   let currentBody = document.body;
   let bodyRoute = currentRoute;
   let badgeCount = 0;
+  // A website that always converts may load its prices after the page. What a first try
+  // without prices has to say waits this long, and is taken back when they convert.
+  const LATE_PRICES_MS = 3000;
+  let failureTimer = null;
+  let closeFailureToast = null;
   // Prices the page adds or takes away later count on the toolbar button too.
   CurrencyPageConverter.onWatchedChange((count, added) => {
     if (added || count !== badgeCount) updateBadge(count);
-    if (added) recordSuccess(added);
+    if (added) {
+      pageConverted = true;
+      withdrawFailure();
+      recordSuccess(added);
+    }
   });
 
   // After an update of the extension, the one from before is still running in a tab that
@@ -146,6 +158,13 @@
   installRouteChangeWatcher();
   settingsLoadPromise = whenPageIsShown(() => loadSettings(pageCommandGeneration, { failClosed: true }));
 
+  // Back can show the page as it was left. It heard of no change meanwhile, and Firefox
+  // took its number off the toolbar button.
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
+    queueSettingsReload().then(() => { if (badgeCount) updateBadge(badgeCount); }, () => {});
+  });
+
   // Chrome loads a page it expects someone to open next in the background, in the same
   // tab as the page still on screen. Converting there put its count on the toolbar
   // button of the visible page and counted a page nobody may ever see.
@@ -196,11 +215,15 @@
     currentRoute = nextRoute;
     // Converted pages are already watched: their observer resets detection and
     // rescans on its own, and re-offering over live conversions would be noise.
-    if (CurrencyPageConverter.hasConversions()) return;
+    if (isPageConverted() && CurrencyPageConverter.isWatching()) return;
     CurrencyPageConverter.takeBackAllCopies();
     CurrencyDetector.resetPageCurrencyDetection();
     CurrencyPageUi.removePageConvertPrompt();
     queueSettingsTask(() => applySitePreference(pageCommandGeneration));
+  }
+
+  function isPageConverted() {
+    return pageConverted || CurrencyPageConverter.hasConversions();
   }
 
   // Hash-routed apps put a path after "#/", while a plain "#section" anchor is
@@ -240,7 +263,7 @@
           // Asking again would read the whole page a second time for nothing.
           if (
             commandGeneration === pageCommandGeneration &&
-            !CurrencyPageConverter.hasConversions() &&
+            !isPageConverted() &&
             !CurrencyPageConverter.isDiscovering() &&
             !CurrencyPageUi.hasPageConvertPrompt()
           ) {
@@ -301,7 +324,8 @@
       if (failClosed) await failClosedSettingsReload(reloadGeneration);
       return;
     }
-    const hadConversions = CurrencyPageConverter.hasConversions();
+    const hadConversions = isPageConverted();
+    const hadPrices = CurrencyPageConverter.hasConversions();
     const settingsChanges = adoptSettings(result.settings, previousSettings);
     if (reloadGeneration !== pageCommandGeneration) return;
     // Not "the setting changed just now": a task that ran before this one can have
@@ -329,7 +353,7 @@
         const conversionResult = await runSiteConversion();
         if (reloadGeneration !== pageCommandGeneration || conversionResult?.cancelled) return;
         if (conversionResult?.ok) showConversionResult(conversionResult);
-        else {
+        else if (hadPrices) {
           CurrencyPageUi.showToast(t("toast.reconvertFailed", {
             detail: conversionResult?.error || t("toast.tryConvertAgain")
           }));
@@ -436,7 +460,7 @@
       return;
     }
 
-    if (CurrencyPageConverter.hasConversions()) {
+    if (isPageConverted()) {
       CurrencyPageConverter.stopDiscovering();
       CurrencyPageConverter.startWatching();
       if (!settings.showPagePrompt) CurrencyPageUi.removePageConvertPrompt();
@@ -462,10 +486,7 @@
       if (offerOnly && !settings.showPagePrompt) return;
       const result = await runSiteConversion();
       if (expectedGeneration !== pageCommandGeneration || result?.cancelled) return;
-      if (!result?.ok) {
-        if (settings.showPagePrompt) CurrencyPageUi.showPageConvertPrompt();
-        if (result?.detectionConfidence !== "low") showConversionResult(result);
-      }
+      if (!result?.ok) announceFailureLater(result, expectedGeneration);
     } else if (settings.autoConvertAllSites) {
       CurrencyPageConverter.stopWatching();
       CurrencyPageUi.removePageConvertPrompt();
@@ -486,6 +507,28 @@
     }
   }
 
+  function announceFailureLater(result, expectedGeneration) {
+    window.clearTimeout(failureTimer);
+    failureTimer = window.setTimeout(() => {
+      failureTimer = null;
+      if (
+        expectedGeneration !== pageCommandGeneration || !settings?.enabled || currentSiteQuiet ||
+        pricesRestored || CurrencyPageConverter.hasConversions()
+      ) return;
+      if (settings.showPagePrompt) CurrencyPageUi.showPageConvertPrompt();
+      if (result?.detectionConfidence !== "low") showConversionResult(result);
+    }, LATE_PRICES_MS);
+  }
+
+  // The prices came after all, so "No prices found" and the offer are no longer true.
+  function withdrawFailure() {
+    window.clearTimeout(failureTimer);
+    failureTimer = null;
+    closeFailureToast?.();
+    closeFailureToast = null;
+    CurrencyPageUi.withdrawOffer();
+  }
+
   // Rates are prefetched for the prompt anyway; once they land, tell the prompt
   // what the conversion would give so the offer is informed rather than blind.
   function showPromptRateWhenReady(currencies, expectedGeneration) {
@@ -504,7 +547,7 @@
       expectedGeneration !== pageCommandGeneration ||
       !settings?.enabled ||
       !settings.showPagePrompt ||
-      CurrencyPageConverter.hasConversions()
+      isPageConverted()
     ) return;
 
     const detection = CurrencyPageConverter.detectPagePrices();
@@ -554,7 +597,7 @@
   function automaticConversionWanted(expectedGeneration) {
     return expectedGeneration === pageCommandGeneration &&
       Boolean(settings?.enabled && settings.autoConvertAllSites) &&
-      !CurrencyPageConverter.hasConversions();
+      !isPageConverted();
   }
 
   function convertByHand() {
@@ -568,9 +611,8 @@
     const runSettingsKey = conversionSettingsKey(settings);
     const result = await CurrencyPageConverter.runSiteConversion({ clearExisting: true, observe: true });
     if (!result?.cancelled) {
-      renderedConversionSettingsKey = CurrencyPageConverter.hasConversions()
-        ? runSettingsKey
-        : null;
+      if (result?.ok) pageConverted = true;
+      renderedConversionSettingsKey = isPageConverted() ? runSettingsKey : null;
     } else {
       renderedConversionSettingsKey = null;
     }
@@ -586,10 +628,11 @@
   }
 
   async function refreshRenderedConversionsForRates() {
-    if (!settings?.enabled || !CurrencyPageConverter.hasConversions()) return;
+    if (!settings?.enabled || !isPageConverted()) return;
+    const hadPrices = CurrencyPageConverter.hasConversions();
     CurrencyPageConverter.configure(settings);
     const result = await runSiteConversion();
-    if (!result?.ok && !result?.cancelled) {
+    if (!result?.ok && !result?.cancelled && hadPrices) {
       CurrencyPageUi.showToast(t("toast.ratesRefreshFailed", {
         detail: result?.error || t("toast.tryConvertAgain")
       }));
@@ -626,6 +669,7 @@
   function clearRenderedConversions() {
     CurrencyPageConverter.clearConversions();
     renderedConversionSettingsKey = null;
+    pageConverted = false;
     convertedForAllSites = false;
   }
 
@@ -724,7 +768,11 @@
     // The menu's copy may join lines and be cut short, so only its beginning is compared.
     const bare = (value) => value.replace(/\s+/g, "");
     const inPage = Boolean(selected) && (!clicked || bare(selected).startsWith(bare(clicked).slice(0, 50)));
-    const text = inPage ? selected : clicked;
+    const text = inPage ? CurrencyPageConverter.readSelectedText(selection) : clicked;
+    if (inPage && !text) {
+      CurrencyPageUi.showToast(t("convert.selectionUnknown"));
+      return { ok: false, error: t("convert.selectionUnknown") };
+    }
     if (!text) {
       CurrencyPageUi.showToast(t("toast.selectPrice"));
       return { ok: false, error: t("error.noSelection") };
@@ -770,7 +818,7 @@
         }
       );
     } else if (result?.reportReason) {
-      CurrencyPageUi.showToast(
+      closeFailureToast = CurrencyPageUi.showToast(
         `${result.error || t("toast.noPrices")} ${t("page.report.note", { site: location.hostname })}`,
         {
           actionLabel: t("page.report.action"),
@@ -785,7 +833,7 @@
         }
       );
     } else {
-      CurrencyPageUi.showToast(result?.error || t("toast.noPrices"));
+      closeFailureToast = CurrencyPageUi.showToast(result?.error || t("toast.noPrices"));
     }
   }
 
@@ -848,6 +896,7 @@
     const converted = CurrencyPageConverter.hasConversions();
     return {
       converted,
+      address: window.location.href,
       detectedCurrency: converted ? CurrencyDetector.getPageCurrencyDetection().currency || null : null
     };
   }

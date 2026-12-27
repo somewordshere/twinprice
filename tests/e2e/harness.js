@@ -116,6 +116,19 @@ async function seedExtension(extensionWorker, options = {}) {
   }, state);
 }
 
+// The text of an element as a visitor reads it, converted amounts included. They are in
+// shadow roots, so the website's own textContent and innerText do not have them.
+async function readShown(locator) {
+  return locator.evaluate((element) => {
+    const read = (node) => {
+      if (node.nodeType === Node.TEXT_NODE) return node.data;
+      if (node.nodeType !== Node.ELEMENT_NODE || !node.checkVisibility()) return "";
+      return [...(node.shadowRoot || node).childNodes].map(read).join("");
+    };
+    return read(element).replace(/\s+/g, " ").trim();
+  });
+}
+
 async function runPageCommand(extensionWorker, type, url = DEFAULT_SHOP_URL) {
   return extensionWorker.evaluate(async ({ url, type }) => {
     const tabs = await chrome.tabs.query({});
@@ -286,6 +299,7 @@ module.exports = {
   chooseSetting,
   evaluateRealActionPopup,
   openPopupForPage,
+  readShown,
   runContentUiScenario,
   runPageCommand,
   seedExtension,

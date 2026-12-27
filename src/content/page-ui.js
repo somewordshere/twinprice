@@ -54,6 +54,9 @@
   const REVIEW_REQUEST_LEAVE_MS = 400;
   const NOTICE_TOP_PX = 16;
   const NOTICE_GAP_PX = 8;
+  const LAYER_CHECK_MS = 400;
+  let layerTimer = null;
+  let lastRaisedAt = 0;
   let noticeSizeObserver = null;
 
   // A countdown that only runs while the tab is on screen. Shoppers open products
@@ -307,7 +310,7 @@
       if (!pageConvertPrompt?.contains(event.relatedTarget)) schedulePagePromptDismissal();
     });
     pagePromptPointerInside = false;
-    document.body.appendChild(pageConvertPrompt);
+    putOnTop(pageConvertPrompt);
     trackNoticeSize(pageConvertPrompt);
     placeNotices();
     schedulePagePromptDismissal();
@@ -323,6 +326,63 @@
       node.style.setProperty("top", `${top}px`, "important");
       top += node.offsetHeight + NOTICE_GAP_PX;
     }
+  }
+
+  function shownNotices() {
+    return [pageConvertPrompt, toastNode, reviewRequestNode].filter(Boolean);
+  }
+
+  // Notices are popovers, so they are above the website's own dialogs and popovers, and
+  // a transform on <body> does not move them. While a modal dialog is open the browser
+  // lets nothing outside it be used, so they are put inside it.
+  function putOnTop(node, host = openModalDialog() || document.body) {
+    if (node.parentNode !== host) host.appendChild(node);
+    raise(node);
+    if (layerTimer !== null || node === selectionPopup) return;
+    window.addEventListener("toggle", handleLayerToggle, true);
+    layerTimer = window.setInterval(checkLayers, LAYER_CHECK_MS);
+  }
+
+  function raise(node) {
+    if (typeof node.showPopover !== "function") return;
+    const focused = node.contains(document.activeElement) ? document.activeElement : null;
+    try {
+      node.popover = "manual";
+      if (node.matches(":popover-open")) node.hidePopover();
+      node.showPopover();
+    } catch (_error) {
+      // It is shown without the top layer.
+    }
+    if (focused && document.activeElement !== focused) restoreFocusTo(focused);
+  }
+
+  function openModalDialog() {
+    const dialogs = [...document.querySelectorAll("dialog[open]")].filter((dialog) => dialog.matches(":modal"));
+    return dialogs.findLast((dialog) => dialog.contains(document.activeElement)) || dialogs.at(-1) || null;
+  }
+
+  // A dialog opened or closed. Not every browser reports that, so it is also looked up.
+  function checkLayers() {
+    const notices = shownNotices();
+    if (!notices.length) {
+      window.clearInterval(layerTimer);
+      layerTimer = null;
+      window.removeEventListener("toggle", handleLayerToggle, true);
+      return;
+    }
+    const host = openModalDialog() || document.body;
+    if (!host) return;
+    for (const notice of notices) if (notice.parentNode !== host) putOnTop(notice, host);
+  }
+
+  function handleLayerToggle(event) {
+    if (event.newState !== "open" || isolatedRoots.has(event.target)) return;
+    checkLayers();
+    // The website's popover opened above the notices. A website that answers by raising
+    // its own again is not fought over the place.
+    if (!event.target.popover || Date.now() - lastRaisedAt < 1000) return;
+    lastRaisedAt = Date.now();
+    for (const notice of shownNotices()) raise(notice);
   }
 
   function trackNoticeSize(node) {
@@ -382,8 +442,10 @@
     pageConvertRate.hidden = false;
   }
 
-  async function handlePagePromptAction() {
+  async function handlePagePromptAction(event) {
     if (!pageConvertPrompt || !pageConvertButton || !pageConvertMessage) return;
+    // The button undoes what it just did: the second click of a double click is not for it.
+    if (event?.detail > 1) return;
     const prompt = pageConvertPrompt;
     pagePromptIdle = false;
     cancelPagePromptDismissal();
@@ -409,14 +471,15 @@
         return;
       }
       if (pageConvertPrompt !== prompt || !pageConvertButton || !pageConvertMessage) return;
-      pageConvertButton.disabled = false;
       if (result?.ok === false) {
+        pageConvertButton.disabled = false;
         pageConvertButton.textContent = t("page.prompt.tryUndo");
         pageConvertMessage.textContent = result.error || t("page.prompt.undoFailedFull");
         pageConvertPrompt.dataset.state = "error";
         return;
       }
       pagePromptAction = "convert";
+      pageConvertButton.disabled = false;
       pageConvertButton.textContent = t("page.prompt.convertAgain");
       pageConvertMessage.textContent = t("page.prompt.restored");
       delete pageConvertPrompt.dataset.state;
@@ -694,9 +757,7 @@
 
   // The website replaced its <body> and stayed on the same page.
   function moveToNewBody() {
-    for (const notice of [pageConvertPrompt, toastNode, reviewRequestNode]) {
-      if (notice && !notice.isConnected) document.body.appendChild(notice);
-    }
+    for (const notice of shownNotices()) if (!notice.isConnected) putOnTop(notice);
     placeNotices();
   }
 
@@ -769,7 +830,7 @@
       selectionPreviousFocus = null;
       return;
     }
-    const selectedText = selection.toString().trim();
+    const selectedText = CurrencyPageConverter.readSelectedText(selection);
     const matches = CurrencyDetector.findMatchesForContext(
       selectedText,
       selection.anchorNode?.parentElement,
@@ -834,7 +895,10 @@
       event.stopPropagation();
     });
     onControl(selectionPopup, "keydown", handleSelectionPopupKeydown);
-    document.body.appendChild(selectionPopup);
+    // Inside the website's popover, or the click on the button would close it.
+    const around = selection.anchorNode?.parentElement;
+    putOnTop(selectionPopup, (typeof selectionPopup.showPopover === "function" &&
+      around?.getRootNode() === document && around.closest("[popover]:popover-open")) || undefined);
 
     const popupRect = selectionPopup.getBoundingClientRect();
     const left = Math.min(
@@ -845,8 +909,8 @@
     const top = preferredTop + popupRect.height <= window.innerHeight
       ? preferredTop
       : Math.max(8, rect.top - popupRect.height - 8);
-    selectionPopup.style.left = `${left}px`;
-    selectionPopup.style.top = `${top}px`;
+    selectionPopup.style.setProperty("left", `${left}px`, "important");
+    selectionPopup.style.setProperty("top", `${top}px`, "important");
     if (focus) selectionPopup.focus({ preventScroll: true });
   }
 
@@ -945,6 +1009,7 @@
     if (!preservePreviousFocus) selectionPreviousFocus = null;
   }
 
+  // Returns a function that takes this toast away, if it is still the one shown.
   function showToast(message, options = {}) {
     removeToast({ restoreFocus: false });
     toastPreviousFocus = getActiveElementForRestore();
@@ -1007,7 +1072,7 @@
       }
     }
 
-    document.body.appendChild(toast);
+    putOnTop(toast);
     toastNode = toast;
     trackNoticeSize(toast);
     placeNotices();
@@ -1049,6 +1114,14 @@
       });
       schedule();
     }
+    return () => {
+      if (toastNode === toast) removeToast();
+    };
+  }
+
+  // The offer nobody has answered yet: the page converted without it.
+  function withdrawOffer() {
+    if (pageConvertPrompt && pagePromptIdle) removePageConvertPrompt();
   }
 
   function removeToast({ restoreFocus = true } = {}) {
@@ -1125,7 +1198,12 @@
       const hadFocus = ask.contains(document.activeElement);
       actions.replaceChildren();
       text.textContent = t("page.review.sorry");
+      const note = document.createElement("span");
       if (typeof onReport === "function") {
+        note.className = "ccp-review-note";
+        note.id = "ccp-review-note";
+        note.textContent = t("page.report.note", { site: global.location.hostname });
+        body.appendChild(note);
         const report = button(t("page.report.action"), async () => {
           report.disabled = true;
           report.textContent = t("page.report.sending");
@@ -1140,6 +1218,7 @@
           report.textContent = t("page.report.action");
           if (result?.ok) {
             report.remove();
+            note.remove();
             text.textContent = t("page.report.sent");
           } else if (result?.consentWindow) {
             text.textContent = t("page.report.confirmWindow");
@@ -1147,6 +1226,7 @@
             text.textContent = result?.error || t("page.report.failed");
           }
         });
+        report.setAttribute("aria-describedby", note.id);
       }
       const help = button(t("page.review.help"), async () => {
         help.disabled = true;
@@ -1173,7 +1253,7 @@
     });
     ask.appendChild(dismiss);
 
-    document.body.appendChild(ask);
+    putOnTop(ask);
     reviewRequestNode = ask;
     trackNoticeSize(ask);
     placeNotices();
@@ -1243,6 +1323,7 @@
     setPageConvertPromptRate,
     refreshLanguage,
     removePageConvertPrompt,
+    withdrawOffer,
     showToast,
     showReviewRequest,
     clearTransientUi,

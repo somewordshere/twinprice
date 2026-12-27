@@ -340,7 +340,8 @@ for (const { button, notice } of [
     await shop.goto(SHOP_URL);
     const prompt = shop.locator(".ccp-page-prompt");
     const toast = shop.locator(".ccp-toast");
-    await expect(toast).toContainText("Could not find the manually selected currency (USD)");
+    // It waits three seconds for prices that load late.
+    await expect(toast).toContainText("Could not find the manually selected currency (USD)", { timeout: 12_000 });
 
     await prompt.getByRole("button", { name: button }).click();
     await expect(toast).toContainText(notice);

@@ -1,5 +1,5 @@
 const { test, expect } = require("./fixtures");
-const { seedExtension, runPageCommand, openPopupForPage, DEFAULT_SHOP_URL } = require("./harness");
+const { seedExtension, runPageCommand, openPopupForPage, readShown, DEFAULT_SHOP_URL } = require("./harness");
 const { PROVIDER_CURRENCIES } = require("../helpers/extension-state");
 
 // Bugs found in the review of 2026-12-23, each in the page or the popup as a person meets it.
@@ -87,11 +87,11 @@ for (const displayMode of ["beside", "replace"]) {
     await expect(badges(page, "#gdp")).toHaveText(["≈ 28.670.400.000.000,00 €", "≈ 1,80 €"]);
     const deal = page.locator("#deal");
     if (displayMode === "replace") {
-      expect((await deal.innerText()).replace(/\s+/g, " ")).toBe("Deal≈ 4.500.000,00 € now");
+      expect(await readShown(deal)).toBe("Deal≈ 4.500.000,00 € now");
       await expect(page.locator("#gdp")).not.toContainText("trillion", { useInnerText: true });
     } else {
-      expect((await deal.innerText()).replace(/\s+/g, " ")).toBe("Deal $5 million≈ 4.500.000,00 € now");
-      expect((await page.locator("#gdp").innerText()).replace(/\s+/g, " "))
+      expect(await readShown(deal)).toBe("Deal $5 million≈ 4.500.000,00 € now");
+      expect(await readShown(page.locator("#gdp")))
         .toBe("GDP $31.856 trillion≈ 28.670.400.000.000,00 €, up from $2≈ 1,80 € in 1950");
     }
     expect(await toolbarNumber(extensionWorker)).toBe("3");

@@ -26,14 +26,24 @@
   // can say the same thing again in the new language.
   const noteContent = new Map();
 
+  const languageSaver = createSaver(saveLanguage);
+  const currencySaver = createSaver(saveHomeCurrency);
+
   applyLanguage("auto");
   start();
 
   async function start() {
     activateButton.addEventListener("click", activateOpenTabs);
     finishButton.addEventListener("click", finish);
-    currencySelect.addEventListener("change", saveHomeCurrency);
-    languageSelect.addEventListener("change", saveLanguage);
+    currencySelect.addEventListener("change", currencySaver.save);
+    languageSelect.addEventListener("change", () => {
+      applyLanguage(languageSelect.value);
+      languageSaver.save();
+    });
+    window.addEventListener("pagehide", () => {
+      currencySaver.flush();
+      languageSaver.flush();
+    });
     modeAsk.addEventListener("change", saveMode);
     modeAll.addEventListener("change", saveMode);
     await loadCurrencies();
@@ -43,12 +53,15 @@
     I18n.setLanguage(preference);
     currencyNames = createCurrencyNames();
     I18n.apply();
-    languageSelect.replaceChildren(...I18n.languageOptions().map(({ value, label }) => {
-      const option = document.createElement("option");
-      option.value = value;
-      option.textContent = label;
-      return option;
-    }));
+    // The same options are kept, so that someone typing in the menu can go on.
+    const languages = I18n.languageOptions();
+    if (languageSelect.options.length !== languages.length) {
+      languageSelect.replaceChildren(...languages.map(() => document.createElement("option")));
+    }
+    languages.forEach(({ value, label }, index) => {
+      languageSelect.options[index].value = value;
+      languageSelect.options[index].textContent = label;
+    });
     languageSelect.value = preference;
     factThreeBody.replaceChildren(...I18n.nodes("onboarding.fact3Body", {
       code: Object.assign(document.createElement("code"), { textContent: "USD" })
@@ -116,22 +129,45 @@
     }));
   }
 
+  // Typing "usd" in a menu chooses three times, and an arrow key held down many times. The
+  // first choice is saved at once and then the newest one, until nothing is left to save.
+  function createSaver(save) {
+    let saving = false;
+    let waiting = false;
+    async function run() {
+      waiting = true;
+      if (saving) return;
+      saving = true;
+      while (waiting) {
+        waiting = false;
+        await save();
+        if (waiting) await new Promise((resolve) => window.setTimeout(resolve, 300));
+      }
+      saving = false;
+    }
+    // The page is closing.
+    function flush() {
+      if (!waiting) return;
+      waiting = false;
+      save();
+    }
+    return { save: run, flush };
+  }
+
   async function saveLanguage() {
     const language = languageSelect.value;
-    applyLanguage(language);
-    languageSelect.disabled = true;
     const result = await send({ type: messages.UPDATE_SETTINGS, payload: { language } });
-    languageSelect.disabled = false;
-    if (!result?.ok) {
+    if (!result?.ok && languageSelect.value === language) {
       setNoteText(currencyNote, I18n.localize(result)?.error || t("onboarding.languageFailed"), "error");
     }
   }
 
   async function saveHomeCurrency() {
     const toCurrency = currencySelect.value;
-    currencySelect.disabled = true;
+    selectedCurrency = toCurrency;
     const result = await send({ type: messages.UPDATE_SETTINGS, payload: { toCurrency } });
-    currencySelect.disabled = false;
+    // Another one was chosen meanwhile, and its answer is the one that counts.
+    if (currencySelect.value !== toCurrency) return;
 
     if (!result?.ok) {
       setNoteText(currencyNote, I18n.localize(result)?.error || t("onboarding.currencyFailed"), "error");
@@ -141,7 +177,6 @@
       }
       return;
     }
-    selectedCurrency = toCurrency;
     setNote(currencyNote, "onboarding.currencySaved", { currency: () => describe(toCurrency) }, "ok");
   }
 

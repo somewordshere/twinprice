@@ -20,12 +20,22 @@
   const separatorKinds = [",，", ".．", "'’", "\\s\\u00a0\\u202f", "\\u066b\\u066c"];
   const westernGroupedInteger = `${digit}{1,3}(?:${separatorKinds
     .map((kind) => `(?:[${kind}]${digit}{3})+`).join("|")})`;
-  const indianGroupedInteger = `${digit}{1,2}(?:${separatorKinds
+  // Lakhs ("15,79,990") are written with spaces only in the rupees and the taka. In
+  // "iPhone 15 79 990 ₽" the 15 belongs to the name, and the price is 79,990.
+  const indianGroupedInteger = (kinds) => `${digit}{1,2}(?:${kinds
     .map((kind) => `(?:[${kind}]${digit}{2})+[${kind}]${digit}{3}`).join("|")})`;
-  const integer = `(?:${indianGroupedInteger}|${westernGroupedInteger}|${digit}+)`;
   // Up to eight decimals: exchange rates and coins are quoted to four or more
   // ("$1.0842", "$0.0003343"), which no thousands mark can be.
-  const capture = `([+\\-−]?(?:${integer}(?:${decimalSeparator}${digit}{1,8}|${decimalSeparator}${dash})?|${decimalSeparator}${digit}{1,3}))`;
+  // Handwritten menus and small Spanish shops put an apostrophe before the cents:
+  // "5'50 €", "1.299'50 €". Mexico writes its millions "1´500,000.00".
+  const apostropheCents = `['’´]${digit}{2}(?![\\p{L}\\p{N}'’´"”″]|[.,]${digit})`;
+  const mexicanMillions = `${digit}{1,3}['’´]${digit}{3}(?:,${digit}{3})+`;
+  const captureWith = (lakhKinds) => {
+    const integer = `(?:${mexicanMillions}|${indianGroupedInteger(lakhKinds)}|${westernGroupedInteger}|${digit}+)`;
+    return `([+\\-−]?(?:${integer}(?:${apostropheCents}|${decimalSeparator}${digit}{1,8}|${decimalSeparator}${dash})?|${decimalSeparator}${digit}{1,3}))`;
+  };
+  const capture = captureWith(separatorKinds.filter((kind) => !kind.includes("\\s")));
+  const lakhCapture = captureWith(separatorKinds);
 
   // A single comma before three digits, in a currency with three decimals ("JD
   // 12,500"), groups thousands where dinars are written the English way. It is the
@@ -47,7 +57,11 @@
     } = {}
   ) {
     const input = normalizeDigits(value).trim().replace(/−/g, "-")
-      .replace(/[，٬]/g, ",").replace(/[．٫]/g, ".");
+      .replace(/[，٬]/g, ",").replace(/[．٫]/g, ".")
+      .replace(/^([+-]?\d{1,3})´(\d{3}(?:,\d{3})+)/, "$1,$2")
+      .replace(/´/g, "'")
+      .replace(/^([+-]?\d[\d.,\s\u00a0\u202f]*)['’](\d{2})$/, (_all, whole, cents) =>
+        `${whole}${whole.includes(".") ? "," : "."}${cents}`);
     // Validate the whole input before removing grouping marks. parseFloat would
     // silently accept a numeric prefix such as "100oops" or "1.2.3".
     const validNumber = /^[+-]?(?:(?:\d{1,2}(?:[.,'’\s\u00a0\u202f]\d{2})+[.,'’\s\u00a0\u202f]\d{3}|\d{1,3}(?:[.,'’\s\u00a0\u202f]\d{3})+|\d+)(?:[.,]\d{1,8}|[.,][\-–—])?|[.,]\d{1,3})$/u;
@@ -69,6 +83,10 @@
       Number(compact.slice(0, lastMark).replace(/[^0-9]/g, "")) !== 0
     ) return NaN;
     let normalized = compact;
+    // A mark before three digits groups thousands, unless more than three digits stand
+    // right before it ("1234.567") or they are grouped another way ("1 234.567").
+    const ungrouped = /\d{4}[.,]\d{3}$/.test(input);
+    const groupedOtherwise = compact.slice(0, lastMark).replace(/^[+-]/, "").length > 3;
 
     if (/^[+-]?0[.,]\d{3}$/.test(compact)) {
       // Thousands never start with a lone zero: "0.125" is an eighth, not 125.
@@ -80,10 +98,8 @@
     } else if (lastComma > -1) {
       const decimals = compact.length - lastComma - 1;
       const singleComma = compact.indexOf(",") === lastComma;
-      const commaIsDecimal = allowThreeDecimals && singleComma && (
-        threeDecimalComma || decimalComma ||
-        /[\s  '’]/.test(input.slice(0, input.lastIndexOf(","))) ||
-        compact.replace(/^[+-]/, "").indexOf(",") > 3
+      const commaIsDecimal = singleComma && (
+        ungrouped || (allowThreeDecimals && (threeDecimalComma || decimalComma || groupedOtherwise))
       );
       normalized = (decimals <= 2 || decimals > 3 || commaIsDecimal)
         ? compact.replace(/\./g, "").replace(",", ".")
@@ -91,7 +107,9 @@
     } else {
       const decimals = compact.length - lastDot - 1;
       if (lastDot > -1 && compact.indexOf(".") !== lastDot && decimals !== 3) return NaN;
-      normalized = lastDot > -1 && (compact.indexOf(".") !== lastDot || decimals === 3 && !allowThreeDecimals)
+      normalized = lastDot > -1 && (
+        compact.indexOf(".") !== lastDot || decimals === 3 && !allowThreeDecimals && !groupedOtherwise
+      )
         ? compact.replace(/\./g, "")
         : compact;
     }
@@ -143,6 +161,7 @@
 
   global.CurrencyNumberParser = Object.freeze({
     NUMBER_CAPTURE: capture,
+    LAKH_NUMBER_CAPTURE: lakhCapture,
     DIGIT: digit,
     parseLocaleNumber,
     normalizeDigits,

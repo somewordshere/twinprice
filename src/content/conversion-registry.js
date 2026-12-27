@@ -7,7 +7,7 @@
   // hold on to that node: taken off the page, as it once was, their next price went
   // into a node nobody saw, and removing it threw an error inside the website's code.
   //
-  // One cut text: { anchor, prefix, fullText, parts, values, end, linked }.
+  // One cut text: { anchor, prefix, fullText, parts, values, end, linked, language }.
   const cutTexts = new WeakMap();
 
   function cutText(node, prefix, newParts) {
@@ -31,7 +31,10 @@
     // nodes (normalize(), a translator), and the price has to stay.
     const end = document.createTextNode("");
     parts.push(end);
-    const cut = { anchor: node, prefix, fullText, parts, values: parts.map(textValue), end, linked: new Set() };
+    const cut = {
+      anchor: node, prefix, fullText, parts, values: parts.map(textValue), end, linked: new Set(),
+      language: pageLanguage(document)
+    };
     insertAfter(node, parts);
     node.nodeValue = prefix;
     for (const part of [node, ...parts]) cutTexts.set(part, cut);
@@ -143,7 +146,16 @@
     };
     if (!shown.some((part) => part.nodeType !== TEXT_NODE)) {
       forget(cut);
-      if (!shown.length) giveBackText();
+      if (!shown.length) {
+        // morphdom and Idiomorph turn "Now 99 zł" into "Now " by finding those words
+        // already there and removing all that follows. Their node stays, and the price goes.
+        if (removed || !anchor.parentNode || !prefix.trim()) giveBackText();
+      }
+      else if (anchor.parentNode && anchor.parentNode === end.parentNode && anchor.nodeValue === prefix && !written) {
+        // A script removed every element here. To it, the price was only text.
+        for (const part of shown) part.remove();
+        anchor.nodeValue = fullText;
+      }
       return "dropped";
     }
     const together = anchor.parentNode === shown[0].parentNode;
@@ -158,7 +170,7 @@
       giveBackText();
       return "dropped";
     }
-    if (anchor.nodeValue === prefix && !(written && !prefix.trim())) return "same";
+    if (anchor.nodeValue === prefix && !written) return "same";
     if (isTranslated(cut)) {
       adoptTranslation(cut);
       return "same";
@@ -167,13 +179,59 @@
     return "dropped";
   }
 
+  // The empty text that ends the parts stands where the website's own text ended. A script
+  // that finds its text as "the last node" or "the one before the icon" writes here.
+  function adoptEndText(cut) {
+    const text = cut.end.nodeValue;
+    const parent = cut.end.parentNode;
+    if (!text || !parent) return false;
+    if (cut.anchor.parentNode === parent) {
+      dropCutText(cut);
+      cut.anchor.nodeValue = text;
+    } else {
+      forget(cut);
+      for (const part of cut.parts) if (part !== cut.end) part.remove();
+    }
+    return true;
+  }
+
+  // What the website puts right after its text goes after all of it.
+  function moveBehindParts(cut) {
+    const { anchor, parts, end } = cut;
+    const first = parts.find((part) => part.parentNode);
+    const parent = anchor.parentNode;
+    if (!parent || first?.parentNode !== parent || end.parentNode !== parent) return;
+    const between = [];
+    for (let node = anchor.nextSibling; node && node !== first; node = node.nextSibling) between.push(node);
+    // A translator's <font> takes the place of the text itself.
+    if (anchor.nextSibling === first || between.some((node) => node.nodeName === "FONT" || node === end)) return;
+    const after = end.nextSibling;
+    for (const node of between) parent.insertBefore(node, after);
+  }
+
   // Some translators write into the text nodes they find. They change the pieces after
-  // the price too, which no website knows about, or keep the space before it.
-  function isTranslated({ anchor, prefix, parts, values }) {
+  // the price too, which no website knows about, or keep the space before it. That space
+  // alone says nothing: "Od 5,00 zł" becomes "Wyprzedane " (sold out) in a shop whose
+  // template ends in one, so the page has to be marked as translated too.
+  function isTranslated(cut) {
+    const { anchor, prefix, parts, values } = cut;
     if (parts.some((part, index) => values[index]?.trim() && textValue(part) !== values[index])) return true;
     const space = /\s*$/.exec(prefix)[0];
-    return Boolean(prefix.trim() && space && anchor.nodeValue.trim()) &&
-      anchor.nodeValue.endsWith(space) && !/\p{N}/u.test(anchor.nodeValue);
+    return Boolean(prefix.trim() && anchor.nodeValue.trim()) &&
+      anchor.nodeValue.endsWith(space) && !/\p{N}/u.test(anchor.nodeValue) && isTranslatedPage(cut);
+  }
+
+  // Google marks <html> with a class and Microsoft the elements it changed. Firefox
+  // writes the new language into <html lang>.
+  function isTranslatedPage({ anchor, language }) {
+    const root = anchor.ownerDocument?.documentElement;
+    return /(?:^|\s)translated-(?:ltr|rtl)(?:\s|$)/.test(root?.className || "") ||
+      Boolean(anchor.parentElement?.closest?.("[_msttexthash], [_mstmutation]")) ||
+      pageLanguage(anchor.ownerDocument) !== language;
+  }
+
+  function pageLanguage(document) {
+    return document?.documentElement?.lang || "";
   }
 
   // Restoring then leaves the translated text around the website's own prices.
@@ -191,6 +249,7 @@
 
   function create({
     restoreWrapper = restoreConvertedWrapper,
+    releaseWrapper = () => {},
     updateWrapperPresentation = () => {}
   } = {}) {
     const wrappers = new Set();
@@ -214,7 +273,11 @@
 
     function drop(wrapper) {
       wrappers.delete(wrapper);
-      if (!wrapper?.parentNode) return;
+      if (!wrapper?.parentNode) {
+        // The website took only the badge. What it hides must not stay hidden.
+        if (wrapper) releaseWrapper(wrapper);
+        return;
+      }
       setAside.add(new WeakRef(wrapper));
       if (setAside.size < setAsideLimit) return;
       setAside = new Set([...setAside].filter((reference) => reference.deref()));
@@ -249,6 +312,7 @@
     function restore(wrapper) {
       wrappers.delete(wrapper);
       if (wrapper?.isConnected || wrapper?.parentNode) restoreWrapper(wrapper);
+      else if (wrapper) releaseWrapper(wrapper);
     }
 
     function updatePresentation(settings) {
@@ -319,6 +383,8 @@
     cutTextOf,
     linkCutTexts,
     settleCutText,
+    adoptEndText,
+    moveBehindParts,
     restoreCutText,
     adoptTranslation
   });

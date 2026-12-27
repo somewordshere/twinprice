@@ -93,7 +93,8 @@ function createBackground({
   sync = DEFAULT_SYNC_SETTINGS,
   local = {},
   registered = [],
-  entrypoint = "firefox"
+  entrypoint = "firefox",
+  missing = []
 } = {}) {
   const syncStore = clone(sync);
   const localStore = clone(local);
@@ -159,6 +160,7 @@ function createBackground({
       async setBadgeText() {}
     }
   };
+  for (const name of missing) delete extensionApi[name];
   const globals = {
     console,
     URL,
@@ -281,6 +283,20 @@ test("Chrome worker executes the same classic-script graph and listener bootstra
       `${name} listener count differs between Chrome and Firefox`
     );
   }
+});
+
+// Firefox for Android has no right-click menus, shortcuts or windows. The background
+// script stopped at the first of them, so nothing in the extension worked there.
+test("the background starts in Firefox for Android, which has no menus, shortcuts or windows", async () => {
+  const background = createBackground({ missing: ["contextMenus", "commands", "windows"] });
+  const { context, events, syncStore } = background;
+  context.ExtensionAPI.runtime.getURL = (file) => file;
+  stubCatalog(context);
+  for (const name of ["installed", "startup", "message"]) {
+    assert.equal(events[name].listenerCount, 1, `${name} listener was not installed`);
+  }
+  await emitAndWait(events.installed, { reason: "update" });
+  assert.equal(syncStore.enabled, true);
 });
 
 test("the goodbye page follows the popup's language from install onwards", async () => {
@@ -672,6 +688,25 @@ test("remembering a site stores its preference and current source mode", async (
     ["EUR", "USD"]
   );
   assert.equal(resolved.fromCurrency, "USD");
+});
+
+test("a target synced from another computer that is a website's source leaves its settings usable", async () => {
+  const origin = "https://shop.example";
+  const background = createBackground({
+    sync: { ...DEFAULT_SYNC_SETTINGS, fromCurrency: "AUTO", toCurrency: "USD" },
+    local: { autoConvertSites: { [origin]: true }, siteSourceCurrencies: { [origin]: "USD" } }
+  });
+  stubCatalog(background.context);
+
+  const resolved = await background.context.CurrencySitePreferences.resolveSettingsForOrigin(
+    background.syncStore,
+    origin,
+    ["EUR", "USD"]
+  );
+  assert.equal(resolved.fromCurrency, "AUTO");
+  const result = await background.context.CurrencySettingsService.updateSettings({ enabled: false }, `${origin}/product`);
+  assert.equal(result.ok, true, result.error);
+  assert.equal(background.syncStore.enabled, false);
 });
 
 test("swapping the global currency pair keeps the swapped target", async () => {

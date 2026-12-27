@@ -19,6 +19,94 @@ GitHub's automatically generated source archives contain the tagged commit's sou
 The tag annotations record this distinction. Other release tags identify source
 whose `package.json` declares the release version.
 
+## 2.10.5 - 2026-12-24
+
+The 17 high and 40 medium bugs from the hunt of 2026-12-23.
+
+### Firefox for Android and the popup
+
+- Twinprice works in Firefox for Android again. That browser has no right-click menus or keyboard shortcuts, and the background script stopped at the first of them (`main.js`, `page-actions.js`). Checked with those parts removed from desktop Firefox, not on a phone.
+- A currency chosen with the mouse closes its list. The list opened again over **Convert**, and the next click saved another currency.
+- Every choice under **App theme** and **Language** can be reached with the mouse.
+
+### Prices shops build from several pieces
+
+- Raised cents belong to the price: $49 with a small 99 is 49.99, both on the page and when selected. It was read as 49 or 4,999. Where the digits of a selection cannot be told apart, nothing is offered.
+- The two ends of a price filter are no longer read as one enormous price.
+- 174.7 and 万円 in elements of their own are 1,747,000 yen, not 10,000.
+- The converted price is written where people see it, not into a shop's invisible copy for screen readers (AliExpress, Airbnb, Verkkokauppa, Mailchimp). Such copies are recognized by their shape as well as their name.
+- A shop's own style for the elements inside its prices no longer changes its price. The original and converted price are now `<ccp-original>` and `<ccp-badge>` elements instead of `<span>`.
+
+### Prices in text
+
+- "29 euro", "29 EUROS", "29 Kr" and other currency words are converted in small and capital letters.
+- "iPhone 15 - 999 €" converts only the price, and "20 - 30 €" still both.
+- "iPhone 15 79 990 ₽" is 79,990. Numbers are grouped in twos with spaces only for rupees and taka.
+- "35-40 k€" is 35,000 to 40,000, not 35,000,000.
+- "$100-$200 USD" is in US dollars at both ends on pages of other dollar countries, and the same for other named dollars.
+- Shops in Belarus, Moldova, Jamaica, Trinidad and Tobago, Namibia and Mauritius are no longer converted as Russian, Romanian, US or Indian money when their page language names that country.
+
+### Pages that change
+
+- When a website writes other words over a price, for example "Sold out", the old price leaves. Words before a price that change without a sign of a translator (Google's, Microsoft's or Firefox's) now count as the website's own.
+- On a website set to convert automatically, "No prices found" waits three seconds for late prices, and leaves with the offer when prices convert after all.
+
+### More prices read right
+
+- Both ends of a range convert in "EUR 20-30", "$20-30 each" and "8.98万-12.98万元". The last one gave a negative price.
+- "5'50 €" is 5.50, "1234.567" is 1,234.567 and "₹5 lakh crore" is five trillion rupees. "$49 500 reviews" is no longer read as 49,500.
+- "$20.00 usd" on a Mexican page is in US dollars. "$20 dólares" and "$100 dls" are too.
+- TRY, MAD, RUB and AMD chosen by hand convert "TRY 250" and "250 MAD".
+- Small cents after the euro sign ("1 299€95") belong to the price.
+- Star ratings and product counts ("243 produkter") are no longer converted.
+- Shops on a national domain with `lang="en-US"`, for example in New Zealand, use that country's dollar and no longer ask. This changes a deliberate choice of 2.4.1, and its test.
+
+### Converted prices on the page
+
+- Sorting, a next page, another color or a new currency no longer ends the conversion.
+- A converted price that would be cut off or lie over the next product moves below the price. Where that has no room either, it becomes a "≈" with the amount in its tooltip, or in the tooltip of the button or link it is on.
+- Crossed-out prices stay crossed out, gradient-colored prices get a readable amount, and prices no longer vanish on websites that hide undefined elements.
+- Website scripts that read their own price get only that price: the converted amount now sits in a shadow root. It is therefore no longer copied along with the page's text.
+- Converted prices on buttons and links pass every click on to the website.
+- Prices in popovers, tabs, menus and web components convert when they are shown, and long lists keep converting new products.
+- What a website writes next to a converted price lands where it would have without Twinprice.
+- When morphdom or Idiomorph removes a price and keeps the words before it, the price leaves. This was a rest of the "Sold out" bug above.
+- After many visits to a cached tab, the number on the toolbar button and **Restore original prices** are still there.
+- A script that keeps writing its own price back is left alone. The two wrote over each other about 144 times a second.
+- **Converted only** no longer keeps removed products in memory.
+
+### Notices
+
+- A double click on **Convert prices** no longer converts and undoes at once.
+- Notices and the selection button work while a website's dialog or popover is open, stay in the window on every page, and keep their own look.
+- The rating question says that a report is public, and what it sends, before anything can be sent.
+
+### Popup, welcome page and Firefox
+
+- A typed currency code finds that currency first, in the popup and on the welcome page. RUB and Enter chose the Aruban florin.
+- Saving one currency no longer wipes the text typed in the other box, and the welcome page's menus stay usable from the keyboard.
+- A choice for a website is saved at once, also when its page is busy and the popup closes.
+- The popup follows its tab to another website.
+- A target currency synced from another computer no longer blocks pausing on websites priced in it.
+- Firefox: a page shown again with **Back** follows the settings of now and has its number.
+- Firefox: when its access to a website is off, the popup asks for it and says so, instead of "Automatic conversion is on". The new text is in all fifteen languages; native speakers have not reviewed it.
+
+### Known limits
+
+- "Redmi Note 14 119 990 ₽" is still read as 14,119,990: it is written exactly like that number. "3억5천-5억원" is read wrongly too, and "12'5 €" is not read.
+- A text in a flex or grid row is still split into pieces by a conversion, which can move its words apart.
+- Airbnb's crossed-out old price in a box of its own is not converted.
+- Converted prices on buttons and links have no tooltip about the rate.
+- Chrome's own "on click" website access is not noticed by the popup.
+- Pages with many prices take longer to convert than in 2.10.4: 1,500 product cards about 300 ms instead of 255, 800 prices with raised cents about 170 instead of 150. Most of it is measuring whether an amount would be cut off. An article with 4,000 paragraphs takes the same 76 ms.
+
+### Tests
+
+- New `shop-markup.spec.js` (12 tests), `page-life.spec.js` (11), `page-notices.spec.js` (6) and `popup-regressions.spec.js` (6), one Firefox test, seven unit tests and new cases in `detector.test.js`.
+- The new Chrome tests were run on 2.10.4, where all 35 fail. The memory use of **Converted only** was measured, and has no automated test.
+- 226 unit tests, 205 Chrome tests and 8 Firefox tests pass; none were skipped. Project checks and the Firefox lint are clean.
+- Three Chrome tests failed in two earlier runs on a busy computer: they selected text before the page's settings had loaded, or allowed too little time. They now wait longer; the extension was not changed for them.
+
 ## 2.10.4 - 2026-12-23
 
 ### Prices on pages that change
