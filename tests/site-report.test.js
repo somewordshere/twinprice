@@ -109,7 +109,7 @@ test("Firefox's consent window is told the path and details, and whether the box
   const params = Object.fromEntries(new URL(opened[0].url).searchParams);
   assert.deepEqual(params, {
     site: "shop.example.com", reason: "no-prices", from: "AUTO", detected: "RON", confidence: "high",
-    path: "/basket", include: "1"
+    path: "/basket", include: "1", tab: "4"
   });
   await service.report({ reason: "no-prices", path: "/basket" }, pageSender);
   assert.equal(new URL(opened[1].url).searchParams.has("include"), false);
@@ -174,7 +174,7 @@ test("on Firefox without consent, a page press opens the consent window instead 
   assert.equal(opened[0].type, "popup");
   assert.equal(
     opened[0].url,
-    `${EXTENSION_BASE}popup/report.html?site=shop.example.com&reason=no-currency`
+    `${EXTENSION_BASE}popup/report.html?site=shop.example.com&reason=no-currency&tab=4`
   );
 });
 

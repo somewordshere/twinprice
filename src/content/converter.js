@@ -87,6 +87,8 @@
     "[data-testid*='price' i]",
     "[aria-label*='price' i]"
   ].join(",");
+  // As long as the entrance in styles.css.
+  const ENTRANCE_MS = 360;
   const SPLIT_INTEGER_PATTERN = /^\d+(?:[\s .']\d{3})*[.,]?$/u;
   // The same with the currency before it: "$49", "USD 1,299".
   const SPLIT_MARKED_INTEGER_PATTERN = /^\D{0,6}\d+(?:[\s .,']\d{3})*[.,]?$/u;
@@ -103,6 +105,7 @@
   const MULTI_ITEM_TAGS = new Set(["TABLE", "THEAD", "TBODY", "TFOOT", "UL", "OL", "DL"]);
   const SPLIT_PART_CLASS_PATTERN =
     /(?:^|[-_\s])(?:major|minor|int|integer|dec|decimal|whole|fraction|frac|cents?)(?=$|[-_\s])/i;
+  const BARE_CENTS_CLASS_PATTERN = /price__decimal/;
   // A decimal point or comma in an element of its own: IKEA's
   // <span class="pipcom-price__separator">.</span>.
   const SEPARATOR_ONLY_PATTERN = /^\s*[.,]\s*$/u;
@@ -132,6 +135,8 @@
   const putBack = new WeakMap();
   // Elements whose price the website has crossed out.
   const crossedOut = new WeakSet();
+  // The element a price stands in → when it got its first badge.
+  let enteredAt = new WeakMap();
   // Badge → its whole text, for when only a mark of it is shown.
   const badgeTexts = new WeakMap();
   // Badges not yet checked for being cut off.
@@ -480,7 +485,7 @@
     const meta = activeRateMetaByBase[match.currency] || {};
     return {
       ok: true,
-      original: selectedText,
+      original: match.raw.trim(),
       sourceCurrency: match.currency,
       converted: convertAmount(match.amount, match.currency),
       rateDate: meta.date || null,
@@ -1009,6 +1014,11 @@
       if (elements.size >= MAX_SPLIT_CANDIDATES_PER_SCAN) break;
     }
 
+    for (const element of [...elements]) {
+      const around = findBareSplitPrice(element);
+      if (around) elements.add(around);
+    }
+
     // The innermost candidates first. Neptun's price block holds "29.999 ден.",
     // "21.999 ден." and "48 x haPPy рата 565 ден." in separate blocks whose text
     // runs together ("ден.48"), so planned as one it read as 0.48 denars. Each
@@ -1041,19 +1051,46 @@
       if (!text || text.length > 100 || element.closest("code, pre")) continue;
       const matches = CurrencyDetector.findMatchesForContext(splitPriceText(element, text), element, settings);
       if (!matches.length || elementHasCompletePriceNode(element, matches.length === 1)) continue;
-      plans.push({ element, originalText: text, matches: [matches[0]] });
+      plans.push({ element, originalText: text, matches: [matches[0]], fontSize: sizeOfParts(element) });
     }
     return plans;
+  }
+
+  // A box may have "font-size: 0" against the gaps between its parts, which have sizes of
+  // their own. A badge in it takes the size of the largest part.
+  function sizeOfParts(element) {
+    if (parseFloat(window.getComputedStyle(element).fontSize) >= 1) return null;
+    let largest = 0;
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      if (!walker.currentNode.nodeValue?.trim()) continue;
+      largest = Math.max(largest, parseFloat(window.getComputedStyle(walker.currentNode.parentElement).fontSize) || 0);
+    }
+    return largest ? `${largest}px` : null;
+  }
+
+  // IKEA Sweden's "3 496,50": the point and the cents are in elements of their own, and
+  // nothing says a currency. The element around the parts holds the bare price.
+  function findBareSplitPrice(element) {
+    if (!BARE_CENTS_CLASS_PATTERN.test(element.getAttribute("class") || "") || !leadingSplitFraction(element)) return null;
+    const around = element.parentElement;
+    return around && /^\s*\d[\d\s.,']*$/u.test(around.textContent || "") ? around : null;
   }
 
   function holdsSeveralItems(element) {
     if (MULTI_ITEM_TAGS.has(element.tagName)) return true;
     if (element.tagName !== "TR") return false;
     let cells = 0;
-    for (const child of element.children || []) {
+    for (const child of childElements(element)) {
       if ((child.tagName === "TD" || child.tagName === "TH") && (cells += 1) > 1) return true;
     }
     return false;
+  }
+
+  // Not "children": in a form with a field of that name (travel websites have one), that
+  // is the field.
+  function childElements(element) {
+    return [...(element?.childNodes || [])].filter((node) => node.nodeType === Node.ELEMENT_NODE);
   }
 
   function elementDepth(element) {
@@ -1294,7 +1331,7 @@
     let copy = element;
     for (let level = 0; copy && level < 3; level += 1, copy = copy.parentElement) {
       if (!isScreenReaderCopy(copy)) continue;
-      for (const sibling of copy.parentElement?.children || []) {
+      for (const sibling of childElements(copy.parentElement)) {
         if (sibling === copy || !/\d/.test(sibling.textContent || "")) continue;
         if (sibling.getAttribute("aria-hidden") === "true") return true;
         if (!isScreenReaderCopy(sibling) && isRendered(sibling)) return true;
@@ -1307,7 +1344,7 @@
   function hasScreenReaderCopy(silent) {
     const parent = silent.parentElement;
     if (!parent || parent.closest("[aria-hidden='true']")) return false;
-    for (const sibling of parent.children) {
+    for (const sibling of childElements(parent)) {
       if (
         sibling !== silent &&
         /\d/.test(sibling.textContent || "") &&
@@ -1525,7 +1562,7 @@
       .reduce((count, part) => count + (part.plan ? applyTextPlan(part.plan) : 0), 0);
   }
 
-  function applySplitPlan({ element, originalText, matches }) {
+  function applySplitPlan({ element, originalText, matches, fontSize }) {
     if (!element.isConnected || element.closest(OWNED_SELECTOR) || element.querySelector(OWNED_SELECTOR)) {
       return 0;
     }
@@ -1541,10 +1578,12 @@
     badge.dataset.displayMode = displayMode;
     badge.className = "ccp-conversion";
     badge.style.setProperty("display", "inline", "important");
+    if (fontSize) badge.style.setProperty("font-size", fontSize, "important");
     leaveClicksTo(badge, element);
     badge.appendChild(createConvertedBadge(match, {
       adjacent: displayMode !== "replace",
-      struck: crossedOut.has(element)
+      struck: crossedOut.has(element),
+      container: element
     }));
     if (crossedOut.has(element)) badge.dataset.ccpCrossedOut = "true";
     element.appendChild(badge);
@@ -1578,7 +1617,7 @@
       }
     }
     if (hasLooseText) {
-      const fontSize = window.getComputedStyle(host).fontSize;
+      const fontSize = window.getComputedStyle(badge).fontSize;
       record.styles.push(overrideStyle(badge, "font-size", fontSize));
       record.styles.push(overrideStyle(badge, "visibility", "visible"));
       record.styles.push(overrideStyle(host, "font-size", "0"));
@@ -1603,10 +1642,13 @@
       hadStyleAttribute: element.hasAttribute("style")
     };
     element.style.setProperty(property, value, "important");
+    saved.written = element.style.getPropertyValue(property);
     return saved;
   }
 
-  function restoreStyle({ element, property, value, priority, hadStyleAttribute }) {
+  // What the website has set itself since then stays.
+  function restoreStyle({ element, property, value, priority, hadStyleAttribute, written }) {
+    if (element.style.getPropertyValue(property) !== written || element.style.getPropertyPriority(property) !== "important") return;
     if (value) element.style.setProperty(property, value, priority);
     else element.style.removeProperty(property);
     if (!hadStyleAttribute && element.getAttribute("style") === "") element.removeAttribute("style");
@@ -1640,19 +1682,27 @@
     if (badge) {
       const struck = Boolean(container && crossedOut.has(container));
       if (struck) wrapper.dataset.ccpCrossedOut = "true";
-      wrapper.append(createConvertedBadge(match, { adjacent: displayMode !== "replace", struck }));
+      wrapper.append(createConvertedBadge(match, { adjacent: displayMode !== "replace", struck, container }));
       unfitted.push(wrapper);
     }
     conversionRegistry.add(wrapper);
     return wrapper;
   }
 
-  function createConvertedBadge(match, { adjacent, struck = false }) {
+  // A price the website writes again and again: only its first badge has an entrance.
+  function hasEntered(container) {
+    if (!container) return false;
+    if (!enteredAt.has(container)) enteredAt.set(container, Date.now());
+    return Date.now() - enteredAt.get(container) > ENTRANCE_MS;
+  }
+
+  function createConvertedBadge(match, { adjacent, struck = false, container = null }) {
     const converted = document.createElement("ccp-badge");
     converted.className = "ccp-badge";
     writeBadgeText(converted, `≈ ${convertAmount(match.amount, match.currency)}`);
     converted.title = conversionTitle(match.currency);
     if (struck) converted.style.setProperty("text-decoration", "line-through", "important");
+    if (hasEntered(container)) converted.dataset.ccpEntered = "true";
     applyConvertedAppearance(converted, { adjacent });
     return converted;
   }
@@ -2133,7 +2183,7 @@
       for (const property of properties) element.style.removeProperty(property);
       if (element.getAttribute("style") === "") element.removeAttribute("style");
     };
-    for (const child of host.children) {
+    for (const child of childElements(host)) {
       if (child !== badge && isSet(child, "display", "none")) clear(child, "display");
     }
     if (isSet(host, "font-size", "0px") && isSet(host, "visibility", "hidden")) {
@@ -2260,6 +2310,7 @@
   }
 
   function clearConversions() {
+    enteredAt = new WeakMap();
     cancelPendingConversion();
     writeToPage(removeConversionsOnly);
     stopWatching();

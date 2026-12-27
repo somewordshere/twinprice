@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-function createRateService({ cache, fetchImpl }) {
+function createRateService({ cache, fetchImpl, catalog, sync = {} }) {
   const storage = { ratesCache: cache };
   const context = vm.createContext({
     Date,
@@ -19,11 +19,12 @@ function createRateService({ cache, fetchImpl }) {
     CurrencyCatalog: { CURRENCY_CODES: ["EUR", "USD", "PLN"] },
     CurrencyCatalogService: {
       async getCurrencies() {
-        return { currencies: ["EUR", "USD", "PLN"].map((code) => ({ code })) };
+        return catalog || { currencies: ["EUR", "USD", "PLN"].map((code) => ({ code })) };
       }
     },
     ExtensionAPI: {
       storage: {
+        sync: { async get() { return sync; } },
         local: {
           async get() { return { ratesCache: storage.ratesCache }; },
           async set(value) { storage.ratesCache = value.ratesCache; }
@@ -196,4 +197,47 @@ test("rates dated in the future are fetched again, since the clock was set back"
   assert.equal(fetches, 2);
   assert.equal(fresh.stale, false);
   assert.ok(Date.parse(online.storage.ratesCache.bases.EUR.fetchedAt) <= Date.now());
+});
+
+test("a saved currency outside the built-in list gets its rates while the provider's list is missing", async () => {
+  const urls = [];
+  const { service } = createRateService({
+    cache: null,
+    sync: { fromCurrency: "AUTO", toCurrency: "ISK" },
+    catalog: { builtIn: true, currencies: ["EUR", "USD"].map((code) => ({ code })) },
+    fetchImpl: async (url) => {
+      urls.push(url);
+      return { ok: true, status: 200, json: async () => [
+        { base: "USD", quote: "EUR", rate: 0.9 }, { base: "USD", quote: "ISK", rate: 126 }
+      ] };
+    }
+  });
+  assert.equal((await service.getRates("USD")).rates.ISK, 126);
+  assert.match(urls[0], /quotes=EUR,ISK/);
+  assert.equal((await service.getRates("ISK")).ok, true, "as the source too");
+});
+
+test("rates that lack a currency they had before are asked for again after an hour", async () => {
+  let complete = false;
+  let fetches = 0;
+  const cache = cacheFromDaysAgo(1);
+  cache.bases.EUR.catalogSignature = "EUR,USD,PLN";
+  const { service, storage } = createRateService({
+    cache,
+    fetchImpl: async () => {
+      fetches += 1;
+      return { ok: true, status: 200, json: async () => [
+        { base: "EUR", quote: "USD", rate: 1.2 }, ...(complete ? [{ base: "EUR", quote: "PLN", rate: 4.3 }] : [])
+      ] };
+    }
+  });
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+  await service.getRates("EUR");
+  await settle();
+  assert.equal((await service.getRates("EUR")).rates.PLN, undefined);
+  assert.equal(fetches, 1);
+  complete = true;
+  storage.ratesCache.bases.EUR.fetchedAt = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+  assert.equal((await service.getRates("EUR")).rates.PLN, 4.3);
+  assert.equal(fetches, 2);
 });

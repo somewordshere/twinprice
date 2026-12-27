@@ -35,7 +35,11 @@
   async function start() {
     activateButton.addEventListener("click", activateOpenTabs);
     finishButton.addEventListener("click", finish);
-    currencySelect.addEventListener("change", currencySaver.save);
+    currencySelect.addEventListener("change", () => {
+      // At once, not when it is saved: a change of the language draws the menu again.
+      selectedCurrency = currencySelect.value;
+      currencySaver.save();
+    });
     languageSelect.addEventListener("change", () => {
       applyLanguage(languageSelect.value);
       languageSaver.save();

@@ -25,6 +25,16 @@
       "background/main.js"
     ]
   },
+  "commands": {
+    "convert-page": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+Y",
+        "mac": "Command+Shift+Y",
+        "linux": "Alt+Shift+Y"
+      },
+      "description": "__MSG_commandConvertPage__"
+    }
+  },
   "browser_specific_settings": {
     "gecko": {
       "id": "currency-converter-pro@somewordshere",

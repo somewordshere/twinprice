@@ -2263,4 +2263,69 @@ for (const [hostname, lang, bodyText, price] of [
   assert.equal(pageDetector.findCurrencyMatches(price).length, 0, `${price} on ${hostname}`);
 }
 
+// The low findings of the hunt of 2026-12-23. The price class is where bare numbers count.
+{
+  const reader = (lang, currency) => {
+    const pageDetector = detectorForDocument({
+      lang, hostname: "www.example.com", jsonLd: [{ priceCurrency: currency }]
+    });
+    return (text, className = "", fromCurrency = "AUTO") => pageDetector.findMatchesForContext(
+      text, element(className, text), { fromCurrency, toCurrency: "XXX" }
+    ).map(({ amount, currency: code }) => `${amount} ${code}`).join(" + ");
+  };
+  const american = reader("en-US", "USD");
+  const swedish = reader("sv-SE", "SEK");
+  const danish = reader("da-DK", "DKK");
+  const german = reader("de-DE", "EUR");
+  const french = reader("fr-FR", "EUR");
+  const swiss = reader("de-CH", "CHF");
+  const egyptian = reader("ar-EG", "EGP");
+  for (const [read, text, expected, className] of [
+    // Sterling and the Sudanese pound share Egypt's word.
+    [egyptian, "100 جنيه إسترليني", "100 GBP"],
+    [egyptian, "100 جنيه استرليني", "100 GBP"],
+    [egyptian, "100 جنيه سوداني", ""],
+    [egyptian, "100 جنيه", "100 EGP"],
+    // A street, a state and a clothing size are no millions.
+    [american, "$1,500 Mill Valley", "1500 USD"],
+    [american, "$1,200 Mill St", "1200 USD"],
+    [american, "$15 MN residents", "15 USD"],
+    [american, "Mens tee $19.99 M Black", "19.99 USD"],
+    [american, "$45 M 10-12", "45 USD"],
+    [american, "$5 M", "5000000 USD"],
+    [american, "$2.35 M Series A", "2350000 USD"],
+    [american, "$5 mill", "5000000 USD"],
+    // A date, a time, a score and a number of pieces in a price element.
+    [american, "12/24/2026", "", "price"],
+    [american, "10:30", "", "price"],
+    [american, "4.8 / 5", "", "price"],
+    [american, "3 x 19.99", "19.99 USD", "price"],
+    [american, "19.99", "19.99 USD", "price"],
+    [american, "11.6\"", "", "price-labels"],
+    [american, "18”", "", "price-labels"],
+    [american, "“19.99”", "19.99 USD", "price"],
+    // Öre after a colon.
+    [swedish, "12:90 kr", "12.9 SEK"],
+    [swedish, "Pris 1 299:50 kr", "1299.5 SEK"],
+    [swedish, "129:- kr", "129 SEK"],
+    // Minus signs.
+    [swiss, "CHF-25.00", "-25 CHF"],
+    [egyptian, "\u061c-\u200f٢٥٫٠٠ ج.م.\u200f", "-25 EGP"],
+    [reader("en-IN", "INR"), "Rs-299", "299 INR"],
+    // Punctuation and notes around a price.
+    [american, "$1,299.99.", "1299.99 USD"],
+    [american, "$9.99²", "9.99 USD"],
+    [american, "$5.00,$6.00", "5 USD + 6 USD"],
+    [american, "$2.5-million", "2500000 USD"],
+    [german, "20 euro cents", "0.2 EUR"],
+    [german, "9,99 €¹", "9.99 EUR"],
+    [german, "10,-€-20,-€", "10 EUR + 20 EUR"],
+    [french, "1 299 CNY", "1299 CNY"],
+    [danish, "kr. 99-kr. 149", "99 DKK + 149 DKK"],
+    // How much a rate moved.
+    [swiss, "CHF+0.06420%", ""],
+    [american, "USD/CHF+0.06420%", ""]
+  ]) assert.equal(read(text, className), expected, text);
+}
+
 console.log("detector tests passed");

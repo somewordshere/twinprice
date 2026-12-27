@@ -209,3 +209,21 @@ test("rate history dated in the future is fetched again, since the clock was set
   await restarted.getHistory("USD", "EUR");
   assert.equal(fetchCount, 2);
 });
+
+test("a stored trend older than seven days is not shown when the request fails", async () => {
+  const pairAged = (days) => ({
+    rateHistoryCache: {
+      version: 1,
+      pairs: {
+        "USD:EUR": {
+          fetchedAt: new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString(),
+          points: SERIES.map(({ date, rate }) => ({ date, rate }))
+        }
+      }
+    }
+  });
+  const ask = (days) => loadService({ store: pairAged(days), fetchImpl: async () => { throw new Error("offline"); } })
+    .service.getHistory("USD", "EUR");
+  assert.equal((await ask(6)).ok, true);
+  assert.equal((await ask(60)).ok, false);
+});

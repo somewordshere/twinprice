@@ -19,6 +19,73 @@ GitHub's automatically generated source archives contain the tagged commit's sou
 The tag annotations record this distinction. Other release tags identify source
 whose `package.json` declares the release version.
 
+## 2.10.6 - 2026-12-28
+
+40 of the 42 low bugs from the hunt of 2026-12-23. The other two are under "Known limits".
+
+### Prices in text
+
+- "100 جنيه إسترليني" is in pounds sterling, not Egyptian pounds. Sudanese pounds are left alone.
+- "$1,500 Mill Valley", "$15 MN residents" and "Mens tee $19.99 M Black" are no longer read in millions. "$5 M" and "$2.35 M Series A" still are.
+- Dates, times, scores and "3 x" in an element with "price" in its class are not prices.
+- Swedish "12:90 kr" is 12.90, not 90.
+- The minus sign stays in "CHF-25.00" and in Arabic refunds.
+- "$9.99²", "$1,299.99.", "$5.00,$6.00", "20 euro cents", "10,-€-20,-€", "kr. 99-kr. 149" and "$2.5-million" are read right.
+- IKEA Sweden's sale prices with öre ("3 496,50") convert. Screen sizes in a filter (11.6") and the daily change of an exchange rate (+0.06420%) do not.
+
+### Converted prices on the page
+
+- A website that moves its whole page on every frame no longer keeps the processor busy after converting. With 1,500 prices the page was busy for about 3.4 of 4 seconds and is now busy for 0.7 to 1.0, close to the 0.5 to 0.7 without converting. On a fast, idle computer the frame rate hardly changes (128 to 138 a second before, 144 now). The end of the entrance animation kept every converted price on a layer of its own (`styles.css`). Style changes of one element are now read at most once a second (`mutation-root-scheduler.js`).
+- A price that a website keeps rewriting plays its entrance once, not every time.
+- **Restore original prices** and **Converted only** leave what the website has hidden or shown inside a price since.
+- A form field named "children", as travel websites have, no longer stops the conversion.
+- A price in a box with `font-size: 0` gets a converted price that can be seen.
+
+### Notices and the selection button
+
+- The keyboard focus stays on a notice's button after it is pressed, so Escape still closes the prompt. Enter works on websites that block it.
+- The prompt names every currency it converted, and the ones without a rate.
+- The rating question stays while it is pointed at or focused.
+- The selection button stays when something else on the page scrolls, is in the right place on zoomed pages, and a second result is no longer closed by the first one's timer.
+- Converting a long selection from the right-click menu shows the price, not the whole text.
+- Notices read correctly on right-to-left pages, scroll in very short windows, are not printed, and keep long website names clear of the button. The ticked address box can be told from an empty one in high contrast mode.
+
+### Popup and welcome page
+
+- Escape in an open currency list closes the list, not the popup.
+- Clicking a currency box again and typing replaces the old code. It was added to it.
+- A target currency that has no rate today stays chosen when another setting changes.
+- On a page that cannot be converted, the popup asks for a source currency instead of promising an amount box that is not there. The new sentence is in all fifteen languages; native speakers have not reviewed it.
+- The chosen entry in a list and the currency symbols are readable in the dark theme.
+- On the welcome page, changing the language no longer brings back the old currency while the new one is being saved.
+- A webpage whose address ends in ".pdf" is no longer called a PDF once the page has said what it is.
+
+### Rates and settings
+
+- A saved currency outside the built-in 60 converts while the provider's currency list cannot be loaded.
+- While a new currency is checked on a slow connection, other websites no longer wait for it. The website where it was changed still does, so that a popup opened again shows the new choice.
+- Rates that lack a currency they had before are asked for again after an hour, not 18.
+- The seven-day trend is no longer shown from a stored answer older than seven days.
+- "Prices converted since" uses the local date.
+
+### Firefox
+
+- On Linux the shortcut is Alt+Shift+Y, because Ctrl+Shift+Y opens Firefox's Downloads there. The popup shows the key the browser really uses, in Chrome too, and none when it was removed.
+- After a first report confirmed in Twinprice's window, the page knows that it was sent and does not send it again.
+
+### Known limits
+
+- A report from Firefox still carries `Origin: moz-extension://<id>`, with an id that is different in every installation. Firefox adds it by itself and the server requires it, so the extension alone cannot change it. The privacy policy still says that reports carry no identifier.
+- On a server-made React page converted before React starts, React can draw the page again and drop text already typed. Waiting for the page to finish loading would delay prices on every visit, and would not help where React starts later.
+- 1,500 product cards take about 3 to 5% longer to convert than in 2.10.5 (median 826 ms against 782 and 801 for two copies of 2.10.5 in the same run).
+- The Linux shortcut was checked in the built manifest, not on Linux.
+
+### Tests
+
+- 24 new Chrome tests in `page-notices`, `page-changes`, `shop-markup` and `popup-regressions`, nine new unit tests, new cases in `detector.test.js`, and a longer Firefox report test. All 24 Chrome tests and the nine unit tests fail on 2.10.5. The detector test fails there too, at its first new case; the cases after it were not run one by one. The Firefox test was not run on 2.10.5.
+- 235 unit tests, 229 Chrome tests and 8 Firefox tests pass; none were skipped. Project checks and the Firefox lint are clean.
+- Two service worker and report tests expected details that changed on purpose (how often the currency list is read, and the tab number in the consent window's address) and were updated.
+
 ## 2.10.5 - 2026-12-24
 
 The 17 high and 40 medium bugs from the hunt of 2026-12-23.

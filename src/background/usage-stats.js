@@ -10,8 +10,11 @@
     // overwriting the other's count.
     let pendingWrite = Promise.resolve();
 
+    // The day where the person is, as the popup shows it.
     function today() {
-      return now().toISOString().slice(0, 10);
+      const date = now();
+      return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+        .map((part) => String(part).padStart(2, "0")).join("-");
     }
 
     async function read() {

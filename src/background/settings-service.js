@@ -9,6 +9,11 @@
     catalogSnapshot = global.CurrencyCatalogSnapshot,
     resolveLocale = () => global.navigator?.language
   }) {
+    // One change after the other, in the order they were made.
+    let pendingUpdate = Promise.resolve();
+    // How many of them each website, or the popup without one, still waits for.
+    const updatesUnderWay = new Map();
+
     async function initializeDefaults() {
       const catalog = await keepSavedCurrencies(await resolveService(catalogService, "catalog").getCurrencies());
       const supportedCodes = catalog.currencies.map((currency) => currency.code);
@@ -28,6 +33,7 @@
     }
 
     async function getSettings(originValue) {
+      await waitForOwnUpdates(originValue);
       await sitePreferences.waitForMutations();
       const catalog = await getCatalogSnapshot();
       const supportedCodes = catalog.currencies.map((currency) => currency.code);
@@ -62,10 +68,44 @@
       if (!payload || typeof payload !== "object") {
         return { ok: false, error: "Invalid settings.", errorKey: "error.invalidSettings" };
       }
-      return sitePreferences.runMutation(() => updateSettingsWithinMutation(payload, originValue));
+      const update = pendingUpdate.then(async () => {
+        const checked = await fetchRatesToCheck(payload, originValue);
+        return sitePreferences.runMutation(() => updateSettingsWithinMutation(payload, originValue, checked));
+      });
+      pendingUpdate = update.catch(() => {});
+      const site = siteKey(originValue);
+      updatesUnderWay.set(site, (updatesUnderWay.get(site) || 0) + 1);
+      try {
+        return await update;
+      } finally {
+        updatesUnderWay.set(site, updatesUnderWay.get(site) - 1);
+        if (!updatesUnderWay.get(site)) updatesUnderWay.delete(site);
+      }
     }
 
-    async function updateSettingsWithinMutation(payload, originValue) {
+    function siteKey(originValue) {
+      return sitePreferences.normalizeSite(originValue)?.origin || "";
+    }
+
+    // Where the currency was changed, the answer is the new one, also in a popup that was
+    // closed and opened again. Other websites do not wait for it.
+    async function waitForOwnUpdates(originValue) {
+      if (updatesUnderWay.has(siteKey(originValue))) await pendingUpdate;
+    }
+
+    // Every tab and the popup wait for a mutation to end, and a slow connection takes up
+    // to 15 seconds. So the rates that a new pair is checked against are fetched before it.
+    async function fetchRatesToCheck(payload, originValue) {
+      if (!("fromCurrency" in payload) && !("toCurrency" in payload)) return null;
+      const { settings, pairChanged } = await readUpdate(payload, originValue);
+      if (!pairChanged || settings.fromCurrency === "AUTO" || settings.fromCurrency === settings.toCurrency) return null;
+      return {
+        base: settings.fromCurrency,
+        rates: await resolveService(rateService, "rate").getRates(settings.fromCurrency)
+      };
+    }
+
+    async function readUpdate(payload, originValue) {
       const catalog = await getCatalogSnapshot();
       const supportedCodes = catalog.currencies.map((currency) => currency.code);
       const globalSettings = await getGlobalSettings(supportedCodes);
@@ -78,15 +118,23 @@
         { ...currentSettings, ...payload },
         supportedCodes
       );
+      const pairChanged = settings.fromCurrency !== currentSettings.fromCurrency ||
+        settings.toCurrency !== currentSettings.toCurrency;
+      return { supportedCodes, globalSettings, currentSettings, settings, pairChanged };
+    }
+
+    async function updateSettingsWithinMutation(payload, originValue, checked) {
+      const { supportedCodes, globalSettings, currentSettings, settings, pairChanged } =
+        await readUpdate(payload, originValue);
 
       if (settings.fromCurrency === settings.toCurrency) {
         return { ok: false, error: "Choose two different currencies.", errorKey: "popup.validateDifferent" };
       }
 
-      const pairChanged = settings.fromCurrency !== currentSettings.fromCurrency ||
-        settings.toCurrency !== currentSettings.toCurrency;
       if (pairChanged && settings.fromCurrency !== "AUTO") {
-        const rates = await resolveService(rateService, "rate").getRates(settings.fromCurrency);
+        const rates = checked?.base === settings.fromCurrency
+          ? checked.rates
+          : await resolveService(rateService, "rate").getRates(settings.fromCurrency);
         if (!rates?.ok) {
           return {
             ok: false,
@@ -134,6 +182,7 @@
     }
 
     async function rememberSite(originValue) {
+      await waitForOwnUpdates(originValue);
       return sitePreferences.remember(originValue, async () => {
         const catalog = await getCatalogSnapshot();
         const supportedCodes = catalog.currencies.map((currency) => currency.code);

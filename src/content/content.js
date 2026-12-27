@@ -72,11 +72,16 @@
       return;
     }
     if (message?.type === M.GET_PAGE_STATE) {
-      sendResponse({ ok: true, ...readPageState() });
+      sendResponse({ ok: true, contentType: document.contentType, ...readPageState() });
       return;
     }
     if (message?.type === M.REPORT_SENT) {
-      sentReports.add(typeof message.address === "string" ? message.address : "");
+      // From the consent window: another page may have opened in this tab since.
+      const page = `${location.hostname}${CurrencyPageAddress.pathOf(location.href) || ""}`;
+      if (message.page === undefined || message.page === page) {
+        sentReports.add(typeof message.address === "string" ? message.address : "");
+        CurrencyPageUi.confirmReportSent();
+      }
       sendResponse({ ok: true });
       return;
     }
@@ -784,7 +789,7 @@
       : "";
     CurrencyPageUi.showToast(
       result?.ok
-        ? `${text} (${result.sourceCurrency}) = ${result.converted}.${stale}`
+        ? `${result.original} (${result.sourceCurrency}) = ${result.converted}.${stale}`
         : result?.error || t("toast.selectionFailed")
     );
     return result;

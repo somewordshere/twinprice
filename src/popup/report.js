@@ -10,6 +10,7 @@
   const site = params.get("site") || "";
   const reason = params.get("reason") || "failed";
   const path = params.get("path") || "";
+  const tabId = Number(params.get("tab"));
   const details = {
     from: params.get("from"),
     detected: params.get("detected"),
@@ -72,6 +73,12 @@
       }
     }
     if (result?.ok) {
+      // So that the page does not offer the same report again.
+      if (tabId) {
+        ExtensionAPI.tabs.sendMessage(tabId, {
+          type: M.REPORT_SENT, page: `${site}${path}`, address: addressInput.checked ? path : ""
+        }).catch(() => {});
+      }
       sendButton.hidden = true;
       addressRow.hidden = true;
       cancelButton.textContent = t("page.report.close");

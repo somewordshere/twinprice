@@ -260,3 +260,39 @@ test("a restarted lifecycle flushes independently of an older pending flush", as
   ]);
   scheduler.stop();
 });
+
+// Scroll effects write a style on every frame, often around the whole page.
+test("an element restyled again and again is read at once and then once a second", async () => {
+  const { create, observers } = loadScheduler();
+  const body = element("body");
+  const wrapper = element("wrapper", body);
+  let reads = 0;
+  const scheduler = create({ rootProvider: () => body, onFlush: () => { reads += 1; }, fallbackDelay: 0 });
+  scheduler.start(body);
+  const started = Date.now();
+  while (Date.now() - started < 1300) {
+    observers[0].callback([{ type: "attributes", attributeName: "style", target: wrapper }]);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(reads, 2);
+  // Other attributes and texts are not held back.
+  observers[0].callback([{ type: "attributes", attributeName: "hidden", target: wrapper }]);
+  await scheduler.flushNow();
+  assert.equal(reads, 3);
+  scheduler.stop();
+});
+
+test("a form with a field named children is walked like any other element", () => {
+  const { create, observers } = loadScheduler();
+  const body = element("body");
+  const form = element("form", body);
+  const host = element("host");
+  host.shadowRoot = { name: "shadow", nodeType: 11, children: [] };
+  form.childNodes = [host];
+  form.children = { nodeType: 1, name: "field" };
+  const scheduler = create({ rootProvider: () => body, onFlush: () => {}, fallbackDelay: 10000 });
+  scheduler.start(body);
+  assert.equal(observers[0].observed.includes(host.shadowRoot), true);
+  scheduler.stop();
+});

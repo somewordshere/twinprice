@@ -660,8 +660,9 @@ test("default settings service resolves swapped provider globals after worker lo
   assert.equal(result.ok, true);
   assert.equal(result.settings.fromCurrency, "USD");
   assert.equal(result.settings.toCurrency, "ZZZ");
-  assert.equal(cachedCatalogCalls, 1);
-  assert.equal(refreshedCatalogCalls, 1);
+  // Once for the rates the pair is checked against and once when it is saved.
+  assert.equal(cachedCatalogCalls, 2);
+  assert.equal(refreshedCatalogCalls, 2);
   assert.equal(rateCalls, 1);
   assert.equal(background.syncStore.toCurrency, "ZZZ");
 });
@@ -1306,4 +1307,38 @@ test("Firefox site status rejects protected pages and PDF viewers", async () => 
   const pdf = await context.CurrencySitePreferences.getStatus("https://files.example/invoice.pdf");
   assert.match(pdf.error, /PDF viewer/);
   assert.equal(pdf.errorKey, "access.pdf");
+});
+
+test("while a new pair's rates are loading, other tabs are answered and later changes keep their order", async () => {
+  const background = createBackground({ sync: { ...DEFAULT_SYNC_SETTINGS } });
+  let answer;
+  const rates = new Promise((resolve) => { answer = resolve; });
+  stubCatalog(background.context, ["CHF", "EUR", "USD"], { getRates: () => rates });
+  const service = background.context.CurrencySettingsService;
+  const first = service.updateSettings({ fromCurrency: "CHF" }, "https://shop.example");
+  const second = service.updateSettings({ fromCurrency: "AUTO" }, "https://shop.example");
+  const waited = await Promise.race([
+    service.getSettings("https://other.example"),
+    new Promise((resolve) => setTimeout(() => resolve("waited"), 200))
+  ]);
+  assert.equal(waited.settings?.fromCurrency, "AUTO");
+  // On the website itself, a popup opened again shows what was chosen last.
+  let shown = null;
+  const reopened = service.getSettings("https://shop.example").then((result) => { shown = result; });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(shown, null);
+  answer({ ok: true, rates: { CHF: 1, EUR: 1.08 } });
+  assert.equal((await first).settings.fromCurrency, "CHF");
+  assert.equal((await second).settings.fromCurrency, "AUTO");
+  await reopened;
+  assert.equal(shown.settings.fromCurrency, "AUTO");
+  assert.equal(background.syncStore.fromCurrency, "AUTO");
+});
+
+test("Firefox for Linux gets a shortcut of its own, and the others keep theirs", () => {
+  const keys = (manifest) => manifest.commands["convert-page"].suggested_key;
+  const { linux, ...others } = keys(firefoxManifest);
+  assert.equal(linux, "Alt+Shift+Y");
+  assert.deepEqual(others, keys(baseManifest));
+  assert.equal(firefoxManifest.commands["convert-page"].description, baseManifest.commands["convert-page"].description);
 });

@@ -6,6 +6,8 @@
   // websites never define some of their element names, so the looks become rare and end.
   const DEFINITION_CHECKS_MS = [500, 1000, 2000, 4000, 8000, 15000, 30000, 60000];
   const MAX_UNDEFINED_ELEMENTS = 2000;
+  // Scroll effects write "style" and "class" on every frame, often around the whole page.
+  const ATTRIBUTE_READ_EVERY_MS = 1000;
 
   function create({
     windowRef = global.window || global,
@@ -34,6 +36,10 @@
     let undefinedElements = new Set();
     let definitionTimer = null;
     let definitionChecks = 0;
+    // Element → when a change of its "style" or "class" was last followed by a read.
+    let restyledAt = new WeakMap();
+    const restyledAgain = new Set();
+    let restyledTimer = null;
 
     // Starting again on the root already watched does nothing. Another root takes over:
     // Turbo and htmx replace the whole <body>, and the old one never changes again.
@@ -62,6 +68,10 @@
       cancelScheduledFlush();
       pendingRoots.clear();
       observedRoots = new WeakSet();
+      restyledAt = new WeakMap();
+      restyledAgain.clear();
+      if (restyledTimer !== null) windowRef.clearTimeout(restyledTimer);
+      restyledTimer = null;
       undefinedElements = new Set();
       if (definitionTimer !== null) windowRef.clearTimeout(definitionTimer);
       definitionTimer = null;
@@ -71,6 +81,7 @@
       if (!active) return;
       onBeforeMutations?.(mutations, controller);
       for (const mutation of mutations) {
+        if (mutation.type === "attributes" && isRestyledAgain(mutation)) continue;
         if (mutation.type === "characterData" || mutation.type === "attributes") {
           queue(mutation.target);
           continue;
@@ -79,6 +90,31 @@
           observeOpenShadowRoots(node);
           queue(node);
         }
+      }
+    }
+
+    // The first change is read at once, and the ones that follow within a second together
+    // at its end.
+    function isRestyledAgain({ target, attributeName }) {
+      if (attributeName !== "style" && attributeName !== "class") return false;
+      if (restyledAgain.has(target)) return true;
+      const now = Date.now();
+      if (now - (restyledAt.get(target) ?? -Infinity) >= ATTRIBUTE_READ_EVERY_MS) {
+        restyledAt.set(target, now);
+        return false;
+      }
+      restyledAgain.add(target);
+      if (restyledTimer === null) restyledTimer = windowRef.setTimeout(readRestyled, ATTRIBUTE_READ_EVERY_MS);
+      return true;
+    }
+
+    function readRestyled() {
+      restyledTimer = null;
+      const targets = [...restyledAgain];
+      restyledAgain.clear();
+      for (const target of targets) {
+        restyledAt.set(target, Date.now());
+        if (target.isConnected !== false) queue(target);
       }
     }
 
@@ -292,7 +328,9 @@
   }
 
   function pushChildren(root, stack) {
-    const children = root?.children;
+    let children = root?.children;
+    // In a form, a field named "children" stands in its place.
+    if (children?.nodeType) children = [...root.childNodes].filter((node) => node.nodeType === ELEMENT_NODE);
     if (!children) return;
     for (let index = 0; index < children.length; index += 1) stack.push(children[index]);
   }

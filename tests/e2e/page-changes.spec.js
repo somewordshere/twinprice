@@ -443,3 +443,41 @@ test("Undo on a page left open while the extension was updated puts the prices b
   await expect(shop.locator("#price")).toHaveText("$25.00");
   await expect(shop.locator(".ccp-toast")).toHaveCount(0);
 });
+
+// The low findings of the hunt of 2026-12-23.
+test("a form with a field named children does not stop the conversion", async ({ context, extensionWorker }) => {
+  await seedExtension(extensionWorker);
+  const shop = await openShop(context, `<p id="x">$20.00</p>
+    <form><span aria-hidden="true">Room $30.00</span><input type="hidden" name="children" value="2"></form>`);
+  expect((await convert(extensionWorker)).ok).toBe(true);
+  await expect(shop.locator("#x .ccp-badge")).toHaveCount(1);
+});
+
+test("Restore leaves what the website hid or showed inside a price since then", async ({ context, extensionWorker }) => {
+  await seedExtension(extensionWorker, { settings: { displayMode: "replace" } });
+  const shop = await openShop(context,
+    '<p class="price" id="x"><b>$</b><span>30</span><i id="unit">.00</i><u id="note" style="display: none;"> each</u></p>');
+  await convert(extensionWorker);
+  await expect(shop.locator("#x .ccp-badge")).toHaveCount(1);
+  await shop.evaluate(() => {
+    document.getElementById("unit").style.display = "none";
+    document.getElementById("note").style.display = "";
+  });
+  await shop.waitForTimeout(500);
+  await restore(extensionWorker);
+  await expect.poll(() => shop.locator("#x").evaluate((element) => element.innerText)).toBe("$30 each");
+});
+
+test("converted prices enter once, and hold no animation after that", async ({ context, extensionWorker }) => {
+  await seedExtension(extensionWorker);
+  const shop = await openShop(context, '<p id="x">$20.00</p>');
+  await shop.evaluate(() => { window.node = document.getElementById("x").firstChild; });
+  await convert(extensionWorker);
+  const running = () => shop.locator(".ccp-badge").evaluate((badge) => badge.getAnimations().length);
+  await expect(shop.locator(".ccp-badge")).toHaveCount(1);
+  await shop.waitForTimeout(700);
+  expect(await running()).toBe(0);
+  await shop.evaluate(() => { window.node.data = "$30.00"; });
+  await expect(shop.locator("#x")).toHaveText(/27,00/);
+  expect(await running()).toBe(0);
+});

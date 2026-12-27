@@ -164,3 +164,126 @@ test("the welcome page's menus can be used from the keyboard", async ({ context,
   await expect.poll(() => stored(extensionWorker, "language")).toBe("de");
   await expect(currency).toHaveValue("USD");
 });
+
+// The low findings of the same hunt.
+test("Escape in an open currency list closes the list and not the popup", async ({ context, extensionWorker, extensionId }) => {
+  await seed(extensionWorker);
+  const popup = await openPopupForPage(context, extensionId, await openShop(context));
+  await popup.evaluate(() => window.addEventListener("keydown", (event) => { window.taken = event.defaultPrevented; }));
+  const search = popup.locator("#toCurrencySearch");
+  await search.click();
+  await search.press("Escape");
+  await expect(search).toHaveAttribute("aria-expanded", "false");
+  // The browser closes a popup on every Escape that the page leaves to it.
+  expect(await popup.evaluate(() => window.taken)).toBe(true);
+  await search.press("Escape");
+  expect(await popup.evaluate(() => window.taken)).toBe(false);
+});
+
+test("a second currency typed into the same box replaces the first one", async ({ context, extensionWorker, extensionId }) => {
+  await seed(extensionWorker);
+  const popup = await openPopupForPage(context, extensionId, await openShop(context));
+  const search = popup.locator("#toCurrencySearch");
+  for (const code of ["CAD", "NAD"]) {
+    await search.click();
+    await popup.waitForTimeout(200);
+    await popup.keyboard.type(code);
+    await popup.keyboard.press("Enter");
+    await expect(popup.locator("#toCurrency")).toHaveValue(code);
+    await expect.poll(() => stored(extensionWorker, "toCurrency")).toBe(code);
+  }
+});
+
+test("a currency without a rate today stays chosen", async ({ context, extensionWorker, extensionId }) => {
+  await seedExtension(extensionWorker, {
+    settings: { fromCurrency: "USD", toCurrency: "PLN", language: "en" },
+    provider: { ratesByBase: { ...RATES_BY_BASE, USD: { USD: 1, EUR: 0.9, CHF: 0.8 } } }
+  });
+  const popup = await openPopupForPage(context, extensionId, await openShop(context));
+  await expect(popup.locator("#toCurrencySearch")).toHaveValue("PLN");
+  await popup.waitForTimeout(500);
+  await expect(popup.locator("#toCurrency")).toHaveValue("PLN");
+});
+
+test("on a browser page the popup asks for a source currency before it offers an amount", async ({ context, extensionWorker, extensionId }) => {
+  await seed(extensionWorker);
+  const page = await context.newPage();
+  await page.goto("chrome://version");
+  const popup = await openPopupForPage(context, extensionId, page);
+  await expect(popup.locator("#quickConverter")).toBeHidden();
+  await expect(popup.locator("body")).toContainText("Choose a source currency to convert an amount.");
+  await expect(popup.locator("body")).not.toContainText("You can still convert a custom amount");
+});
+
+test("the chosen currency can be read in the dark theme", async ({ context, extensionWorker, extensionId }) => {
+  await seed(extensionWorker, { settings: { theme: "dark" } });
+  const popup = await openPopupForPage(context, extensionId, await openShop(context));
+  await popup.locator("#toCurrencySearch").click();
+  const contrasts = await popup.evaluate(() => {
+    const rgb = (value) => value.match(/[\d.]+/g).map(Number);
+    const light = (color) => {
+      const [r, g, b] = color.slice(0, 3).map((part) => part / 255)
+        .map((part) => (part <= 0.03928 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const backdrop = (element) => {
+      for (let at = element; at; at = at.parentElement) {
+        const color = rgb(getComputedStyle(at).backgroundColor);
+        if (color[3] !== 0) return color;
+      }
+      return [0, 0, 0];
+    };
+    return [".currency-disc", ".currency-list-option[aria-selected='true'] strong"].map((selector) => {
+      const element = document.querySelector(selector);
+      const [high, low] = [light(rgb(getComputedStyle(element).color)), light(backdrop(element))].sort((a, b) => b - a);
+      return (high + 0.05) / (low + 0.05);
+    });
+  });
+  for (const contrast of contrasts) expect(contrast).toBeGreaterThanOrEqual(4.5);
+});
+
+test("the welcome page keeps a currency that is still being saved when the language changes", async ({
+  context, extensionWorker, extensionId
+}) => {
+  await seed(extensionWorker);
+  const setup = await context.newPage();
+  await setup.goto(`chrome-extension://${extensionId}/onboarding/onboarding.html`);
+  await expect(setup.locator("#homeCurrency")).toBeEnabled();
+  await setup.evaluate(() => {
+    for (const [id, value] of [["homeCurrency", "USD"], ["homeCurrency", "CHF"], ["language", "de"]]) {
+      const select = document.getElementById(id);
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  });
+  await expect.poll(() => stored(extensionWorker, "language")).toBe("de");
+  await expect(setup.locator("#homeCurrency")).toHaveValue("CHF");
+  await expect.poll(() => stored(extensionWorker, "toCurrency")).toBe("CHF");
+});
+
+test("a webpage whose address ends in .pdf converts from the popup", async ({ context, extensionWorker, extensionId }) => {
+  await seed(extensionWorker);
+  const url = "https://api.frankfurter.dev/wiki/Price_list.pdf";
+  const page = await context.newPage();
+  await serve(page, url, priceOf("25.00"));
+  await page.goto(url);
+  const popup = await openPopupForPage(context, extensionId, page);
+  await expect(popup.locator("body")).not.toContainText("PDF viewer");
+  await popup.locator("#convertSite").click();
+  await expect(page.locator(".ccp-badge")).toHaveCount(1);
+});
+
+test("the popup shows the key the browser really uses", async ({ context, extensionWorker, extensionId }) => {
+  await seed(extensionWorker);
+  const popup = await context.newPage();
+  let shortcut = "Alt+Shift+Y";
+  await popup.exposeFunction("shortcutNow", () => shortcut);
+  await popup.addInitScript(() => {
+    chrome.commands.getAll = async () => [{ name: "convert-page", shortcut: await window.shortcutNow() }];
+  });
+  await popup.goto(`chrome-extension://${extensionId}/popup/popup.html`);
+  await expect(popup.locator(".shortcut")).toHaveText(/Alt\s*\+\s*Shift\s*\+\s*Y/);
+  shortcut = "";
+  await popup.reload();
+  await expect(popup.locator(".shortcut")).toBeHidden();
+});

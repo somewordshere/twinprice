@@ -2,6 +2,8 @@
   const CACHE_KEY = "rateHistoryCache";
   const CACHE_VERSION = 1;
   const FRESH_FOR_MS = 12 * 60 * 60 * 1000;
+  // Older, it is no longer the trend of the last seven days.
+  const MAX_STALE_AGE_MS = 7 * 24 * 60 * 60 * 1000;
   const FETCH_TIMEOUT_MS = 5000;
   const WINDOW_DAYS = 9;
   const MAX_CACHED_PAIRS = 8;
@@ -42,7 +44,7 @@
       await savePair(pairKey, entry);
       return buildSuccess(entry, false);
     } catch (error) {
-      if (cached?.points?.length >= MIN_POINTS) return buildSuccess(cached, true);
+      if (cached?.points?.length >= MIN_POINTS && CurrencyHttp.ageOf(cached.fetchedAt) <= MAX_STALE_AGE_MS) return buildSuccess(cached, true);
       return {
         ok: false,
         error: error instanceof Error ? error.message : "Rate history is unavailable."

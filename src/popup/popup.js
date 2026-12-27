@@ -74,6 +74,8 @@ const ensureContentScripts = CurrencyContentScriptResources.createInjector({
   messages: M
 });
 let activeTab = null;
+// What the page says it is, asked only where its address looks like a PDF's.
+let pageContentType = null;
 let siteAccess = true;
 let startingAgain = false;
 let siteStatus = null;
@@ -161,9 +163,12 @@ async function initialize() {
   followActiveTab();
   activeTab = await readActiveTab();
   const origin = getActiveOrigin();
-  const activePageUrl = activeTab?.url || origin;
+  if (activeTab?.id && origin && CurrencyPageAccess.unsupportedPageKey(activeTab.url) === "access.pdf") {
+    pageContentType = (await askPageState(activeTab.id))?.contentType || null;
+  }
+  const activePageUrl = getPageAddress() || origin;
   pageConversionError = activeTab?.id
-    ? CurrencyPageAccess.unsupportedPageMessage(activePageUrl)
+    ? CurrencyPageAccess.unsupportedPageMessage(activeTab.url || origin, pageContentType)
     : t("popup.noActivePage");
   // Asked first, while the settings load, so its answer is there when they are. What
   // the page does in the meantime is newer than that answer.
@@ -290,6 +295,7 @@ async function initialize() {
   }
   renderShortcutHint();
 
+  showRealShortcut().catch(() => {});
   showReviewPromptIfDue().catch(() => {});
   showUsageLine().catch(() => {});
 }
@@ -389,6 +395,21 @@ function renderShortcutHint() {
   hintNode.replaceChildren(...I18n.nodes("popup.hint", { shortcut: shortcutNode }));
 }
 
+// Firefox for Linux has another key, and anyone can choose their own or none.
+async function showRealShortcut() {
+  const command = (await ExtensionAPI.commands?.getAll())?.find(({ name }) => name === "convert-page");
+  if (!command) return;
+  hintNode.hidden = !command.shortcut;
+  // Chrome on a Mac writes "⇧⌘Y".
+  if (!command.shortcut || /^(?:⇧⌘|⌘⇧)Y$/.test(command.shortcut)) return;
+  const keys = command.shortcut.split("+").map((key) => {
+    const node = document.createElement("kbd");
+    node.textContent = { Command: "⌘ Cmd", MacCtrl: "Ctrl" }[key] || key;
+    return node;
+  });
+  shortcutNode.replaceChildren(...keys.flatMap((key, index) => (index ? ["+", key] : [key])));
+}
+
 function populateCurrencyLists() {
   const selectedSource = fromCurrencySelect.value;
   const selectedTarget = toCurrencySelect.value;
@@ -396,7 +417,8 @@ function populateCurrencyLists() {
     .filter((currency) => currencies.includes(currency));
   populateCurrencyList(fromCurrencySelect, ["AUTO", ...prioritized]);
   const availableTargets = availableQuoteCurrencies
-    ? prioritized.filter((currency) => availableQuoteCurrencies.has(currency))
+    // The chosen one stays without a rate: every save sends what the menu holds.
+    ? prioritized.filter((currency) => availableQuoteCurrencies.has(currency) || currency === selectedTarget)
     : prioritized;
   populateCurrencyList(toCurrencySelect, availableTargets);
   if ([...fromCurrencySelect.options].some((option) => option.value === selectedSource)) {
@@ -603,7 +625,12 @@ function createCurrencyCombobox(select, input, listbox) {
     openCurrencyCombobox(state, "");
   });
   input.addEventListener("click", () => {
-    if (input.getAttribute("aria-expanded") !== "true") openCurrencyCombobox(state, "");
+    if (input.getAttribute("aria-expanded") === "true") return;
+    openCurrencyCombobox(state, "");
+    // The box keeps the focus after a choice, so this click brought no "focus" event, and
+    // what is typed next would be added to the old code. Chrome drops the selection of a
+    // text that is clicked only after this event.
+    window.setTimeout(() => input.select());
   });
   input.addEventListener("input", () => openCurrencyCombobox(state, input.value));
   input.addEventListener("keydown", (event) => handleCurrencyComboboxKeydown(event, state));
@@ -688,6 +715,8 @@ function renderCurrencyOptions(state) {
 
 function handleCurrencyComboboxKeydown(event, state) {
   if (event.key === "Escape") {
+    // Otherwise the browser closes the popup.
+    if (state.input.getAttribute("aria-expanded") === "true") event.preventDefault();
     closeCurrencyCombobox(state, true);
     state.input.select();
     return;
@@ -1182,7 +1211,7 @@ function validateSettingsPayload(payload) {
 async function dispatchSettingsUpdate(payload) {
   return I18n.localize(await ExtensionAPI.runtime.sendMessage({
     type: M.UPDATE_SETTINGS,
-    origin: activeTab?.url,
+    origin: getPageAddress(),
     payload
   }));
 }
@@ -1190,7 +1219,7 @@ async function dispatchSettingsUpdate(payload) {
 async function fetchActualSettings() {
   const result = await ExtensionAPI.runtime.sendMessage({
     type: M.GET_SETTINGS,
-    origin: activeTab?.url
+    origin: getPageAddress()
   });
   return result?.ok ? result.settings : null;
 }
@@ -1221,7 +1250,9 @@ async function finalizeSavedSettings(settings, { syncPage, isCurrent }) {
 }
 
 function showPageUnavailable(message) {
-  setStatus(t("popup.pageUnavailableStatus", { message }), "warning");
+  setStatus(quickConversionSource()
+    ? t("popup.pageUnavailableStatus", { message })
+    : `${message} ${t("popup.needsSource")}`, "warning");
 }
 
 function pausedText() {
@@ -1751,6 +1782,7 @@ async function reportActiveSite() {
     result = repeated ? { ok: true } : I18n.localize(await ExtensionAPI.runtime.sendMessage({
       type: M.REPORT_SITE,
       origin: activeTab?.url,
+      tabId: activeTab?.id,
       reason: reportReason,
       details: reportDetails,
       path: reportPath,
@@ -1855,7 +1887,7 @@ async function calculateQuickConversion() {
     populateCurrencyLists();
     // An amount has nothing to convert from yet. The header says what to do.
     keepPageOptionsInPlace(() => { quickConverterNode.hidden = true; });
-    setRateHeroMessage(t("popup.needsConvertOnce"), "stale");
+    setRateHeroMessage(t(pageConversionError ? "popup.needsSource" : "popup.needsConvertOnce"), "stale");
     return;
   }
   keepPageOptionsInPlace(() => { quickConverterNode.hidden = false; });
@@ -2012,6 +2044,11 @@ function getActiveOrigin() {
   return url && /^https?:$/.test(url.protocol) ? url.origin : null;
 }
 
+// For the background, which knows only the address: a webpage named like a PDF goes by its site.
+function getPageAddress() {
+  return pageContentType && pageContentType !== "application/pdf" ? getActiveOrigin() : activeTab?.url;
+}
+
 function safeUrl(value) {
   try { return new URL(value); } catch (_error) { return null; }
 }
@@ -2072,7 +2109,7 @@ async function storeRecentCurrencies(settings) {
 
 async function sendToActivePage(type, payload = {}) {
   if (!activeTab?.id) return { ok: false, error: t("popup.noTab") };
-  const unsupportedPage = CurrencyPageAccess.unsupportedPageMessage(activeTab.url);
+  const unsupportedPage = CurrencyPageAccess.unsupportedPageMessage(activeTab.url, pageContentType);
   if (unsupportedPage) return { ok: false, error: unsupportedPage };
   try {
     await ensureContentScripts(activeTab.id);
@@ -2084,7 +2121,7 @@ async function sendToActivePage(type, payload = {}) {
     };
   } catch (error) {
     console.error("Twinprice could not reach the active page.", error);
-    return { ok: false, error: CurrencyPageAccess.describeFailure(activeTab, error) };
+    return { ok: false, error: CurrencyPageAccess.describeFailure(activeTab, error, pageContentType) };
   }
 }
 

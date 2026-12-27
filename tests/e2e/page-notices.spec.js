@@ -170,3 +170,167 @@ test("the rating question says what a report sends before it can be sent", async
   await report.click();
   await expect(ask).not.toContainText("Reports are public");
 });
+
+// The low findings of the same hunt.
+const showReview = (extensionWorker) => extensionWorker.evaluate(async (url) => {
+  const tab = (await chrome.tabs.query({})).find((candidate) => candidate.url === url);
+  await chrome.scripting.executeScript({
+    target: { tabId: tab.id },
+    func: () => globalThis.CurrencyPageUi.showReviewRequest({
+      onRate: async () => ({ ok: true }), onDismiss() {}, onReport: async () => ({ ok: true }), onHelp: async () => ({ ok: true })
+    })
+  });
+}, DEFAULT_SHOP_URL);
+
+test("a long website name stays out of the report button", async ({ context, extensionWorker }) => {
+  await seedExtension(extensionWorker, settings({ showPagePrompt: false }));
+  const page = await openShop(context, "<h1>Nothing here</h1>");
+  await runPageCommand(extensionWorker, "RUN_SITE_CONVERSION");
+  const ends = await page.locator(".ccp-toast").evaluate((toast) => {
+    const message = toast.querySelector(".ccp-toast-message");
+    message.textContent = "Sends www.internationalmotorcycleparts.com and details of what failed to twinprice.com.";
+    const range = document.createRange();
+    range.selectNodeContents(message);
+    return [range.getBoundingClientRect().right, toast.querySelector(".ccp-toast-action").getBoundingClientRect().left];
+  });
+  expect(ends[0]).toBeLessThanOrEqual(ends[1]);
+});
+
+test("notices read from left to right on a right-to-left page", async ({ context, extensionWorker }) => {
+  await seedExtension(extensionWorker, settings());
+  // Below the prompt, which stands on the side where these lines begin.
+  const page = await openShop(context, `<div style="height:300px"></div>${PRICES}`, { bodyAttributes: 'dir="rtl"' });
+  await expect(page.locator(PROMPT)).toHaveCSS("direction", "ltr");
+  await dragOver(page, "#a");
+  await expect(page.locator(".ccp-selection-popup")).toHaveCSS("direction", "ltr");
+  await runPageCommand(extensionWorker, "RUN_SITE_CONVERSION");
+  await expect(page.locator(".ccp-toast")).toHaveCSS("direction", "ltr");
+});
+
+test("the prompt names every converted currency and the ones without a rate", async ({ context, extensionWorker }) => {
+  await seedExtension(extensionWorker, settings());
+  const page = await openShop(context, PRICES + "<p>Ticket <span>CHF 45.00</span></p><p>Guide <span>£12.00</span></p>");
+  await extensionWorker.evaluate(() => {
+    const original = globalThis.fetch;
+    globalThis.fetch = async (input, options) => {
+      if (/base=GBP/.test(String(input?.url || input))) throw new TypeError("offline");
+      return original(input, options);
+    };
+  });
+  await page.locator(CONVERT).click();
+  await expect(page.locator(".ccp-page-prompt-message")).toContainText(/from USD, CHF, GBP to EUR\. GBP: /);
+});
+
+test("the prompt keeps the keyboard after a press, on websites that block Enter too", async ({ context, extensionWorker }) => {
+  await seedExtension(extensionWorker, settings());
+  const page = await openShop(context, PRICES + `<script>
+    document.addEventListener("keypress", (event) => { if (event.key === "Enter") event.preventDefault(); });
+  </script>`);
+  await page.locator(CONVERT).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".ccp-badge")).toHaveCount(2);
+  await expect(page.locator(CONVERT)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".ccp-badge")).toHaveCount(0);
+  await expect(page.locator(CONVERT)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(PROMPT)).toHaveCount(0);
+});
+
+test("the rating question stays while it is pointed at, and leaves once it is not", async ({ context, extensionWorker }) => {
+  test.setTimeout(60_000);
+  await seedExtension(extensionWorker, settings({ showPagePrompt: false }));
+  const page = await openShop(context, PRICES);
+  await runPageCommand(extensionWorker, "RUN_SITE_CONVERSION");
+  await showReview(extensionWorker);
+  const ask = page.locator(".ccp-review-request");
+  await ask.hover();
+  await page.waitForTimeout(16_500);
+  await expect(ask).toHaveCount(1);
+  await page.mouse.move(5, 600);
+  await expect(ask).toHaveCount(0, { timeout: 17_000 });
+});
+
+test("a ticked address box can be told from an empty one in high contrast mode", async ({ context, extensionWorker }) => {
+  await seedExtension(extensionWorker, settings({ showPagePrompt: false }));
+  const page = await openShop(context, "<h1>Nothing here</h1>");
+  await page.emulateMedia({ forcedColors: "active" });
+  await runPageCommand(extensionWorker, "RUN_SITE_CONVERSION");
+  const box = page.locator(".ccp-toast .ccp-report-address-box");
+  await waitForAnimations(page);
+  const empty = await box.screenshot();
+  await page.locator(".ccp-toast .ccp-report-address").click();
+  await expect(page.locator(".ccp-toast .ccp-report-address")).toHaveAttribute("aria-checked", "true");
+  await page.mouse.move(5, 600);
+  expect((await box.screenshot()).equals(empty)).toBe(false);
+});
+
+test("the selection button stays while something else scrolls, and follows a zoomed page", async ({ context, extensionWorker }) => {
+  await seedExtension(extensionWorker, settings({ showPagePrompt: false }));
+  const page = await openShop(context, `<div style="zoom:1.5">${PRICES}</div>
+    <div id="carousel" style="overflow:hidden;width:200px"><div style="width:9000px">Carousel</div></div><div style="height:3000px"></div>`,
+    { head: "<style>html{zoom:1.5}</style>" });
+  await dragOver(page, "#a");
+  const button = page.locator(".ccp-selection-popup");
+  await expect(button).toBeVisible();
+  const [price, popup] = [await page.locator("#a").boundingBox(), await button.boundingBox()];
+  expect(popup.y - (price.y + price.height)).toBeGreaterThanOrEqual(0);
+  expect(popup.y - (price.y + price.height)).toBeLessThan(25);
+  await page.evaluate(() => { document.getElementById("carousel").scrollLeft = 50; });
+  await page.waitForTimeout(200);
+  await expect(button).toBeVisible();
+  await page.evaluate(() => scrollTo(0, 400));
+  await expect(button).toHaveCount(0);
+});
+
+test("converting a long selection from the menu names the price, not the whole text", async ({ context, extensionWorker }) => {
+  await seedExtension(extensionWorker, settings({ showPagePrompt: false }));
+  const page = await openShop(context, `<p id="long">${"A light helmet with a good visor. ".repeat(80)}It costs $100.00.</p>`);
+  await page.evaluate(() => getSelection().selectAllChildren(document.getElementById("long")));
+  await runPageCommand(extensionWorker, "CONVERT_SELECTION");
+  await expect(page.locator(".ccp-toast-message")).toContainText("$100.00");
+  await expect(page.locator(".ccp-toast-message")).not.toContainText("visor");
+});
+
+test("a second result keeps its own time on the page", async ({ context, extensionWorker }) => {
+  await seedExtension(extensionWorker, settings({ showPagePrompt: false }));
+  const page = await openShop(context, PRICES);
+  await dragOver(page, "#a");
+  const button = page.locator(".ccp-selection-popup");
+  await button.click();
+  await expect(button).toContainText("90,00");
+  await page.waitForTimeout(3000);
+  await button.click();
+  await page.waitForTimeout(1200);
+  await expect(button).toContainText("90,00");
+});
+
+test("notices are not printed", async ({ context, extensionWorker }) => {
+  await seedExtension(extensionWorker, settings());
+  const page = await openShop(context, PRICES);
+  await expect(page.locator(PROMPT)).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(PROMPT)).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
+  await expect(page.locator(PROMPT)).toBeVisible();
+});
+
+test("every button of the notices can be reached in a very short window", async ({ context, extensionWorker }) => {
+  await seedExtension(extensionWorker, settings({ showPagePrompt: false }));
+  const page = await openShop(context, "<h1>Nothing here</h1>");
+  await page.setViewportSize({ width: 320, height: 256 });
+  await runPageCommand(extensionWorker, "RUN_SITE_CONVERSION");
+  await showReview(extensionWorker);
+  await expect(page.locator(".ccp-review-request")).toBeVisible();
+  await waitForAnimations(page);
+  const notices = page.locator(".ccp-toast");
+  await expect(notices).toHaveCount(2);
+  for (let index = 0; index < await notices.count(); index += 1) {
+    expect(await inWindow(page, notices.nth(index))).toBe(true);
+    const buttons = notices.nth(index).locator("button:visible");
+    for (let at = 0; at < await buttons.count(); at += 1) {
+      await buttons.nth(at).evaluate((element) => element.scrollIntoView({ block: "nearest" }));
+      expect(await inWindow(page, buttons.nth(at))).toBe(true);
+    }
+  }
+});

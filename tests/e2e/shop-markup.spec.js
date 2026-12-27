@@ -268,3 +268,20 @@ test("star ratings and the number of products are no prices", async ({ context, 
   expect(await amounts(page, "#price")).toEqual([4995]);
   await expect(page.locator(".ccp-badge")).toHaveCount(1);
 });
+
+test("a sale price keeps its decimals when they stand in an element of their own", async ({ context, extensionWorker }) => {
+  await seed(extensionWorker, "SEK");
+  const page = await openShop(context, `<div id="x"><span class="plp-price"><span aria-hidden="true">
+    <span class="plp-price__nowrap"><span class="plp-price__integer">3 496</span></span><span class="plp-price__decimal"><span class="plp-price__separator">,</span>50</span></span>
+    <span style="${HIDDEN}">Pris 3496,50</span></span></div>`, { currency: "SEK", lang: "sv-SE" });
+  await convert(extensionWorker);
+  await expect.poll(() => amounts(page, "#x")).toEqual([3496.5]);
+});
+
+test("a price in a box without a font size gets a converted price one can read", async ({ context, extensionWorker }) => {
+  await seed(extensionWorker, "USD");
+  const page = await openShop(context, `<div id="x" class="price" style="font-size:0"><span style="font-size:20px">$</span><span style="font-size:28px">49</span><span style="font-size:14px">.99</span></div>`);
+  await convert(extensionWorker);
+  await expect(page.locator("#x .ccp-badge")).toHaveCount(1);
+  expect((await page.locator("#x .ccp-badge").boundingBox()).width).toBeGreaterThan(40);
+});

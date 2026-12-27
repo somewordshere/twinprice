@@ -2,6 +2,8 @@
   const CACHE_KEY = "ratesCache";
   const CACHE_VERSION = 3;
   const FRESH_FOR_MS = 18 * 60 * 60 * 1000;
+  // Rates without a currency that the ones before them had.
+  const INCOMPLETE_FRESH_FOR_MS = 60 * 60 * 1000;
   const WARN_STALE_AFTER_MS = 48 * 60 * 60 * 1000;
   const MAX_STALE_AGE_MS = 7 * 24 * 60 * 60 * 1000;
   const FETCH_TIMEOUT_MS = 5000;
@@ -11,7 +13,7 @@
   const backgroundRefreshes = new Map();
 
   async function getRates(baseCurrency) {
-    const supportedCodes = await CurrencyCatalogSnapshot.readCodes(CurrencyCatalogService);
+    const supportedCodes = await readSupportedCodes(baseCurrency);
     if (!supportedCodes.includes(baseCurrency)) {
       return { ok: false, error: `Unsupported source currency: ${baseCurrency}.` };
     }
@@ -20,6 +22,16 @@
     const request = loadRates(baseCurrency, supportedCodes).finally(() => pendingRequests.delete(baseCurrency));
     pendingRequests.set(baseCurrency, request);
     return request;
+  }
+
+  // While the provider's list cannot be loaded, the currencies someone has chosen are
+  // asked for beside the built-in ones.
+  async function readSupportedCodes(baseCurrency) {
+    const catalog = await CurrencyCatalogSnapshot.read(CurrencyCatalogService);
+    if (!catalog.builtIn) return catalog.currencies.map(({ code }) => code);
+    const saved = await ExtensionAPI.storage.sync.get(["fromCurrency", "toCurrency"]);
+    return CurrencyCatalogSnapshot.withSaved(catalog, [saved?.fromCurrency, saved?.toCurrency, baseCurrency])
+      .currencies.map(({ code }) => code);
   }
 
   async function loadRates(baseCurrency, supportedCodes) {
@@ -99,7 +111,11 @@
       throw new Error("The exchange-rate service returned no usable rates.");
     }
 
+    const before = await readCachedBase(baseCurrency);
+    const incomplete = getCacheAgeMs(before) <= MAX_STALE_AGE_MS &&
+      quotes.some((currency) => before.rates?.[currency] && !rates[currency]);
     const baseCache = {
+      ...(incomplete ? { incomplete } : {}),
       fetchedAt: new Date().toISOString(),
       rateDate: parsed.date || new Date().toISOString().slice(0, 10),
       catalogSignature: supportedCodes.join(","),
@@ -117,7 +133,7 @@
 
   function isFresh(entry, supportedCodes = null) {
     if (supportedCodes && entry?.catalogSignature !== supportedCodes.join(",")) return false;
-    return getCacheAgeMs(entry) < FRESH_FOR_MS;
+    return getCacheAgeMs(entry) < (entry?.incomplete ? INCOMPLETE_FRESH_FOR_MS : FRESH_FOR_MS);
   }
 
   function getCacheAgeMs(entry) {

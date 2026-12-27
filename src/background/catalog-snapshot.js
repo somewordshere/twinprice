@@ -37,10 +37,5 @@
     }
   }
 
-  async function readCodes(service) {
-    const catalog = await read(service);
-    return catalog.currencies.map((currency) => currency.code);
-  }
-
-  global.CurrencyCatalogSnapshot = Object.freeze({ read, readCodes, withSaved });
+  global.CurrencyCatalogSnapshot = Object.freeze({ read, withSaved });
 })(globalThis);

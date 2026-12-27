@@ -1,6 +1,6 @@
 # Twinprice Privacy Policy
 
-Effective date: December 24, 2026 (version 2.10.5)
+Effective date: December 28, 2026 (version 2.10.6)
 
 Twinprice is a Chrome and Firefox extension that identifies prices on webpages and converts them into a currency selected by the user.
 

@@ -31,10 +31,11 @@
 
   // The translation key for why a page cannot be converted, or null when it can.
   // The background sends the key along with the English text it can produce itself.
-  function unsupportedPageKey(urlValue) {
+  // An address ending in ".pdf" is taken for a PDF unless the page has said what it is.
+  function unsupportedPageKey(urlValue, contentType = null) {
     const url = parseUrl(urlValue);
     if (!url) return "access.noWebpage";
-    if (["file:", "http:", "https:"].includes(url.protocol) && hasPdfPath(url)) return "access.pdf";
+    if (["file:", "http:", "https:"].includes(url.protocol) && isPdf(url, contentType)) return "access.pdf";
     if (url.protocol === "file:") return null;
     if (url.protocol !== "http:" && url.protocol !== "https:") return "access.browserPage";
     if (isFirefoxBuild() && FIREFOX_RESTRICTED_HOSTS.has(url.hostname.toLowerCase())) {
@@ -43,8 +44,8 @@
     return null;
   }
 
-  function unsupportedPageMessage(urlValue) {
-    const key = unsupportedPageKey(urlValue);
+  function unsupportedPageMessage(urlValue, contentType = null) {
+    const key = unsupportedPageKey(urlValue, contentType);
     return key ? text(key, UNSUPPORTED_PAGE_TEXT[key]) : null;
   }
 
@@ -68,8 +69,8 @@
     }
   }
 
-  function describeFailure(tab, error) {
-    const unsupported = unsupportedPageMessage(tab?.url);
+  function describeFailure(tab, error, contentType = null) {
+    const unsupported = unsupportedPageMessage(tab?.url, contentType);
     if (unsupported) return unsupported;
 
     const detail = normalizeError(error);
@@ -97,6 +98,10 @@
     } catch (_error) {
       return null;
     }
+  }
+
+  function isPdf(url, contentType) {
+    return contentType ? contentType === "application/pdf" : hasPdfPath(url);
   }
 
   function hasPdfPath(url) {

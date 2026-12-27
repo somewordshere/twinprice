@@ -29,6 +29,8 @@
   let selectionPreviousFocus = null;
   let selectionWasKeyboardTriggered = false;
   let selectionDismissTimer = null;
+  // Where the selected price was drawn when its button came.
+  let selectionBox = null;
   let runConversion = null;
   let clearConversion = null;
   let convertSelection = null;
@@ -54,6 +56,7 @@
   const REVIEW_REQUEST_LEAVE_MS = 400;
   const NOTICE_TOP_PX = 16;
   const NOTICE_GAP_PX = 8;
+  const NOTICE_MIN_HEIGHT_PX = 90;
   const LAYER_CHECK_MS = 400;
   let layerTimer = null;
   let lastRaisedAt = 0;
@@ -119,7 +122,7 @@
   // button never heard it and "Convert prices" did nothing. window hears each event
   // before document does, whenever its listener was added, so our controls' events
   // are handled there and go no further. Focus and keyboard defaults are kept.
-  const ISOLATED_EVENT_TYPES = ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "keydown", "keyup"];
+  const ISOLATED_EVENT_TYPES = ["pointerdown", "pointerup", "mousedown", "mouseup", "click", "dblclick", "keydown", "keypress", "keyup"];
   const isolatedRoots = new WeakSet();
   const controlHandlers = new Map();
   let controlGuardInstalled = false;
@@ -146,9 +149,17 @@
     if (!handlers) return;
     // Bubble from the target to our root, as the browser would have.
     for (const node of path) {
+      if (event.type === "click" && node.getAttribute?.("aria-disabled") === "true") break;
       handlers.get(node)?.call(node, event);
       if (isolatedRoots.has(node)) break;
     }
+  }
+
+  // Not "disabled": the browser takes the keyboard focus from such a button, and Escape
+  // then no longer closes its notice. handleControlEvent passes over these.
+  function setDisabled(button, disabled) {
+    if (disabled) button.setAttribute("aria-disabled", "true");
+    else button.removeAttribute("aria-disabled");
   }
 
   function configure(options) {
@@ -171,7 +182,23 @@
     document.addEventListener("mouseup", handleTextSelection);
     document.addEventListener("keyup", handleKeyboardSelection);
     document.addEventListener("mousedown", handleOutsideSelectionPopup);
-    window.addEventListener("scroll", () => removeSelectionPopup({ restoreFocus: false }), true);
+    window.addEventListener("scroll", handleScroll, true);
+    window.addEventListener("resize", () => placeNotices());
+  }
+
+  // A carousel that moves on its own leaves the selected price where it was.
+  function handleScroll() {
+    if (!selectionPopup) return;
+    const now = selectedBox();
+    if (
+      now && selectionBox && Math.abs(now.left - selectionBox.left) < 1 && Math.abs(now.top - selectionBox.top) < 1
+    ) return;
+    removeSelectionPopup({ restoreFocus: false });
+  }
+
+  function selectedBox() {
+    const selection = window.getSelection();
+    return selection?.rangeCount ? selection.getRangeAt(0).getBoundingClientRect() : null;
   }
 
   function showPageConvertPrompt() {
@@ -193,6 +220,7 @@
     isolateControls(pageConvertPrompt);
     pageConvertPrompt.className = "ccp-page-prompt";
     pageConvertPrompt.lang = global.CurrencyI18n.language();
+    pageConvertPrompt.dir = "ltr";
     pageConvertPrompt.setAttribute("aria-labelledby", "ccp-page-prompt-title");
     pageConvertPrompt.setAttribute(
       "aria-describedby",
@@ -318,14 +346,28 @@
 
   // Everything Twinprice says on a page stacks down from the top-right corner:
   // the convert offer, then the notice, then the rating ask, 8px apart. Heights
-  // change as messages change, so a size observer keeps the stack in step.
+  // change as messages change, so a size observer keeps the stack in step. In a window too
+  // short for them all, each scrolls in the room that the ones below it leave.
   function placeNotices() {
+    const notices = shownNotices().filter((node) => node.isConnected);
+    const heights = notices.map((node) => node.scrollHeight + node.offsetHeight - node.clientHeight);
     let top = NOTICE_TOP_PX;
-    for (const node of [pageConvertPrompt, toastNode, reviewRequestNode]) {
-      if (!node?.isConnected) continue;
+    notices.forEach((node, index) => {
+      const below = heights.slice(index + 1)
+        .reduce((sum, height) => sum + NOTICE_GAP_PX + Math.min(height, NOTICE_MIN_HEIGHT_PX), 0);
+      const zoom = node.currentCSSZoom || 1;
+      const room = Math.max(NOTICE_MIN_HEIGHT_PX, window.innerHeight / zoom - top - NOTICE_GAP_PX - below);
+      const isCut = heights[index] > room;
+      if (isCut) {
+        node.style.setProperty("max-height", `${room}px`, "important");
+        node.style.setProperty("overflow-y", "auto", "important");
+      } else {
+        node.style.removeProperty("max-height");
+        node.style.removeProperty("overflow-y");
+      }
       node.style.setProperty("top", `${top}px`, "important");
-      top += node.offsetHeight + NOTICE_GAP_PX;
-    }
+      top += (isCut ? room : heights[index]) + NOTICE_GAP_PX;
+    });
   }
 
   function shownNotices() {
@@ -453,7 +495,7 @@
     hideRememberOption();
     if (pageQuietRow) pageQuietRow.hidden = true;
     if (pagePromptAction === "undo") {
-      pageConvertButton.disabled = true;
+      setDisabled(pageConvertButton, true);
       pageConvertButton.textContent = t("page.prompt.restoring");
       pageConvertMessage.textContent = t("page.prompt.restoringMessage");
       let result;
@@ -461,7 +503,7 @@
         result = await clearConversion?.();
       } catch (error) {
         if (pageConvertPrompt !== prompt || !pageConvertButton || !pageConvertMessage) return;
-        pageConvertButton.disabled = false;
+        setDisabled(pageConvertButton, false);
         pageConvertButton.textContent = t("page.prompt.tryUndo");
         pageConvertMessage.textContent = formatActionFailure(
           error,
@@ -472,21 +514,21 @@
       }
       if (pageConvertPrompt !== prompt || !pageConvertButton || !pageConvertMessage) return;
       if (result?.ok === false) {
-        pageConvertButton.disabled = false;
+        setDisabled(pageConvertButton, false);
         pageConvertButton.textContent = t("page.prompt.tryUndo");
         pageConvertMessage.textContent = result.error || t("page.prompt.undoFailedFull");
         pageConvertPrompt.dataset.state = "error";
         return;
       }
       pagePromptAction = "convert";
-      pageConvertButton.disabled = false;
+      setDisabled(pageConvertButton, false);
       pageConvertButton.textContent = t("page.prompt.convertAgain");
       pageConvertMessage.textContent = t("page.prompt.restored");
       delete pageConvertPrompt.dataset.state;
       return;
     }
 
-    pageConvertButton.disabled = true;
+    setDisabled(pageConvertButton, true);
     pageConvertButton.textContent = t("page.prompt.converting");
     pageConvertMessage.textContent = t("page.prompt.scanning");
     delete pageConvertPrompt.dataset.state;
@@ -496,7 +538,7 @@
     } catch (error) {
       if (pageConvertPrompt !== prompt || !pageConvertButton || !pageConvertMessage) return;
       pagePromptAction = "convert";
-      pageConvertButton.disabled = false;
+      setDisabled(pageConvertButton, false);
       pageConvertButton.textContent = t("page.prompt.tryAgain");
       pageConvertMessage.textContent = formatActionFailure(
         error,
@@ -513,20 +555,20 @@
       // the page itself looks like.
       const source = settings.fromCurrency !== "AUTO"
         ? settings.fromCurrency
-        : result.detectedCurrency || result.detectedCurrencies || t("page.prompt.detectedFallback");
+        : result.detectedCurrencies || result.detectedCurrency || t("page.prompt.detectedFallback");
       pagePromptAction = "undo";
-      pageConvertButton.disabled = false;
+      setDisabled(pageConvertButton, false);
       pageConvertButton.textContent = t("page.prompt.undo");
-      pageConvertMessage.textContent = t("page.prompt.success", {
-        count: result.count,
-        source,
-        target: settings.toCurrency
-      });
+      pageConvertMessage.textContent = [
+        t("page.prompt.success", { count: result.count, source, target: settings.toCurrency }),
+        result.rateFailure,
+        result.scanLimited && t("toast.scanLimited")
+      ].filter(Boolean).join(" ");
       pageConvertPrompt.dataset.state = "success";
       offerRememberOption(prompt);
     } else {
       pagePromptAction = "convert";
-      pageConvertButton.disabled = false;
+      setDisabled(pageConvertButton, false);
       pageConvertButton.textContent = t("page.prompt.tryAgain");
       pageConvertMessage.textContent = result?.detectionConfidence === "low"
         ? t("page.prompt.lowConfidence")
@@ -574,7 +616,7 @@
     if (pageReportAddress) pageReportRow.prepend(pageReportAddress.node);
     pageReportRow.hidden = false;
     pageReportButton.hidden = false;
-    pageReportButton.disabled = false;
+    setDisabled(pageReportButton, false);
     pageReportButton.textContent = t("page.report.action");
     pageReportNote.textContent = t("page.report.note", { site: global.location.hostname });
     delete pageReportRow.dataset.state;
@@ -588,7 +630,7 @@
     if (!pageReportButton || !pageReportNote || !pageReportRow) return;
     const button = pageReportButton;
     const hadFocus = document.activeElement === button;
-    button.disabled = true;
+    setDisabled(button, true);
     button.textContent = t("page.report.sending");
     let result;
     try {
@@ -601,15 +643,9 @@
       result = { ok: false, error: formatActionFailure(error, t("page.report.failed")) };
     }
     if (pageReportButton !== button || !pageReportNote || !pageReportRow) return;
-    button.disabled = false;
+    setDisabled(button, false);
     if (result?.ok) {
-      button.hidden = true;
-      pageReportAddress?.node.remove();
-      pageReportAddress = null;
-      pageReportNote.textContent = t("page.report.sent");
-      pageReportRow.dataset.state = "success";
-      // The pressed button is gone; keep keyboard focus inside the prompt.
-      if (hadFocus) pageConvertButton?.focus({ preventScroll: true });
+      showReportSent(hadFocus);
       return;
     }
     button.textContent = t("page.report.action");
@@ -620,6 +656,22 @@
     }
     pageReportNote.textContent = result?.error || t("page.report.failed");
     pageReportRow.dataset.state = "error";
+  }
+
+  function showReportSent(hadFocus) {
+    pageReportButton.hidden = true;
+    pageReportAddress?.node.remove();
+    pageReportAddress = null;
+    pageReportNote.textContent = t("page.report.sent");
+    pageReportRow.dataset.state = "success";
+    // The pressed button is gone; keep keyboard focus inside the prompt.
+    if (hadFocus) pageConvertButton?.focus({ preventScroll: true });
+  }
+
+  // Sent from Firefox's consent window, which the prompt asked to confirm it in.
+  function confirmReportSent() {
+    if (!pageReportRow || pageReportRow.hidden || pageReportRow.dataset.state !== "info") return;
+    showReportSent(document.activeElement === pageReportButton);
   }
 
   function clearReportRefs() {
@@ -650,7 +702,7 @@
     if (!pageConvertPrompt || typeof save !== "function") return;
     const buttons = [pageQuietButton, pageNeverButton].filter(Boolean);
     const prompt = pageConvertPrompt;
-    for (const button of buttons) button.disabled = true;
+    for (const button of buttons) setDisabled(button, true);
     cancelPagePromptDismissal();
     let result;
     try {
@@ -663,7 +715,7 @@
       return;
     }
     if (!result?.ok) {
-      for (const button of buttons) button.disabled = false;
+      for (const button of buttons) setDisabled(button, false);
       if (pageConvertMessage) pageConvertMessage.textContent = t("page.quiet.failed");
       pageConvertPrompt.dataset.state = "error";
       return;
@@ -697,7 +749,7 @@
     if (!pageRememberRow || !pageRememberButton || !pageRememberNote) return;
     pageRememberRow.hidden = false;
     pageRememberButton.hidden = false;
-    pageRememberButton.disabled = false;
+    setDisabled(pageRememberButton, false);
     pageRememberButton.textContent = t("page.remember.action");
     pageRememberNote.textContent = "";
     delete pageRememberRow.dataset.state;
@@ -711,7 +763,7 @@
     if (!pageRememberButton || !pageRememberNote || !pageRememberRow) return;
     const button = pageRememberButton;
     const hadFocus = document.activeElement === button;
-    button.disabled = true;
+    setDisabled(button, true);
     button.textContent = t("page.remember.saving");
     let result;
     try {
@@ -720,7 +772,7 @@
       result = { ok: false };
     }
     if (pageRememberButton !== button || !pageRememberNote || !pageRememberRow) return;
-    button.disabled = false;
+    setDisabled(button, false);
     if (result?.ok) {
       button.hidden = true;
       pageRememberNote.textContent = t("page.remember.done");
@@ -856,7 +908,7 @@
     }
     const match = matches[0];
 
-    const rect = selection.getRangeAt(0).getBoundingClientRect();
+    const rect = selectedBox();
     if (!rect.width && !rect.height) {
       if (focus && popupHadFocus) restoreFocusTo(previousFocus);
       selectionPreviousFocus = null;
@@ -873,6 +925,7 @@
     selectionPopup.type = "button";
     selectionPopup.className = "ccp-selection-popup";
     selectionPopup.lang = global.CurrencyI18n.language();
+    selectionPopup.dir = "ltr";
     selectionPopup.setAttribute("aria-live", "polite");
     selectionPopup.setAttribute("aria-atomic", "true");
     if (alreadyInTarget) {
@@ -900,6 +953,7 @@
     putOnTop(selectionPopup, (typeof selectionPopup.showPopover === "function" &&
       around?.getRootNode() === document && around.closest("[popover]:popover-open")) || undefined);
 
+    selectionBox = rect;
     const popupRect = selectionPopup.getBoundingClientRect();
     const left = Math.min(
       Math.max(8, rect.left + rect.width / 2 - popupRect.width / 2),
@@ -909,8 +963,10 @@
     const top = preferredTop + popupRect.height <= window.innerHeight
       ? preferredTop
       : Math.max(8, rect.top - popupRect.height - 8);
-    selectionPopup.style.setProperty("left", `${left}px`, "important");
-    selectionPopup.style.setProperty("top", `${top}px`, "important");
+    // On a page with "zoom", its own lengths are zoomed too.
+    const zoom = selectionPopup.currentCSSZoom || 1;
+    selectionPopup.style.setProperty("left", `${left / zoom}px`, "important");
+    selectionPopup.style.setProperty("top", `${top / zoom}px`, "important");
     if (focus) selectionPopup.focus({ preventScroll: true });
   }
 
@@ -919,7 +975,9 @@
     event.stopPropagation();
     if (!selectionPopup || !pendingSelectionText) return;
     const popup = selectionPopup;
-    popup.disabled = true;
+    if (selectionDismissTimer) window.clearTimeout(selectionDismissTimer);
+    selectionDismissTimer = null;
+    setDisabled(popup, true);
     updateSelectionPopup(
       t("page.prompt.converting"),
       t("page.selection.convertingLabel", {
@@ -943,7 +1001,7 @@
     }
     if (selectionPopup !== popup) return;
 
-    popup.disabled = false;
+    setDisabled(popup, false);
     if (result?.ok) {
       const source = result.sourceCurrency || pendingSelectionSourceCurrency ||
         t("page.selection.currencyFallback");
@@ -1017,6 +1075,7 @@
     isolateControls(toast);
     toast.className = "ccp-toast";
     toast.lang = global.CurrencyI18n.language();
+    toast.dir = "ltr";
     const text = document.createElement("span");
     text.className = "ccp-toast-message";
     text.setAttribute("role", "status");
@@ -1035,8 +1094,7 @@
       onControl(action, "click", async () => {
         // A toast that would dismiss itself stays while its action runs.
         toastTimer?.stop();
-        toastTimer = null;
-        action.disabled = true;
+        setDisabled(action, true);
         action.setAttribute("aria-busy", "true");
         try {
           const result = await options.onAction(address?.read());
@@ -1048,7 +1106,7 @@
           if (toastNode === toast) removeToast();
         } catch (error) {
           if (toastNode !== toast || !toast.isConnected) return;
-          action.disabled = false;
+          setDisabled(action, false);
           action.removeAttribute("aria-busy");
           toast.dataset.state = "error";
           text.textContent = formatActionFailure(
@@ -1081,42 +1139,47 @@
       if (toastNode === toast && toast.isConnected) text.textContent = message;
     });
     if (!options.actionLabel || options.autoDismiss) {
-      const duration = options.duration || 6000;
-      let pointerInside = false;
-      // Like the offer, a notice waits while someone points at it or tabs into it,
-      // so Undo or Report never vanishes under the cursor, and starts over after.
-      const schedule = () => {
-        toastTimer?.stop();
-        toastTimer = null;
-        if (toastNode !== toast || pointerInside || toast.contains(document.activeElement)) return;
-        if (toast.querySelector(".ccp-toast-action[aria-busy='true']")) return;
-        toastTimer = visibleCountdown(duration, () => {
-          toastTimer = null;
-          if (toastNode === toast) removeToast({ restoreFocus: false });
-        });
-      };
-      const hold = () => {
-        if (toastNode !== toast) return;
-        toastTimer?.stop();
-        toastTimer = null;
-      };
-      toast.addEventListener("pointerenter", () => {
-        pointerInside = true;
-        hold();
+      toastTimer = leaveWhenUnused(toast, options.duration || 6000, {
+        mayLeave: () => toastNode === toast && !toast.querySelector(".ccp-toast-action[aria-busy='true']"),
+        leave: () => removeToast({ restoreFocus: false })
       });
-      toast.addEventListener("pointerleave", () => {
-        pointerInside = false;
-        schedule();
-      });
-      toast.addEventListener("focusin", hold);
-      toast.addEventListener("focusout", (event) => {
-        if (!toast.contains(event.relatedTarget)) schedule();
-      });
-      schedule();
     }
     return () => {
       if (toastNode === toast) removeToast();
     };
+  }
+
+  // Like the offer, a notice waits while someone points at it or tabs into it, so Undo or
+  // Report never vanishes under the cursor, and starts over after.
+  function leaveWhenUnused(notice, duration, { mayLeave, leave }) {
+    let timer = null;
+    let pointerInside = false;
+    const stop = () => {
+      timer?.stop();
+      timer = null;
+    };
+    const schedule = () => {
+      stop();
+      if (pointerInside || notice.contains(document.activeElement) || !mayLeave()) return;
+      timer = visibleCountdown(duration, () => {
+        timer = null;
+        if (mayLeave()) leave();
+      });
+    };
+    notice.addEventListener("pointerenter", () => {
+      pointerInside = true;
+      stop();
+    });
+    notice.addEventListener("pointerleave", () => {
+      pointerInside = false;
+      schedule();
+    });
+    notice.addEventListener("focusin", stop);
+    notice.addEventListener("focusout", (event) => {
+      if (!notice.contains(event.relatedTarget)) schedule();
+    });
+    schedule();
+    return { stop };
   }
 
   // The offer nobody has answered yet: the page converted without it.
@@ -1151,10 +1214,12 @@
   // Either answer ends the ask for good.
   function renderReviewRequest({ onRate, onDismiss, onDecline, onReport, onHelp }) {
     removeReviewRequest();
+    let answered = false;
     const ask = document.createElement("div");
     isolateControls(ask);
     ask.className = "ccp-toast ccp-review-request";
     ask.lang = global.CurrencyI18n.language();
+    ask.dir = "ltr";
     ask.setAttribute("role", "group");
     ask.setAttribute("aria-label", t("page.review.question"));
     const body = document.createElement("div");
@@ -1180,20 +1245,20 @@
     };
 
     const rate = button(t("page.review.yes"), async () => {
-      rate.disabled = true;
+      setDisabled(rate, true);
       try {
         const result = await onRate();
         if (result?.ok === false) throw new Error();
         removeReviewRequest({ fade: true });
       } catch (_error) {
-        rate.disabled = false;
+        setDisabled(rate, false);
       }
     });
 
     button(t("page.review.no"), () => {
       // Answered: the ask no longer leaves on its own, and it never comes back.
+      answered = true;
       reviewRequestTimer?.stop();
-      reviewRequestTimer = null;
       (onDecline || onDismiss)();
       const hadFocus = ask.contains(document.activeElement);
       actions.replaceChildren();
@@ -1205,7 +1270,7 @@
         note.textContent = t("page.report.note", { site: global.location.hostname });
         body.appendChild(note);
         const report = button(t("page.report.action"), async () => {
-          report.disabled = true;
+          setDisabled(report, true);
           report.textContent = t("page.report.sending");
           let result;
           try {
@@ -1214,7 +1279,7 @@
             result = null;
           }
           if (reviewRequestNode !== ask) return;
-          report.disabled = false;
+          setDisabled(report, false);
           report.textContent = t("page.report.action");
           if (result?.ok) {
             report.remove();
@@ -1229,13 +1294,13 @@
         report.setAttribute("aria-describedby", note.id);
       }
       const help = button(t("page.review.help"), async () => {
-        help.disabled = true;
+        setDisabled(help, true);
         try {
           const result = await onHelp?.();
           if (result?.ok === false) throw new Error();
           removeReviewRequest({ fade: true });
         } catch (_error) {
-          help.disabled = false;
+          setDisabled(help, false);
         }
       });
       if (hadFocus) actions.firstElementChild?.focus({ preventScroll: true });
@@ -1247,7 +1312,6 @@
     dismiss.textContent = "×";
     dismiss.setAttribute("aria-label", t("page.review.dismiss"));
     onControl(dismiss, "click", () => {
-      const answered = reviewRequestTimer === null;
       removeReviewRequest({ fade: true });
       if (!answered) onDismiss();
     });
@@ -1263,9 +1327,9 @@
     });
     // Unanswered, it leaves on its own after 15 seconds on screen; the popup keeps
     // the same offer.
-    reviewRequestTimer = visibleCountdown(REVIEW_REQUEST_DURATION_MS, () => {
-      reviewRequestTimer = null;
-      if (reviewRequestNode === ask) removeReviewRequest({ fade: true });
+    reviewRequestTimer = leaveWhenUnused(ask, REVIEW_REQUEST_DURATION_MS, {
+      mayLeave: () => reviewRequestNode === ask && !answered,
+      leave: () => removeReviewRequest({ fade: true })
     });
   }
 
@@ -1323,6 +1387,7 @@
     setPageConvertPromptRate,
     refreshLanguage,
     removePageConvertPrompt,
+    confirmReportSent,
     withdrawOffer,
     showToast,
     showReviewRequest,

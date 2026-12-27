@@ -62,8 +62,9 @@
     // A web page cannot show Firefox's consent prompt, so a press on the page
     // opens a small Twinprice window that can. After one yes, reports go straight out.
     // It gets the path either way, so the box can be offered there too.
-    async function openConsentWindow(site, reason, details, path, includePath) {
+    async function openConsentWindow(site, reason, details, path, includePath, tabId) {
       const query = new URLSearchParams({ site, reason });
+      if (Number.isInteger(tabId)) query.set("tab", String(tabId));
       for (const [key, value] of Object.entries(details)) if (value) query.set(key, value);
       if (path) query.set("path", path);
       if (path && includePath) query.set("include", "1");
@@ -112,7 +113,7 @@
             errorKey: "error.reportDeclined"
           };
         }
-        await openConsentWindow(site, reason, details, path, includePath);
+        await openConsentWindow(site, reason, details, path, includePath, sender?.tab?.id ?? message?.tabId);
         return { ok: false, consentWindow: true };
       }
 

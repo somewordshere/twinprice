@@ -75,3 +75,23 @@ test("damaged stored counts read as a fresh start", async () => {
     assert.equal(stats.since, null, JSON.stringify(stored));
   }
 });
+
+test("counting begins on the day it is where the person is", () => {
+  const { spawnSync } = require("node:child_process");
+  const script = `
+    const vm = require("node:vm");
+    const context = vm.createContext({ console, ExtensionAPI: { storage: { local: {} } } });
+    vm.runInContext(require("node:fs").readFileSync("src/background/usage-stats.js", "utf8"), context);
+    let saved;
+    const service = context.CurrencyUsageStats.create({
+      api: { storage: { local: { get: async () => ({}), set: async (value) => { saved = value; } } } },
+      now: () => new Date("2026-12-24T03:30:00Z")
+    });
+    service.record(1).then(() => console.log(saved.usageStats.since));
+  `;
+  const dayIn = (TZ) => spawnSync(process.execPath, ["-e", script], {
+    cwd: root, env: { ...process.env, TZ }, encoding: "utf8"
+  }).stdout.trim();
+  assert.equal(dayIn("America/Los_Angeles"), "2026-12-23");
+  assert.equal(dayIn("Asia/Tokyo"), "2026-12-24");
+});

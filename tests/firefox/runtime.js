@@ -717,6 +717,40 @@ test("Firefox opens its consent window for a website report and sends nothing be
       await driver.findElement(By.id("reportAddressText")).getText(),
       `Include this page's address: ${FIXTURE_HOST}${new URL(emptyUrl).pathname}`
     );
+
+    // The page learns of a report sent from this window and does not send it again.
+    // Firefox's own prompt and the sending itself are stood in for: nothing leaves.
+    await driver.executeScript(`
+      window.ExtensionAPI = {
+        permissions: { request: async () => true },
+        runtime: { sendMessage: async () => ({ ok: true }) },
+        tabs: browser.tabs
+      };
+    `);
+    await send.click();
+    await driver.wait(async () => (
+      (await driver.findElement(By.id("reportStatus")).getText()) === "Thanks! The website was reported."
+    ), FIREFOX_TIMEOUT_MS);
+    await driver.switchTo().window(extensionHandle);
+    const again = await driver.executeAsyncScript(`
+      const done = arguments[arguments.length - 1];
+      (async () => {
+        const [shop] = await browser.tabs.query({ url: "http://shop.twinprice-fixture.com/*" });
+        return browser.tabs.sendMessage(shop.id, { type: "RUN_SITE_CONVERSION" });
+      })().then(done, (failure) => done({ failure: String(failure?.message || failure) }));
+    `);
+    assert.deepEqual(again.sentReports, [""], JSON.stringify(again));
+    await driver.switchTo().window(shopHandle);
+    const second = await driver.wait(
+      until.elementLocated(By.css(".ccp-toast .ccp-toast-action")),
+      FIREFOX_TIMEOUT_MS
+    );
+    await second.click();
+    await driver.wait(async () => (
+      (await driver.executeScript(
+        "return document.querySelector('.ccp-toast-message')?.textContent || '';"
+      )) === "Thanks! The website was reported."
+    ), FIREFOX_TIMEOUT_MS);
   } finally {
     if (driver) {
       if (installedAddonId) {

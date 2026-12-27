@@ -119,3 +119,10 @@ test("does not expose an irrelevant browser error for a protected URL", () => {
     "Extensions cannot run inside the browser's PDF viewer. Open a regular webpage and try again."
   );
 });
+
+test("a webpage whose address ends in .pdf is no PDF once the page has said so", () => {
+  const url = "https://commons.example/wiki/File:Price_list.pdf";
+  assert.equal(pageAccess.unsupportedPageMessage(url, "text/html"), null);
+  assert.match(pageAccess.unsupportedPageMessage(url, "application/pdf"), /PDF viewer/);
+  assert.match(pageAccess.unsupportedPageMessage(url), /PDF viewer/);
+});

@@ -113,7 +113,7 @@
   const DOLLAR_MARKERS = new Set(["$", "＄", "dollars", "dollar"]);
   const DOLLAR_CODE_AFTER = /^[\s\u00a0\u202f]*(?:([A-Z]{3})|(Dlls\.?|DLLS|dlls|dls\.?|[Dd][óo]lar(?:es)?(?![\s\u00a0\u202f]+(?:canad|austral|neo|de)))|([a-z]{3}))(?![\p{L}])/u;
   const DOLLAR_CODE_BEFORE = /(?<![A-Za-z])([A-Z]{3})[\s\u00a0\u202f]*$/;
-  const GROUPED_AMOUNT_PATTERN = /[0-9]{1,3}(?:[.,][0-9]{3})+/;
+  const GROUPED_AMOUNT_PATTERN = /[0-9]{1,3}(?:[.,\s\u00a0\u202f][0-9]{3})+(?![0-9])/;
   // Second-level domains of .co that belong to Colombia. Plain .co is also sold as a
   // short ".com" to shops anywhere.
   const COLOMBIAN_SECOND_LEVEL_DOMAINS = new Set(["com", "net", "org", "edu", "gov", "nom", "mil"]);
@@ -275,6 +275,22 @@
     { pattern: `t${SINGLE_LETTER_END}`, value: 1e12, only: ["IDR"] },
     { pattern: "mil\\.?", value: { CZK: 1e6, ARS: 1e3, BRL: 1e3, CLP: 1e3, COP: 1e3, MXN: 1e3, PEN: 1e3 } }
   ]);
+  // Size words that mean something else on some pages: a street or town ("$1,500 Mill
+  // Valley"), Minnesota ("$15 MN residents") and a clothing size after a price with its
+  // cents ("$19.99 M Black") or before another size ("$45 M 10-12").
+  const RETAIL_CENTS = /[.,](?:00|50|95|[0-9]9)$/;
+  function isOtherWord(word, rest, currency, amountText) {
+    // "$5 Mill Deal" is a headline: millions are written small.
+    if (word === "Mill") return pageIsEnglish() && /[0-9]{3}/.test(amountText) && /^[\s\u00a0\u202f]+\p{Lu}/u.test(rest);
+    if (word === "MN") return currency === "USD" && pageIsEnglish() && /^[\s\u00a0\u202f]+\p{L}/u.test(rest);
+    return word === "M" && (/^[\s\u00a0\u202f]+[0-9]{1,2}[-–/][0-9]{1,2}(?![0-9])/.test(rest) ||
+      (RETAIL_CENTS.test(amountText) && /^[\s\u00a0\u202f]+\p{Lu}/u.test(rest)));
+  }
+
+  function pageIsEnglish() {
+    return /^en(?:[-_]|$)/i.test(global.document?.documentElement?.lang?.trim() || "");
+  }
+
   // Thai writes the next word straight on: "3.5 ล้านบาท".
   const MAGNITUDE_WORD_END = "(?:(?<=\\p{sc=Thai})|(?![\\p{L}\\p{M}\\p{N}]))";
   const MAGNITUDE_AFTER_PATTERN = new RegExp(
@@ -850,8 +866,8 @@
     `(${DIGIT}[${EAST_ASIAN_UNITS}])${RANGE_HYPHEN}(?=${RANGE_NUMBER}[${EAST_ASIAN_UNITS}])`,
     // The symbol after each amount: "10 zł-20 zł", "5 Mio. €-10 Mio. €"; or, for a
     // currency sign, on either side of the far one: "10€-€20".
-    `(${DIGIT}${RANGE_GAP}(?:\\p{L}{1,8}\\.?${RANGE_GAP})?(\\p{Sc}|\\p{L}[\\p{L}\\p{M}\\p{Sc}.]{0,7}))${RANGE_HYPHEN}` +
-      `(?=${RANGE_NUMBER}${RANGE_GAP}(?:\\p{L}{1,8}\\.?${RANGE_GAP})?\\2(?!\\p{L})|(?=\\p{Sc})\\2${RANGE_GAP}${DIGIT})`,
+    `(${DIGIT}(?:[.,][\\-–—−])?${RANGE_GAP}(?:\\p{L}{1,8}\\.?${RANGE_GAP})?(\\p{Sc}|\\p{L}[\\p{L}\\p{M}\\p{Sc}.]{0,7}))${RANGE_HYPHEN}` +
+      `(?=${RANGE_NUMBER}(?:[.,][\\-–—−])?${RANGE_GAP}(?:\\p{L}{1,8}\\.?${RANGE_GAP})?\\2(?!\\p{L})|(?=\\p{Sc})\\2${RANGE_GAP}${DIGIT})`,
     // The symbol before each amount, with a size or a period written onto the near one or
     // a size word after it: "$50K-$70K", "$5 million-$10 million", "Rp15.000-Rp20.000".
     `((${RANGE_SYMBOL})${RANGE_GAP}${RANGE_NUMBER}(?:\\p{L}{1,5}|${RANGE_GAP}\\p{L}{2,10}\\.?)?(?:\\/\\p{L}{1,6})?)${RANGE_HYPHEN}` +
@@ -865,9 +881,23 @@
   ].map((pattern) => new RegExp(pattern, "giu"));
   const MAY_HOLD_TIGHT_RANGE = new RegExp(`[^\\s\\p{N}]${RANGE_HYPHEN}[\\p{N}\\p{L}\\p{Sc}]|${DIGIT}${RANGE_HYPHEN}[\\p{L}\\p{Sc}]`, "u");
 
+  // "kr. 99-kr. 149": after a dash "kr." would close the amount before it.
+  const KRONE_RANGE = new RegExp(`(kr\\.${RANGE_GAP}${RANGE_NUMBER})[\\-‐‑−–](?=kr\\.${RANGE_GAP}${DIGIT})`, "giu");
+  // "$2.5-million" is "$2.5 million".
+  const HYPHENED_SIZE = new RegExp(`(\\p{Sc}${RANGE_GAP}${RANGE_NUMBER})[-‐‑](?=(?:thousand|million|billion|trillion)(?!\\p{L}))`, "giu");
+  // A footnote's number: "9,99 €¹", "$9.99²". Two together may be raised cents, and
+  // after a whole number one is an exponent.
+  const SUPERSCRIPT = "[⁰¹²³⁴-⁹]";
+  const FOOTNOTE_DIGIT = new RegExp(
+    `(?<=\\p{Sc}|${DIGIT}[.,]${DIGIT}{2}|${DIGIT}[\\s\\u00a0\\u202f]?\\p{L}{2,5}\\.?)${SUPERSCRIPT}(?!${SUPERSCRIPT})`, "gu"
+  );
+  const HAS_SUPERSCRIPT = new RegExp(SUPERSCRIPT);
+
   function withReadableRanges(text) {
     let read = text.includes("〜") ? text.replaceAll("〜", "～") : text;
+    if (HAS_SUPERSCRIPT.test(read)) read = read.replace(FOOTNOTE_DIGIT, "*");
     if (MAY_HOLD_TIGHT_RANGE.test(read) && ANY_DIGIT.test(read)) {
+      read = read.replace(KRONE_RANGE, "$1～").replace(HYPHENED_SIZE, "$1 ");
       for (const pattern of TIGHT_RANGES) read = read.replace(pattern, "$1–");
     }
     return read;
@@ -898,7 +928,11 @@
         while (after < characters.length && INVISIBLE_CHARACTER.test(characters[after])) after += 1;
         const joins = before >= 0 && after < characters.length &&
           NUMBER_PART.test(characters[before]) && NUMBER_PART.test(characters[after]) &&
-          (DIGIT_CHARACTER.test(characters[before]) || DIGIT_CHARACTER.test(characters[after]));
+          (DIGIT_CHARACTER.test(characters[before]) || DIGIT_CHARACTER.test(characters[after])) ||
+          // Arabic puts a direction mark between a minus and its number. After a word or
+          // another number that hyphen is no minus.
+          before >= 0 && after < characters.length && /[+\-−]/.test(characters[before]) &&
+          DIGIT_CHARACTER.test(characters[after]) && !/[\p{L}\p{N}]/u.test(characters[before - 1] || "");
         if (!joins) {
           positions.push(offset);
           read += " ";
@@ -998,7 +1032,7 @@
         .filter((match) =>
           (!group.exactCase || writesMarkerExactly(match, group.markers) || capitalsOnOwnPage(match, pageDetection)) &&
           !isModelName(text, match, group.markers) &&
-          !(/^[\s\u00a0\u202f]*[A-Z]{3}[\s\u00a0\u202f]*[0-9]/.test(match.raw) && isQuoteOrRate(text, match)) &&
+          !(/^[\s\u00a0\u202f]*[A-Z]{3}[\s\u00a0\u202f]*[+\-−]?[0-9]/.test(match.raw) && isQuoteOrRate(text, match)) &&
           !isDurationOrModel(text, match, pageDetection) &&
           !isYearAfterLetters(match, pageDetection) &&
           !isRoubleAbbreviation(text, match) &&
@@ -1193,6 +1227,11 @@
     {
       word: /(?<!\p{L})درهم$/u,
       after: [["إماراتي", "AED"], ["اماراتي", "AED"], ["مغربي", "MAD"]]
+    },
+    {
+      // The Arabic word for pound is Egypt's own, and sterling's with a word after it.
+      word: /(?<!\p{L})جنيه$/u,
+      after: [["إسترليني", "GBP"], ["استرليني", "GBP"], ["بريطاني", "GBP"], ["سوداني", null]]
     },
     {
       word: /(?<!\p{L})dirhams$/iu,
@@ -1567,6 +1606,8 @@
       // An amount never starts with a zero followed by more digits: "£ 0800 123 456"
       // is a phone number, and "00 Ҕ" the cents of a price split across elements.
       if (LEADING_ZERO_PATTERN.test(amountText)) continue;
+      // "CHF+0.06420%": how much a rate moved.
+      if (prefixed && /^[\s\u00a0\u202f]*%/.test(after)) continue;
       // A slash and more digits after the amount make it a date or a fraction:
       // "JPY16/12" in a market table is the 16th of December.
       if (prefixed && /^\/[0-9]/.test(after)) continue;
@@ -1581,6 +1622,13 @@
         const short = found[0].slice(0, found[0].length - amountText.length + first.length);
         push(short, parse(`${found[1] || ""}${first}`), found.index);
         regex.lastIndex = found.index + short.length;
+        continue;
+      }
+      // An older Swedish way to write öre, still on menus: "12:90 kr", "1 299:50 kr".
+      const ore = currency === "SEK" ? colonOre(text, found, prefixed, strength) : null;
+      if (ore) {
+        push(ore.raw, parse(ore.amount), ore.index);
+        regex.lastIndex = ore.index + ore.raw.length;
         continue;
       }
       // A clock time: "HKD 18:20" and "10:45 PEN" on a departures board are airports.
@@ -1602,7 +1650,11 @@
         VERSION_WORD_BEFORE.test(text.slice(0, found.index + found[0].indexOf(amountText)))
       ) continue;
       // A text that is only "PLN 79." is a price whose cents are in the next element.
-      if (prefixed && /^[.,][\s\u00a0\u202f]*$/.test(after) && !text.slice(0, found.index).trim()) continue;
+      // "$1,299.99." has its cents.
+      if (
+        prefixed && /^[.,][\s\u00a0\u202f]*$/.test(after) && !/[.,][0-9]{2}$/.test(amountText) &&
+        !text.slice(0, found.index).trim()
+      ) continue;
       // "kr. 3. december": a stop after a day number is an ordinal, not a full stop. It is
       // one only before a month or a word in lower case: in "Tickets are $25. Parking is
       // $10." the stop ends a sentence.
@@ -1613,7 +1665,9 @@
       if (!prefixed && /^[+\-−]?[.,，．٫]/.test(amountText)) continue;
       // After a symbol spelled in letters, a hyphen is a dash: daraz.pk writes
       // "Rs-299" for 299 rupees.
+      // "CHF-25.00" is how browsers and Swiss shops write minus 25 francs.
       const dashAfterLetters = prefixed && /^[\-−]/.test(amountText) &&
+        !(currency === "CHF" && /CHF[\-−]/.test(found[0]) && /[.,][0-9]{2}$/.test(amountText)) &&
         /[\p{L}.]$/u.test(found[0].slice(0, found[0].length - amountText.length - (found[3]?.length || 0)));
       const number = parse(`${found[1] || ""}${dashAfterLetters ? amountText.slice(1) : amountText}`);
       let raw = found[0];
@@ -1695,7 +1749,36 @@
       }
     }
 
-    return results;
+    return currency === "EUR" ? withEuroCents(text, results) : results;
+  }
+
+  function colonOre(text, found, prefixed, strength) {
+    const end = found.index + found[0].length;
+    if (prefixed) {
+      const cents = strength === "symbol" && /^[0-9\s\u00a0\u202f]+$/.test(found[2]) && /^:([0-9]{2})(?!\p{N})/u.exec(text.slice(end));
+      return cents ? { raw: found[0] + cents[0], amount: `${found[2]},${cents[1]}`, index: found.index } : null;
+    }
+    if (!/^[0-9]{2}$/.test(found[4])) return null;
+    const at = found.index + found[0].indexOf(found[4]);
+    const kronor = /(?<![\p{L}\p{N}.,:])([0-9]{1,3}(?:[ .\u00a0\u202f][0-9]{3})+|[0-9]+):$/u.exec(text.slice(0, at));
+    return kronor
+      ? { raw: text.slice(kronor.index, end), amount: `${kronor[1]},${found[4]}`, index: kronor.index }
+      : null;
+  }
+
+  // "20 euro cents" is a fifth of a euro. The near end of a range goes with the far one.
+  const EURO_WORD_END = /euros?$/iu;
+  const CENTS_WORD_AFTER = /^[\s\u00a0\u202f]+cents?(?![\p{L}\p{N}])/iu;
+  function withEuroCents(text, matches) {
+    const cents = new Map();
+    for (const match of matches) {
+      const word = EURO_WORD_END.test(match.raw) && CENTS_WORD_AFTER.exec(text.slice(match.index + match.raw.length));
+      if (word) cents.set(match.index, word[0]);
+    }
+    if (!cents.size) return matches;
+    return matches.map((match) => cents.has(match.rangeOf ?? match.index)
+      ? { ...match, raw: match.raw + (cents.get(match.index) || ""), amount: roundScaled(match.amount / 100) }
+      : match);
   }
 
   // "$49 500 reviews" on an English page, where no space groups thousands: a price and a
@@ -1833,8 +1916,8 @@
       // Groups: 1 sign, 2 amount and 3 its East Asian units after a marker ("¥3万");
       // 4 amount, 5 its units, 6 its size word and 7 the marker after them.
       const regex = new RegExp(
-        `(?:(?:(?<![\\p{N}.,，．\\u066b\\u066c+−]|(?<![\\p{N}][\\s\\u00a0\\u202f]*)[\\-])|(?<=\\p{N}[.,]\\p{N}{2}))${PREFIX_SIGN}\\s*(?:${prefixPattern})[\\s\\u00a0\\u202f]*${numberCapture}` +
-          `(?:${EAST_ASIAN_UNIT_CAPTURE}(?![\\p{N}.,，．])|(?=${ATTACHED_MAGNITUDE_SOURCE}|${PER_PERIOD_SUFFIX}(?![\\p{L}\\p{N}]))|(?![${EAST_ASIAN_UNITS}]|${NON_CJK_LETTER}|[\\p{N}，．\\u066b\\u066c−]|[.,](?![\\s\\u00a0\\u202f]|$)|\\+[\\s\\u00a0\\u202f]*\\p{N}|-(?=${NON_CJK_LETTER})))` +
+        `(?:(?:(?<![\\p{N}.,，．\\u066b\\u066c+−]|(?<![\\p{N}][\\s\\u00a0\\u202f]*)[\\-])|(?<=\\p{N}[.,]\\p{N}{2},?))${PREFIX_SIGN}\\s*(?:${prefixPattern})[\\s\\u00a0\\u202f]*${numberCapture}` +
+          `(?:${EAST_ASIAN_UNIT_CAPTURE}(?![\\p{N}.,，．])|(?=${ATTACHED_MAGNITUDE_SOURCE}|${PER_PERIOD_SUFFIX}(?![\\p{L}\\p{N}]))|(?![${EAST_ASIAN_UNITS}]|${NON_CJK_LETTER}|[\\p{N}，．\\u066b\\u066c−]|[.,](?![\\s\\u00a0\\u202f]|$|(?<=\\p{N}[.,]\\p{N}{2},)\\p{Sc})|\\+[\\s\\u00a0\\u202f]*\\p{N}|-(?=${NON_CJK_LETTER})))` +
           `|(?<!${NON_CJK_LETTER}|[\\p{N}.,，．\\u066b\\u066c+−]|\\p{N}['’´]|(?<![\\p{N}][\\s\\u00a0\\u202f]*)-)${numberCapture}` +
           `(?:[\\s\\u00a0\\u202f]*${EAST_ASIAN_UNIT_CAPTURE}|${MAGNITUDE_BEFORE_MARKER})?\\+?[\\s\\u00a0\\u202f]*((?:${markerPattern}))${suffixEnd})`,
         "giu"
@@ -1865,6 +1948,7 @@
     if (portuguese && currency !== "BRL" && !/^pt(?:[-_]|$)/i.test(global.document?.documentElement?.lang?.trim() || "")) {
       return NO_MAGNITUDE;
     }
+    if (isOtherWord(found[index + 1], text.slice(found[0].length), currency, amountText)) return NO_MAGNITUDE;
     // "₹ 12,345.67 Cr" on a bank statement is a credit: an amount of crores is
     // written small ("₹ 1.13 Cr"), never with thousands and paise together.
     if (/^cr\.?$/i.test(found[index + 1]) && /[0-9][,'][0-9]{2,3}\.[0-9]{2}$/.test(amountText)) return NO_MAGNITUDE;
@@ -1965,8 +2049,27 @@
   const BARE_NUMBER_PATTERN = bareNumberPattern(NUMBER_CAPTURE);
   const BARE_LAKH_PATTERN = bareNumberPattern(LAKH_NUMBER_CAPTURE);
 
+  // Numbers in a price element that are no price: a date ("12/24/2026", "24.12.2026"), a
+  // clock time ("10:30", "10:30 - 12:00") and a score or a page ("4.8 / 5").
+  const NOT_BARE_PRICE = new RegExp(
+    "^(?:[0-9]{1,2}([./-])[0-9]{1,2}\\1(?:[0-9]{4}|[0-9]{2})|[0-9]{4}([./-])[0-9]{1,2}\\2[0-9]{1,2}|" +
+      "[0-9]{1,2}:[0-5][0-9](?::[0-5][0-9])?(?:\\s*[-–—]\\s*[0-9]{1,2}:[0-5][0-9])?|" +
+      "[0-9]{1,3}(?:[.,][0-9])?\\s*/\\s*[0-9]{1,3}(?:[.,][0-9])?)$"
+  );
+  const HAS_CENTS = /[.,][0-9]{2}$/;
+  // "3 x 19.99" and "19.99 x 3": the number without cents is how many.
+  function isMultiplier(number, before, after) {
+    const next = /^[x×]\s*([0-9][0-9.,]*)/iu.exec(after);
+    if (next) return !HAS_CENTS.test(number) || HAS_CENTS.test(next[1]);
+    const previous = /(?<![\p{L}\p{N}])([0-9][0-9.,]*)\s*[x×]$/iu.exec(before);
+    return Boolean(previous) && HAS_CENTS.test(previous[1]) && !HAS_CENTS.test(number);
+  }
+  // A screen size: 11.6", 18”.
+  const INCH_SIGN_AFTER = /^(?:["″”](?![0-9])|'')/;
+
   function findBareMatches(text, currency) {
     const results = [];
+    if (NOT_BARE_PRICE.test(normalizeDigits(text).trim())) return results;
 
     // matchAll reads a copy of the pattern, so the shared one keeps no position.
     for (const found of text.matchAll(SOUTH_ASIAN_CURRENCIES.includes(currency) ? BARE_LAKH_PATTERN : BARE_NUMBER_PATTERN)) {
@@ -1977,6 +2080,8 @@
       if (before.endsWith("%") || after.startsWith("%") || MEASUREMENT_AFTER_PATTERN.test(rest)) {
         continue;
       }
+      if (INCH_SIGN_AFTER.test(rest) && !/["“„]$/.test(before)) continue;
+      if (isMultiplier(found[1], before, after)) continue;
       // ",99" on its own is the cents of a price split elsewhere, never a price.
       if (/^[+\-−]?[.,，．٫]/.test(found[1])) continue;
 
