@@ -35,7 +35,8 @@ whose `package.json` declares the release version.
 
 ### Converted prices on the page
 
-- A website that moves its whole page on every frame no longer keeps the processor busy after converting. With 1,500 prices the page was busy for about 3.4 of 4 seconds and is now busy for 0.7 to 1.0, close to the 0.5 to 0.7 without converting. On a fast, idle computer the frame rate hardly changes (128 to 138 a second before, 144 now). The end of the entrance animation kept every converted price on a layer of its own (`styles.css`). Style changes of one element are now read at most once a second (`mutation-root-scheduler.js`).
+- A website that moves its whole page on every frame no longer keeps the processor busy after converting. With 1,500 prices the page was busy for about 3.4 of 4 seconds and is now busy for 0.7 to 1.0, close to the 0.5 to 0.7 without converting. On a fast, idle computer the frame rate hardly changes (128 to 138 a second before, 144 now). The end of the entrance animation kept every converted price on a layer of its own (`styles.css`). An element that keeps changing its style is now read once a second, after its first three changes, so that a menu that opens in quick steps converts at once (`mutation-root-scheduler.js`).
+- Pages with many prices convert faster than in 2.10.5: 1,500 product cards take 266 ms instead of 337, and 800 prices with raised cents 184 instead of 220 (medians of seven runs, 2026-12-28). Only prices in view play the entrance animation, and a split price is no longer compared with every other one (`converter.js`).
 - A price that a website keeps rewriting plays its entrance once, not every time.
 - **Restore original prices** and **Converted only** leave what the website has hidden or shown inside a price since.
 - A form field named "children", as travel websites have, no longer stops the conversion.
@@ -77,13 +78,12 @@ whose `package.json` declares the release version.
 
 - A report from Firefox still carries `Origin: moz-extension://<id>`, with an id that is different in every installation. Firefox adds it by itself and the server requires it, so the extension alone cannot change it. The privacy policy still says that reports carry no identifier.
 - On a server-made React page converted before React starts, React can draw the page again and drop text already typed. Waiting for the page to finish loading would delay prices on every visit, and would not help where React starts later.
-- 1,500 product cards take about 3 to 5% longer to convert than in 2.10.5 (median 826 ms against 782 and 801 for two copies of 2.10.5 in the same run).
 - The Linux shortcut was checked in the built manifest, not on Linux.
 
 ### Tests
 
-- 24 new Chrome tests in `page-notices`, `page-changes`, `shop-markup` and `popup-regressions`, nine new unit tests, new cases in `detector.test.js`, and a longer Firefox report test. All 24 Chrome tests and the nine unit tests fail on 2.10.5. The detector test fails there too, at its first new case; the cases after it were not run one by one. The Firefox test was not run on 2.10.5.
-- 235 unit tests, 229 Chrome tests and 8 Firefox tests pass; none were skipped. Project checks and the Firefox lint are clean.
+- 26 new Chrome tests in `page-notices`, `page-changes`, `shop-markup` and `popup-regressions`, nine new unit tests, new cases in `detector.test.js`, and a longer Firefox report test. 24 of the Chrome tests and the nine unit tests fail on 2.10.5. The detector test fails there too, at its first new case; the cases after it were not run one by one. The Firefox test was not run on 2.10.5. The other two Chrome tests, for menus that open in quick steps and for the entrance of prices in view, fail on 2.10.6 as it was before these changes; they were not run on 2.10.5.
+- 235 unit tests and 8 Firefox tests pass, and 230 of 231 Chrome tests in a run split into five parts at once; none were skipped. The one that failed ("a notice shown beside the offer stacks below it") measures the notice while it may still be moving. Under the same load it fails in 5 of 32 runs without the last changes and in 1 of 32 with them. Project checks and the Firefox lint are clean.
 - Two service worker and report tests expected details that changed on purpose (how often the currency list is read, and the tab number in the consent window's address) and were updated.
 
 ## 2.10.5 - 2026-12-24

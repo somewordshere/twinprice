@@ -5,6 +5,7 @@ Release prepared 2026-12-28.
 ### Fixed
 
 - Websites that move their whole page all the time, for example with scroll effects, no longer keep your computer busy after prices are converted.
+- Pages with many prices convert faster: a page with 1,500 products took about 20% less time than in 2.10.5 when measured on 2026-12-28.
 - More prices are read right: "$2.5-million", "20 euro cents", "10,-€-20,-€", "kr. 99-kr. 149", "$9.99²", Swedish "12:90 kr", and IKEA Sweden's sale prices such as "3 496,50".
 - "$1,500 Mill Valley", "$15 MN residents" and "$19.99 M Black" are no longer read as millions.
 - "100 جنيه إسترليني" is converted from pounds sterling, not Egyptian pounds. The minus sign stays in prices such as "CHF-25.00".
@@ -27,7 +28,6 @@ Release prepared 2026-12-28.
 
 ### Known limits
 
-- Pages with many prices take a little longer to convert than in 2.10.5: a page with 1,500 products took about 3 to 5% longer when measured on 2026-12-26.
 - A website report from Firefox still carries the address Firefox gives every installed extension, which is different in every installation. Firefox adds it by itself.
 - On some websites, text you typed before the page had finished starting can be lost when prices are converted at the same moment.
 - The new Linux shortcut was checked in the package, not on a Linux computer.
@@ -38,11 +38,11 @@ Release prepared 2026-12-28.
 
 ### Tests
 
-- 24 new Chrome tests in `page-notices`, `page-changes`, `shop-markup` and `popup-regressions`, nine new unit tests, new cases in the detector tests, and a longer Firefox report test. The Chrome and unit tests fail on 2.10.5.
+- 26 new Chrome tests in `page-notices`, `page-changes`, `shop-markup` and `popup-regressions`, nine new unit tests, new cases in the detector tests, and a longer Firefox report test. 24 of the Chrome tests and the unit tests fail on 2.10.5; the other two were not run there.
 
 ### Validation
 
-Project checks, all 235 unit tests and all 8 Firefox runtime tests passed on the 2.10.6 build, none skipped (2026-12-28). Firefox package validation reported zero errors, warnings, and notices. The Chrome browser tests were stopped partway on this build: 51 of 229 had passed and none had failed. All 229 passed on 2026-12-26 on the same fixes, before the version number was raised.
+Project checks, all 235 unit tests and all 8 Firefox runtime tests passed on the 2.10.6 build, none skipped (2026-12-28). Firefox package validation reported zero errors, warnings, and notices. Of the 231 Chrome browser tests, 230 passed in a run split into five parts at once (2026-12-28). The one that failed measures a notice while it may still be moving; on a busy computer it also fails now and then without the last changes.
 
 One new message in the Twinprice window was written in all fifteen languages without review by native speakers. The store descriptions did not change.
 

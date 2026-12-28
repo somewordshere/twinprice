@@ -8,6 +8,8 @@
   const MAX_UNDEFINED_ELEMENTS = 2000;
   // Scroll effects write "style" and "class" on every frame, often around the whole page.
   const ATTRIBUTE_READ_EVERY_MS = 1000;
+  // Menus and tabs show their prices in a few quick steps.
+  const ATTRIBUTE_READS_AT_ONCE = 3;
 
   function create({
     windowRef = global.window || global,
@@ -38,6 +40,8 @@
     let definitionChecks = 0;
     // Element → when a change of its "style" or "class" was last followed by a read.
     let restyledAt = new WeakMap();
+    // Element → how many of its changes since then were read at once.
+    let readsAtOnce = new WeakMap();
     const restyledAgain = new Set();
     let restyledTimer = null;
 
@@ -69,6 +73,7 @@
       pendingRoots.clear();
       observedRoots = new WeakSet();
       restyledAt = new WeakMap();
+      readsAtOnce = new WeakMap();
       restyledAgain.clear();
       if (restyledTimer !== null) windowRef.clearTimeout(restyledTimer);
       restyledTimer = null;
@@ -93,14 +98,20 @@
       }
     }
 
-    // The first change is read at once, and the ones that follow within a second together
-    // at its end.
+    // The first three changes are read at once, and the ones that follow within a second
+    // together at its end. An element that goes on changing is then read once a second.
     function isRestyledAgain({ target, attributeName }) {
       if (attributeName !== "style" && attributeName !== "class") return false;
       if (restyledAgain.has(target)) return true;
       const now = Date.now();
       if (now - (restyledAt.get(target) ?? -Infinity) >= ATTRIBUTE_READ_EVERY_MS) {
         restyledAt.set(target, now);
+        readsAtOnce.set(target, 1);
+        return false;
+      }
+      const reads = readsAtOnce.get(target);
+      if (reads < ATTRIBUTE_READS_AT_ONCE) {
+        readsAtOnce.set(target, reads + 1);
         return false;
       }
       restyledAgain.add(target);
@@ -114,6 +125,7 @@
       restyledAgain.clear();
       for (const target of targets) {
         restyledAt.set(target, Date.now());
+        readsAtOnce.set(target, ATTRIBUTE_READS_AT_ONCE);
         if (target.isConnected !== false) queue(target);
       }
     }

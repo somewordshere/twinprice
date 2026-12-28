@@ -262,7 +262,7 @@ test("a restarted lifecycle flushes independently of an older pending flush", as
 });
 
 // Scroll effects write a style on every frame, often around the whole page.
-test("an element restyled again and again is read at once and then once a second", async () => {
+test("an element restyled again and again is read three times at once and then once a second", async () => {
   const { create, observers } = loadScheduler();
   const body = element("body");
   const wrapper = element("wrapper", body);
@@ -275,11 +275,11 @@ test("an element restyled again and again is read at once and then once a second
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(reads, 2);
+  assert.equal(reads, 4);
   // Other attributes and texts are not held back.
   observers[0].callback([{ type: "attributes", attributeName: "hidden", target: wrapper }]);
   await scheduler.flushNow();
-  assert.equal(reads, 3);
+  assert.equal(reads, 5);
   scheduler.stop();
 });
 

@@ -481,3 +481,41 @@ test("converted prices enter once, and hold no animation after that", async ({ c
   await expect(shop.locator("#x")).toHaveText(/27,00/);
   expect(await running()).toBe(0);
 });
+
+// Menus and tabs first get a class and are shown a moment later. Nothing else reports a
+// price that was only invisible and is shown without a click.
+test("a price shown in two quick steps converts at once", async ({ context, extensionWorker }) => {
+  await seedExtension(extensionWorker);
+  const shop = await openShop(context, '<p>$20.00</p><div id="menu" style="visibility: hidden"><p id="late">$30.00</p></div>');
+  await convert(extensionWorker);
+  await expect(shop.locator(".ccp-badge")).toHaveCount(1);
+  await shop.waitForTimeout(1200);
+  const waited = await shop.evaluate(() => new Promise((done) => {
+    const menu = document.getElementById("menu");
+    menu.classList.add("opening");
+    setTimeout(() => {
+      const shown = performance.now();
+      menu.style.visibility = "visible";
+      const look = setInterval(() => {
+        const time = performance.now() - shown;
+        if (!document.querySelector("#late .ccp-badge") && time < 3000) return;
+        clearInterval(look);
+        done(time);
+      }, 10);
+    }, 100);
+  }));
+  expect(waited).toBeLessThan(600);
+});
+
+test("only converted prices in view have an entrance", async ({ context, extensionWorker }) => {
+  await seedExtension(extensionWorker);
+  const shop = await openShop(context, `<p id="near">$20.00</p><p id="split">$49<sup>99</sup></p>
+    <div style="height: 5000px"></div><p id="far">$30.00</p><p id="far-split">$59<sup>99</sup></p>`);
+  await convert(extensionWorker);
+  await expect(shop.locator(".ccp-badge")).toHaveCount(4);
+  const animation = (id) => shop.locator(`#${id} .ccp-badge`).evaluate((badge) => getComputedStyle(badge).animationName);
+  expect(await animation("near")).not.toBe("none");
+  expect(await animation("split")).not.toBe("none");
+  expect(await animation("far")).toBe("none");
+  expect(await animation("far-split")).toBe("none");
+});

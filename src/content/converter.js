@@ -137,6 +137,8 @@
   const crossedOut = new WeakSet();
   // The element a price stands in → when it got its first badge.
   let enteredAt = new WeakMap();
+  // Elements that were out of view when their price was read: nobody sees an entrance there.
+  const outOfView = new WeakSet();
   // Badge → its whole text, for when only a mark of it is shown.
   const badgeTexts = new WeakMap();
   // Badges not yet checked for being cut off.
@@ -328,8 +330,10 @@
       !plan.matches.at(-1).cents || !splitPlans.some(({ element }) => element.contains(plan.node))));
     const bases = collectSourceCurrencies(textPlans, splitPlans);
 
-    for (const { node } of applicablePlans) noteCrossedOut(elementAround(node));
-    for (const { element } of splitPlans) noteCrossedOut(element);
+    for (const element of [...applicablePlans.map(({ node }) => elementAround(node)), ...splitPlans.map((plan) => plan.element)]) {
+      noteCrossedOut(element);
+      noteOutOfView(element);
+    }
 
     if (bases.size === 0) {
       if (observe && isCurrentRun(generation, runSettings)) startWatching();
@@ -1024,6 +1028,10 @@
     // runs together ("ден.48"), so planned as one it read as 0.48 denars. Each
     // inner block holds one price, and planning it first keeps the outer one out.
     const plans = [];
+    // The planned elements, and those with every element around them. Comparing each
+    // candidate with every plan took a tenth of the time on a page with 800 prices.
+    const planned = new Set();
+    const aroundPlanned = new Set();
     const depths = new Map([...elements].map((element) => [element, elementDepth(element)]));
     for (const element of [...elements].reverse().sort((a, b) => depths.get(b) - depths.get(a))) {
       if (
@@ -1044,7 +1052,8 @@
         // an element that wraps a planned one left "<p><span><b>$</b>99.00</span></p>"
         // planned twice — once as the paragraph a price selector matched, once as
         // the span a split text node nominated — and drawn twice on the page.
-        plans.some((plan) => element.contains(plan.element) || plan.element.contains(element))
+        aroundPlanned.has(element) ||
+        hasAncestorIn(element, planned)
       ) continue;
 
       const text = element.textContent?.trim();
@@ -1052,8 +1061,15 @@
       const matches = CurrencyDetector.findMatchesForContext(splitPriceText(element, text), element, settings);
       if (!matches.length || elementHasCompletePriceNode(element, matches.length === 1)) continue;
       plans.push({ element, originalText: text, matches: [matches[0]], fontSize: sizeOfParts(element) });
+      planned.add(element);
+      for (let node = element; node; node = node.parentNode) aroundPlanned.add(node);
     }
     return plans;
+  }
+
+  function hasAncestorIn(element, set) {
+    for (let node = element.parentNode; node; node = node.parentNode) if (set.has(node)) return true;
+    return false;
   }
 
   // A box may have "font-size: 0" against the gaps between its parts, which have sizes of
@@ -1689,11 +1705,18 @@
     return wrapper;
   }
 
-  // A price the website writes again and again: only its first badge has an entrance.
+  // Asked while the page is read: between two batches of writes it would lay the page out.
+  function noteOutOfView(element) {
+    if (isInViewport(element)) outOfView.delete(element);
+    else outOfView.add(element);
+  }
+
+  // A price the website writes again and again: only its first badge has an entrance. One
+  // out of view has none: running 1,500 at once took almost as long as converting them.
   function hasEntered(container) {
     if (!container) return false;
     if (!enteredAt.has(container)) enteredAt.set(container, Date.now());
-    return Date.now() - enteredAt.get(container) > ENTRANCE_MS;
+    return outOfView.has(container) || Date.now() - enteredAt.get(container) > ENTRANCE_MS;
   }
 
   function createConvertedBadge(match, { adjacent, struck = false, container = null }) {
