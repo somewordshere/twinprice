@@ -19,6 +19,12 @@ GitHub's automatically generated source archives contain the tagged commit's sou
 The tag annotations record this distinction. Other release tags identify source
 whose `package.json` declares the release version.
 
+## Unreleased
+
+### Tests
+
+- The Chrome test "a notice shown beside the offer stacks below it" waits until the notice has glided to its place. On slow computers, GitHub's among them, it measured too early and failed now and then. The extension is unchanged.
+
 ## 2.10.7 - 2026-12-28
 
 ### Speed

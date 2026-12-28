@@ -543,10 +543,13 @@ test("a notice shown beside the offer stacks below it, then glides up when the o
   await expect(notice).toContainText("Select a price first");
   // Measure once the offer's entrance (a slight scale) has finished.
   await prompt.evaluate((node) => Promise.all(node.getAnimations().map((animation) => animation.finished)));
-  const [promptBox, noticeBox] = [await prompt.boundingBox(), await notice.boundingBox()];
-  expect(promptBox.y).toBeCloseTo(16, 0);
-  // An 8px gap, give or take the whole-pixel rounding of the offer's height.
-  expect(Math.abs(noticeBox.y - (promptBox.y + promptBox.height + 8))).toBeLessThanOrEqual(2);
+  expect((await prompt.boundingBox()).y).toBeCloseTo(16, 0);
+  // An 8px gap, give or take the whole-pixel rounding of the offer's height. On a slow
+  // computer the notice is still gliding to its place here.
+  await expect.poll(async () => {
+    const [promptBox, noticeBox] = [await prompt.boundingBox(), await notice.boundingBox()];
+    return Math.abs(noticeBox.y - (promptBox.y + promptBox.height + 8));
+  }).toBeLessThanOrEqual(2);
 
   await shop.locator(".ccp-page-prompt-close").click();
   await expect(prompt).toHaveCount(0);
