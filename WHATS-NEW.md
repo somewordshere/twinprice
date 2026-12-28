@@ -4,6 +4,11 @@ Changes you can see, newest first. The technical history for developers is in
 [CHANGELOG.md](CHANGELOG.md). There was no 2.2.1. Before 2.1.0, Twinprice was
 called Currency Converter Pro.
 
+## 2.10.7 · December 28, 2026
+
+- Pages with many prices convert faster. A page with 1,500 products takes about a fifth less time than in 2.10.5.
+- Prices in menus and tabs that open in quick steps are converted at once. In 2.10.6 some of them took a second.
+
 ## 2.10.6 · December 28, 2026
 
 - Websites that move their whole page all the time, for example with scroll effects, no longer keep your computer busy after prices are converted.
